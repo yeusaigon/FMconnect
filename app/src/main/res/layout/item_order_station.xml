@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="8dp"
+    app:cardBackgroundColor="@color/fm_order_card_bg"
+    app:cardCornerRadius="12dp"
+    app:strokeColor="@color/fm_order_card_stroke"
+    app:strokeWidth="1dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="10dp">
+
+        <TextView
+            android:id="@+id/tvOrderNum"
+            android:layout_width="28dp"
+            android:layout_height="wrap_content"
+            android:text="#1"
+            android:textColor="@color/fm_accent_cyan"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvOrderTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/fm_text_primary"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvOrderSub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/fm_text_secondary"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnMoveUp"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="42dp"
+            android:layout_height="36dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:padding="0dp"
+            android:text="↑"
+            android:textColor="@color/fm_tonal_text"
+            app:backgroundTint="@color/fm_tonal_bg" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnMoveDown"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="42dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="6dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:padding="0dp"
+            android:text="↓"
+            android:textColor="@color/fm_tonal_text"
+            app:backgroundTint="@color/fm_tonal_bg" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

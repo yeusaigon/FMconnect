@@ -1,0 +1,19 @@
+# Gradle & Kotlin caches
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+
+# Local SDK & Signing secrets (NEVER commit!)
+local.properties
+_keystore/
+*.jks
+*.keystore
+keystore.properties
+
+# Android Studio / IDE / OS
+*.iml
+.idea/
+.DS_Store
+*.log

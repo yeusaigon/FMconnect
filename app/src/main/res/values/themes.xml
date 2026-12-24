@@ -1,0 +1,30 @@
+<resources>
+    <style name="Theme.FMConnect.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#050811</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.VohRadioAuto</item>
+    </style>
+
+    <style name="Theme.VohRadioAuto" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/fm_accent_cyan</item>
+        <item name="colorOnPrimary">@color/fm_play_fab_tint</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/fm_bg</item>
+    </style>
+
+    <style name="CircleShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <style name="RoundedCoverShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="RoundedSheetCoverShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">22dp</item>
+    </style>
+</resources>

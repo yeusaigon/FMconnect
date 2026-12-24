@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/cardStation"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="3.5dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    app:cardBackgroundColor="@color/fm_card_bg"
+    app:cardCornerRadius="14dp"
+    app:strokeColor="@color/fm_card_stroke"
+    app:strokeWidth="1dp">
+
+    <FrameLayout
+        android:id="@+id/stationInnerFrame"
+        android:layout_width="match_parent"
+        android:layout_height="96dp"
+        android:padding="2dp">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/ivCover"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/RoundedCoverShape" />
+
+        <!-- Native vector/text tile overlay used ONLY on wide car landscape (prevents centerCrop clipping) -->
+        <FrameLayout
+            android:id="@+id/carTileOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvCarBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="8dp"
+                android:layout_marginTop="7dp"
+                android:background="@drawable/bg_car_tile_badge"
+                android:includeFontPadding="false"
+                android:paddingHorizontal="7dp"
+                android:paddingVertical="2dp"
+                android:text="FM"
+                android:textColor="#F8FAFC"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:orientation="vertical"
+                android:paddingStart="9dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="9dp">
+
+                <TextView
+                    android:id="@+id/tvCarFreq"
+                    android:layout_width="match_parent"
+                    android:layout_height="35dp"
+                    android:gravity="bottom|start"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="-0.03"
+                    android:maxLines="1"
+                    android:text="99.9"
+                    android:textColor="#FFFFFF"
+                    android:textSize="32sp"
+                    android:textStyle="bold"
+                    app:autoSizeMaxTextSize="33sp"
+                    app:autoSizeMinTextSize="17sp"
+                    app:autoSizeStepGranularity="1sp"
+                    app:autoSizeTextType="uniform" />
+
+                <TextView
+                    android:id="@+id/tvCarUnit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="MHz"
+                    android:textColor="#E2E8F0"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <View
+                android:id="@+id/carAccentStripe"
+                android:layout_width="match_parent"
+                android:layout_height="3.5dp"
+                android:layout_gravity="bottom"
+                android:layout_marginHorizontal="10dp" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/catIconBadge"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="8dp"
+            android:background="@drawable/bg_cat_badge">
+
+            <ImageView
+                android:id="@+id/ivCatIcon"
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_cat_news"
+                app:tint="#F5F5F7" />
+        </FrameLayout>
+
+        <View
+            android:id="@+id/liveDotIndicator"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="14dp"
+            android:layout_marginEnd="35dp"
+            android:background="@drawable/ic_live_dot"
+            android:visibility="gone" />
+    </FrameLayout>
+
+</com.google.android.material.card.MaterialCardView>

@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">FM Connect</string>
+    <string name="author_footer">Phan Minh Trí · github.com/yeusaigon/FMconnect</string>
+    <string name="status_ready">Chạm một kênh để nghe</string>
+    <string name="status_buffering">Đang kết nối...</string>
+    <string name="status_playing">Đang phát</string>
+    <string name="status_paused">Tạm dừng</string>
+    <string name="nav_radio">Radio</string>
+    <string name="nav_music">Music</string>
+    <string name="nav_settings">Cài đặt</string>
+    <string name="widget_full_desc">Phát nhanh đài gần nhất, chuyển kênh &amp; mở FM Connect</string>
+    <string name="widget_compact_desc">Ô nhỏ 1 chạm phát đài gần nhất</string>
+    <string name="shortcut_play_last">Phát đài gần nhất</string>
+    <string name="shortcut_jump_910">Giao thông 91.0</string>
+    <string name="shortcut_open_music">Nhạc Offline</string>
+</resources>

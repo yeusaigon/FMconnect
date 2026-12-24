@@ -1,0 +1,67 @@
+# FM Connect
+
+**Vietnamese Radio, Ad-Free 24/7 International Radio, Vietnamese Podcasts, and Offline Music Player** tailored for **Android Phones**, **Android Auto (Wi-Fi / USB)**, and **Landscape Android Car Head Units**.
+
+🌐 **Language / Ngôn ngữ:** [Tiếng Việt](README.md) | **English**  
+📦 **Latest Release:** `v1.25.0` (`versionCode 26`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
+⬇️ **Download APK:** [GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest) · 📜 [Changelog](CHANGELOG.md)
+
+---
+
+## 1. Built-in Channels (18 Live & RSS Sources)
+
+| Category | Stations / Channels |
+| --- | --- |
+| **Vietnam Radio (6 stations)** | `610 AM` · `87.7 MHz` · `91.0 HCM` (Urban Traffic) · `92.5 MHz` · `95.6 MHz` · `99.9 MHz` |
+| **International 24/7 (6 ad-free streams)** | `BBC World Service` · `Radio Swiss Jazz` · `SomaFM Groove Salad` · `Radio Paradise` · `Radio Paradise Mellow` · `FIP Radio France` |
+| **Vietnamese Podcasts (6 RSS feeds)** | `VnExpress Hôm nay` · `Tuổi Trẻ Tin tức` · `Tri Kỷ Cảm Xúc` · `VnExpress Điểm tin` · `VnExpress Hộp đen` · `Người Thành Công` |
+
+---
+
+## 2. Key Features
+
+- **3-Way Adaptive UI:**
+  - **Phone Portrait:** `3×2` VN station grid, horizontal International carousel, Spotify-style Podcast list, and full-screen Now Playing sheet with bottom-edge **AI Aurora / Spectrum Bars / Pulse Ring** visualizers.
+  - **Android Car Head Unit (Landscape):** Automatic Cockpit layout showing all **18/18 channels on a single screen** (`6×1` VN + `3×2` International + `2×3` Podcasts), unified navigation + mini-player bottom bar, compact **driver app shortcuts** in the header, and automatic system dock inset clearance.
+  - **Android Auto (Wi-Fi / USB):** Native Jetpack Media3 `MediaLibraryService` browse tree for VN Radio, International Radio, Podcasts, and Offline Music.
+- **Smart Offline Music:** Auto-scans local tracks `≥ 3 min`, remembers playback position (*Smart Resume*), seamlessly falls back to offline music during network outages, and notifies when Radio signal returns.
+- **Driver-First Intelligence:**
+  - Embedded offline Vietnamese voice prompts (406 uncompressed MP3 clips) for frequency announcements, personalized greetings, and Vietnamese solar/lunar holiday notices.
+  - Long-drive rest reminders, GPS speed HUD & speed-limit alert, ambient light night anti-glare dimmer, and built-in DSP equalizer (`Voice`, `Bass`, `Night`).
+- **Home Screen Widgets, Backup & Auto-Update:** Spotify-tinted `4×1` and `2×1` widgets for all 4 media sources; JSON configuration export/import; **built-in GitHub Releases update checker** (automatic check + manual *Kiểm tra cập nhật* button in Settings).
+
+---
+
+## 3. Privacy & Minimal Permissions
+
+- **Zero** `RECORD_AUDIO` permission (audio visualizer reads internal playback PCM/FFT).
+- **Zero** `QUERY_ALL_PACKAGES` permission.
+- **Zero** `ACCESS_BACKGROUND_LOCATION` permission.
+
+---
+
+## 4. Installation (End Users)
+
+1. Download the latest `FM-Connect_*_release.apk` from **[GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest)**.
+2. Install the APK on your Android phone or car head unit.
+3. To show FM Connect inside **Android Auto Wi-Fi** (for sideloaded APKs): open *Android Auto Settings* on your phone → tap *Version* multiple times to enable *Developer Mode* → enable **Unknown sources**.
+
+---
+
+## 5. Build from Source
+
+- **Requirements:** JDK 17, Android SDK (`compileSdk 35`, `minSdk 26`), included Gradle Wrapper (`./gradlew`).
+- **Run unit tests & build Debug APK:**
+  ```bash
+  ./gradlew testDebugUnitTest assembleDebug
+  ```
+- **Build signed Release APK:** Provide your own keystore config (`_keystore/keystore.properties`) or adjust `signingConfigs` in `app/build.gradle.kts`, then run:
+  ```bash
+  ./gradlew testReleaseUnitTest lintRelease assembleRelease
+  ```
+
+---
+
+## Author
+
+**Phan Minh Trí** — Personal project (`vn.personal.vohradio`).

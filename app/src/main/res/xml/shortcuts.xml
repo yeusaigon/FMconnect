@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="play_last"
+        android:shortcutLongLabel="@string/shortcut_play_last"
+        android:shortcutShortLabel="@string/shortcut_play_last">
+        <intent
+            android:action="vn.personal.vohradio.SHORTCUT_PLAY_LAST"
+            android:targetClass="vn.personal.vohradio.ui.MainActivity"
+            android:targetPackage="vn.personal.vohradio" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_aa_signal"
+        android:shortcutId="jump_910"
+        android:shortcutLongLabel="@string/shortcut_jump_910"
+        android:shortcutShortLabel="@string/shortcut_jump_910">
+        <intent
+            android:action="vn.personal.vohradio.SHORTCUT_JUMP_910"
+            android:targetClass="vn.personal.vohradio.ui.MainActivity"
+            android:targetPackage="vn.personal.vohradio" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_tab_music"
+        android:shortcutId="open_music"
+        android:shortcutLongLabel="@string/shortcut_open_music"
+        android:shortcutShortLabel="@string/shortcut_open_music">
+        <intent
+            android:action="vn.personal.vohradio.SHORTCUT_OPEN_MUSIC"
+            android:targetClass="vn.personal.vohradio.ui.MainActivity"
+            android:targetPackage="vn.personal.vohradio" />
+    </shortcut>
+</shortcuts>

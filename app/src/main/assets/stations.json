@@ -1,0 +1,66 @@
+{
+  "browseStyle": "grid",
+  "autoPlayLastStation": true,
+  "stations": [
+    {
+      "id": "fm999mhz",
+      "freq": "99.9",
+      "unit": "MHz",
+      "title": "99.9 MHz",
+      "subtitle": "Thời sự · Âm nhạc · Giải trí",
+      "category": "news",
+      "color": "#1B8DC4",
+      "streamUrl": "https://1011337676.vnns.net/-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1cmkiOiIvaHR2Yy9WT0gtRk05OS45LmFkbS50bXMvIiwiZXhwIjoxOTI0OTI1MjI4fQ.zVLoKcCW3tFLySpEQHcYh11PHIxk2ZE1pj5P-GFIm1I-/htvc/VOH-FM99.9.adm.tms/playlist.m3u8"
+    },
+    {
+      "id": "fm956mhz",
+      "freq": "95.6",
+      "unit": "MHz",
+      "title": "95.6 MHz",
+      "subtitle": "Giao thông · Sức khỏe · Đời sống",
+      "category": "traffic",
+      "color": "#D97706",
+      "streamUrl": "https://1011337676.vnns.net/-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1cmkiOiIvaHR2Yy9WT0gtRk05NS42LmFkbS50bXMvIiwiZXhwIjoxOTI0OTI1MjI4fQ.isr2nlUkXOPGSxT-KT8FcZQFCcXn58RZrCyqoB3zDGg-/htvc/VOH-FM95.6.adm.tms/playlist.m3u8"
+    },
+    {
+      "id": "vovgthcm",
+      "freq": "91.0",
+      "unit": "HCM",
+      "title": "91.0 HCM",
+      "subtitle": "Giao thông đô thị",
+      "category": "traffic",
+      "color": "#E11D48",
+      "streamUrl": "https://str.vov.gov.vn/vovlive/vovGTHCM.sdp_aac/playlist.m3u8"
+    },
+    {
+      "id": "fm877mhz",
+      "freq": "87.7",
+      "unit": "MHz",
+      "title": "87.7 MHz",
+      "subtitle": "Tin tức · Nhịp sống đô thị",
+      "category": "news",
+      "color": "#059669",
+      "streamUrl": "https://1011337676.vnns.net/-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1cmkiOiIvaHR2Yy9WT0gtRk04Ny43LmFkbS50bXMvIiwiZXhwIjoxOTI0OTI1MjI4fQ.uqGbd46T32wvTu5qrL2cOng9Vsf7ZHbSTE10PHpP2bE-/htvc/VOH-FM87.7.adm.tms/playlist.m3u8"
+    },
+    {
+      "id": "fm925mhz",
+      "freq": "92.5",
+      "unit": "MHz",
+      "title": "92.5 MHz",
+      "subtitle": "Âm nhạc · Giải trí · Tin tức",
+      "category": "music",
+      "color": "#7C3AED",
+      "streamUrl": "https://1011337676.vnns.net/-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1cmkiOiIvaHR2Yy9WT0gtRk05Mi41LmFkbS50bXMvIiwiZXhwIjoxOTI0OTI1MjI4fQ.u5XcdU9KljAz3HgehDbCBbNEvSzWNAQTEKkU-DwH2K8-/htvc/VOH-FM92.5.adm.tms/playlist.m3u8"
+    },
+    {
+      "id": "am610khz",
+      "freq": "610",
+      "unit": "AM",
+      "title": "610 AM",
+      "subtitle": "Thời sự · Văn hóa · Giải trí",
+      "category": "news",
+      "color": "#2563EB",
+      "streamUrl": "https://1011337676.vnns.net/-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1cmkiOiIvaHR2Yy9WT0gtQU02MTAuYWRtLnRtcy8iLCJleHAiOjE5MjQ5MjUyMjh9.dAa1es3LlAVnvQ-oLGNBqfEI0yz7fPrjEML_rJAklMQ-/htvc/VOH-AM610.adm.tms/playlist.m3u8"
+    }
+  ]
+}

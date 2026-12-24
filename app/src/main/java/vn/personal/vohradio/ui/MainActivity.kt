@@ -1,0 +1,3504 @@
+package vn.personal.vohradio.ui
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.SearchManager
+import android.appwidget.AppWidgetManager
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.text.Editable
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
+import android.widget.CheckBox
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionToken
+import androidx.recyclerview.widget.DefaultItemAnimator
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.chip.Chip
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.common.util.concurrent.ListenableFuture
+import vn.personal.vohradio.R
+import vn.personal.vohradio.data.AmbientLightMonitor
+import vn.personal.vohradio.data.AppShortcutRepository
+import vn.personal.vohradio.data.ConfigBackupHelper
+import vn.personal.vohradio.data.DriverAppEntry
+import vn.personal.vohradio.data.GitHubReleaseInfo
+import vn.personal.vohradio.data.GitHubUpdateChecker
+import vn.personal.vohradio.data.GpsTelemetrySnapshot
+import vn.personal.vohradio.data.InternationalCatalog
+import vn.personal.vohradio.data.LocalMusicRepository
+import vn.personal.vohradio.data.PodcastRepository
+import vn.personal.vohradio.data.LocalTrack
+import vn.personal.vohradio.data.RadioStation
+import vn.personal.vohradio.data.SpeedMonitorHelper
+import vn.personal.vohradio.data.StationRepository
+import vn.personal.vohradio.data.VietnamCalendar
+import vn.personal.vohradio.databinding.ActivityMainBinding
+import vn.personal.vohradio.service.ArtworkGenerator
+import vn.personal.vohradio.service.AudioEnhancerManager
+import vn.personal.vohradio.service.AudioVisualizerHub
+import vn.personal.vohradio.service.RadioPlaybackService
+import vn.personal.vohradio.widget.FMConnectCompactWidgetProvider
+import vn.personal.vohradio.widget.FMConnectWidgetProvider
+import java.io.FileOutputStream
+import java.util.Locale
+import java.util.concurrent.Executors
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var repository: StationRepository
+    private lateinit var musicRepository: LocalMusicRepository
+    private lateinit var podcastRepository: PodcastRepository
+    private lateinit var appShortcutRepo: AppShortcutRepository
+    private var selectedPodcastChannelId: String? = null
+    private var lastPodcastActiveId: String? = null
+    private var lastPodcastPlaying: Boolean = false
+    private var currentSheetBaseSub: String = ""
+    private var ambientLightMonitor: AmbientLightMonitor? = null
+    private var sensorDarkNow: Boolean = false
+    private var speedMonitor: SpeedMonitorHelper? = null
+    private var lastGpsSnapshot: GpsTelemetrySnapshot? = null
+    private var coverSwipeStartX = 0f
+    private var coverSwipeDragging = false
+    private var allStations: List<RadioStation> = emptyList()
+    private var allTracks: List<LocalTrack> = emptyList()
+    private lateinit var stationAdapter: StationAdapter
+    private lateinit var intlStationAdapter: IntlStationAdapter
+    private lateinit var orderAdapter: OrderAdapter
+    private lateinit var trackAdapter: TrackAdapter
+    private var greetingPlayedThisLaunch = false
+    private var isSheetOpen = false
+    private var isUserSeeking = false
+    private var lastSheetArtKey: String? = null
+    private var activeTabId = R.id.nav_home
+    private var currentSettingsSub = SUB_HUB
+    private var sheetDragStartY = 0f
+    private var pendingLaunchAction: String? = null
+    private var pendingVoiceQuery: String? = null
+    private var lastRawLeftInsetPx = 0
+    private var lastRawRightInsetPx = 0
+    private var lastTopInsetPx = 0
+    private var lastBottomInsetPx = 0
+    private var activeSafeLeftPx = 0
+    private var activeSafeRightPx = 0
+    private var lastCarLandscapeApplied: Boolean? = null
+    private var carPodcastCardHeightPx: Int = 0
+    private lateinit var backCallback: OnBackPressedCallback
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private val controller: MediaController?
+        get() = if (controllerFuture?.isDone == true) controllerFuture?.get() else null
+
+    private val seekUpdateRunnable = object : Runnable {
+        override fun run() {
+            val ctrl = controller ?: return
+            val isLocalOrPod = ctrl.currentMediaItem?.mediaId?.let { it.startsWith("local_") || PodcastRepository.isPodcastId(it) } == true
+            if (isSheetOpen && isLocalOrPod && !isUserSeeking) {
+                val dur = ctrl.duration.takeIf { it > 0L }
+                    ?: allTracks.firstOrNull { it.id == ctrl.currentMediaItem?.mediaId }?.durationMs
+                    ?: 0L
+                val pos = ctrl.currentPosition.coerceAtLeast(0L)
+                binding.sheetSeekBar.max = dur.coerceAtLeast(1000L).toInt()
+                binding.sheetSeekBar.progress = pos.coerceAtMost(dur.coerceAtLeast(1000L)).toInt()
+                binding.tvSheetPos.text = LocalTrack.formatDuration(pos)
+                binding.tvSheetDur.text = LocalTrack.formatDuration(dur)
+                mainHandler.postDelayed(this, 500L)
+            }
+        }
+    }
+
+    private val sleepTimerTickRunnable = object : Runnable {
+        override fun run() {
+            val remMs = repository.getRemainingSleepTimerMs()
+            if (remMs > 0L) {
+                updateSleepTimerUi(controller)
+                mainHandler.postDelayed(this, 1_000L)
+            } else {
+                if (repository.getSleepTimerEndAtMs() > 0L || repository.getSleepTimerMinutes() > 0) {
+                    repository.setSleepTimerMinutes(0)
+                    repository.setSleepTimerEndAtMs(0L)
+                }
+                updateSleepTimerUi(controller)
+            }
+        }
+    }
+
+    private fun attachPressFeedback(view: View, scaleDown: Float = 0.92f) {
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN ->
+                    v.animate().scaleX(scaleDown).scaleY(scaleDown).setDuration(75L).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(170L)
+                        .setInterpolator(OvershootInterpolator(1.35f)).start()
+            }
+            false
+        }
+    }
+
+    private fun spinRefreshIcon(view: View) {
+        view.animate().cancel()
+        view.rotation = 0f
+        view.animate().rotation(360f).setDuration(480L).setInterpolator(DecelerateInterpolator()).start()
+    }
+
+    private fun resolveSelectableRipple(): Int {
+        val tv = TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+        return tv.resourceId
+    }
+
+    private fun updateSleepTimerUi(player: Player?) {
+        val remMs = repository.getRemainingSleepTimerMs()
+        val active = remMs > 0L
+        val presetMin = if (active) repository.getSleepTimerMinutes() else 0
+
+        if (active) {
+            val countdown = StationRepository.formatSleepTimerCountdown(remMs)
+            binding.tvSleepTimerStatus.text = "Đang đếm ngược: $countdown"
+            binding.btnSheetSleepTimer.text = countdown
+            binding.btnSheetSleepTimer.backgroundTintList =
+                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_accent_soft_bg))
+            val softText = ContextCompat.getColor(this, R.color.fm_accent_soft_text)
+            binding.btnSheetSleepTimer.setTextColor(softText)
+            binding.btnSheetSleepTimer.iconTint = ColorStateList.valueOf(softText)
+            binding.tvSheetSub.text = if (currentSheetBaseSub.isNotBlank()) {
+                "$currentSheetBaseSub · Tắt $countdown"
+            } else {
+                "Tắt sau $countdown"
+            }
+        } else {
+            binding.tvSleepTimerStatus.text = "Hẹn giờ tắt: Tắt"
+            binding.btnSheetSleepTimer.text = "Hẹn giờ"
+            binding.btnSheetSleepTimer.backgroundTintList =
+                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_tonal_bg))
+            val tonalText = ContextCompat.getColor(this, R.color.fm_tonal_text)
+            binding.btnSheetSleepTimer.setTextColor(tonalText)
+            binding.btnSheetSleepTimer.iconTint = ColorStateList.valueOf(tonalText)
+            if (currentSheetBaseSub.isNotBlank() || player != null) {
+                binding.tvSheetSub.text = currentSheetBaseSub
+            }
+        }
+        styleSegPillButton(binding.btnTimerOff, presetMin == 0)
+        styleSegPillButton(binding.btnTimer15, presetMin == 15)
+        styleSegPillButton(binding.btnTimer30, presetMin == 30)
+        styleSegPillButton(binding.btnTimer60, presetMin == 60)
+    }
+
+    private val audioPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                rescanMusicAndNotify()
+            } else {
+                updateMusicListUi()
+                Toast.makeText(this, "Chưa cấp quyền đọc nhạc trên thiết bị.", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+    private val locationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                repository.setSpeedHudEnabled(true)
+                startSpeedHudIfEnabled()
+                syncSettingsControls()
+            } else {
+                repository.setSpeedHudEnabled(false)
+                syncSettingsControls()
+                Toast.makeText(this, "Cần quyền GPS để bật đồng hồ tốc độ & lưu bãi đỗ xe.", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+    private val bluetoothPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                showBtCarPickerDialog()
+            } else {
+                repository.setBtAutoTriggerEnabled(false)
+                syncSettingsControls()
+                Toast.makeText(this, "Cần quyền Bluetooth để nhận diện loa/màn xe.", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+    private val exportBackupLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+            if (uri == null) return@registerForActivityResult
+            try {
+                val json = ConfigBackupHelper.exportToJson(this)
+                contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                Toast.makeText(this, "Đã xuất file sao lưu cấu hình!", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(this, "Không xuất được file sao lưu.", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+    private val importBackupLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri == null) return@registerForActivityResult
+            try {
+                val json = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: return@registerForActivityResult
+                if (ConfigBackupHelper.importFromJson(this, json)) {
+                    allStations = repository.loadConfig().stations
+                    stationAdapter.submitList(allStations)
+                    orderAdapter.replaceItems(allStations)
+                    ArtworkGenerator.clearCache()
+                    applySavedNightMode(repository.getUiTheme())
+                    applyWallpaperTheme()
+                    applyVisualizerStyle(repository.getVisualizerStyle())
+                    applyNightDimmerUi()
+                    refreshDriverAppsDock()
+                    applyResponsiveLayout()
+                    sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+                    sendServiceCommand(
+                        RadioPlaybackService.CMD_SET_EQ_PRESET,
+                        Bundle().apply { putString(RadioPlaybackService.EXTRA_EQ_PRESET, repository.getAudioEqPreset()) }
+                    )
+                    sendServiceCommand(RadioPlaybackService.CMD_SET_PODCAST_PRO)
+                    syncSettingsControls()
+                    Toast.makeText(this, "Đã khôi phục toàn bộ cấu hình!", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "File sao lưu không hợp lệ.", Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: Exception) {
+                Toast.makeText(this, "Không đọc được file sao lưu.", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+    private val pickWallpaperLauncher =
+        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+            if (uri != null) {
+                ioExecutor.execute {
+                    saveCustomWallpaper(uri)
+                    runOnUiThread {
+                        repository.setWallpaperTheme("custom")
+                        ArtworkGenerator.clearCache()
+                        applyWallpaperTheme()
+                        syncSettingsControls()
+                        sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+                    }
+                }
+            }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        repository = StationRepository(this)
+        musicRepository = LocalMusicRepository(this)
+        podcastRepository = PodcastRepository(this)
+        appShortcutRepo = AppShortcutRepository(this)
+        applySavedNightMode(repository.getUiTheme())
+
+        installSplashScreen()
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        applySystemBarAppearance()
+        applySystemBarInsets()
+
+        allStations = repository.loadConfig().stations
+        // Keep phones portrait-locked as requested, allow rotation on tablets/foldables (sw600dp+)
+        if (resources.configuration.smallestScreenWidthDp >= 600) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        }
+        greetingPlayedThisLaunch = savedInstanceState?.getBoolean(STATE_GREETING_DONE, false) ?: false
+        activeTabId = savedInstanceState?.getInt(STATE_ACTIVE_TAB, R.id.nav_home) ?: R.id.nav_home
+        currentSettingsSub = savedInstanceState?.getString(STATE_SETTINGS_SUB, SUB_HUB) ?: SUB_HUB
+        isSheetOpen = savedInstanceState?.getBoolean(STATE_SHEET_OPEN, false) ?: false
+        pendingLaunchAction = intent?.action
+        pendingVoiceQuery = intent?.getStringExtra(SearchManager.QUERY)
+
+        // Clean up any stale expired sleep timer on launch
+        if (repository.getSleepTimerEndAtMs() > 0L && repository.getRemainingSleepTimerMs() == 0L) {
+            repository.setSleepTimerMinutes(0)
+            repository.setSleepTimerEndAtMs(0L)
+        }
+        setupLists()
+        setupMusicPage()
+        setupBottomNavigation()
+        setupMiniAndSheetPlayer()
+        setupHomeCategorySwitcher()
+        setupSettingsHubNavigation()
+        setupSettingsControls()
+        setupBackNavigation()
+
+        binding.bottomAiGlow.setAiEdgeMode(true)
+        applyWallpaperTheme()
+        updateGreetingBanner()
+        updateAmbientGlow(allStations.firstOrNull())
+        applyVisualizerStyle(repository.getVisualizerStyle())
+        applyResponsiveLayout()
+        refreshDriverAppsDock()
+
+        ambientLightMonitor = AmbientLightMonitor(this) { isDark ->
+            sensorDarkNow = isDark
+            runOnUiThread { applyNightDimmerUi() }
+        }
+        speedMonitor = SpeedMonitorHelper(
+            context = this,
+            onTelemetry = { snap -> runOnUiThread { renderGpsTelemetry(snap) } },
+            onOverLimitAlert = { kmh, limit ->
+                runOnUiThread {
+                    Toast.makeText(this, "⚠️ Đang chạy $kmh km/h (vượt ngưỡng $limit km/h)", Toast.LENGTH_SHORT).show()
+                }
+            },
+            onHighwayModeChanged = { isHighway ->
+                sendServiceCommand(
+                    RadioPlaybackService.CMD_SET_HIGHWAY_BOOST,
+                    Bundle().apply { putBoolean(RadioPlaybackService.EXTRA_HIGHWAY_ACTIVE, isHighway) }
+                )
+            }
+        )
+        applyNightDimmerUi()
+
+        binding.bottomNav.selectedItemId = activeTabId
+        binding.tvSheetHeaderTag.visibility = View.GONE
+        showTab(activeTabId, animate = false)
+        showSettingsSubPage(currentSettingsSub, animate = false)
+
+        if (savedInstanceState != null) {
+            binding.splashOverlay.visibility = View.GONE
+            if (isSheetOpen) showSheetImmediate()
+        } else if (isDirectLaunchAction(pendingLaunchAction)) {
+            binding.splashOverlay.visibility = View.GONE
+            syncBackCallbackState()
+        } else {
+            runBrandedSplash()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingLaunchAction = intent.action
+        pendingVoiceQuery = intent.getStringExtra(SearchManager.QUERY)
+        consumePendingLaunchAction()
+    }
+
+    private fun isDirectLaunchAction(action: String?): Boolean {
+        return action == ACTION_OPEN_PLAYER ||
+            action == ACTION_SHORTCUT_PLAY_LAST ||
+            action == ACTION_SHORTCUT_JUMP_910 ||
+            action == ACTION_SHORTCUT_OPEN_MUSIC ||
+            action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH
+    }
+
+    private fun consumePendingLaunchAction() {
+        val act = pendingLaunchAction ?: return
+        val ctrl = controller ?: return
+        val vQuery = pendingVoiceQuery.orEmpty()
+        pendingLaunchAction = null
+        pendingVoiceQuery = null
+        when (act) {
+            MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> {
+                sendServiceCommand(
+                    RadioPlaybackService.CMD_VOICE_QUERY,
+                    Bundle().apply { putString(RadioPlaybackService.EXTRA_QUERY, vQuery) }
+                )
+                openNowPlayingSheet()
+            }
+            ACTION_OPEN_PLAYER -> {
+                if (ctrl.isPlaying || ctrl.playWhenReady) openNowPlayingSheet()
+            }
+            ACTION_SHORTCUT_PLAY_LAST -> {
+                sendServiceCommand(RadioPlaybackService.CMD_JUMP_LAST_RADIO)
+                openNowPlayingSheet()
+            }
+            ACTION_SHORTCUT_JUMP_910 -> {
+                sendServiceCommand(RadioPlaybackService.CMD_JUMP_VOVGT)
+                openNowPlayingSheet()
+            }
+            ACTION_SHORTCUT_OPEN_MUSIC -> {
+                binding.bottomNav.selectedItemId = R.id.nav_music
+                showTab(R.id.nav_music, animate = false)
+            }
+        }
+    }
+
+    private fun pinWidget(providerClass: Class<*>, label: String) {
+        val mgr = AppWidgetManager.getInstance(this)
+        val component = ComponentName(this, providerClass)
+        if (mgr.isRequestPinAppWidgetSupported) {
+            val ok = mgr.requestPinAppWidget(component, null, null)
+            if (!ok) {
+                Toast.makeText(this, "Nhấn giữ màn hình chính → Widget → FM Connect", Toast.LENGTH_LONG).show()
+            }
+        } else {
+            Toast.makeText(this, "Nhấn giữ màn hình chính → Widget → chọn FM Connect ($label)", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_ACTIVE_TAB, activeTabId)
+        outState.putString(STATE_SETTINGS_SUB, currentSettingsSub)
+        outState.putBoolean(STATE_SHEET_OPEN, isSheetOpen)
+        outState.putBoolean(STATE_GREETING_DONE, greetingPlayedThisLaunch)
+    }
+
+    private fun isNightActive(): Boolean {
+        val uiMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return uiMode == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    private fun applySavedNightMode(theme: String) {
+        val desiredMode = when (theme) {
+            "light" -> AppCompatDelegate.MODE_NIGHT_NO
+            "system" -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            else -> AppCompatDelegate.MODE_NIGHT_YES
+        }
+        if (AppCompatDelegate.getDefaultNightMode() != desiredMode) {
+            AppCompatDelegate.setDefaultNightMode(desiredMode)
+        }
+    }
+
+    private fun applySystemBarAppearance() {
+        val isLight = !isNightActive()
+        val insetsCtrl = WindowInsetsControllerCompat(window, window.decorView)
+        insetsCtrl.isAppearanceLightStatusBars = isLight
+        insetsCtrl.isAppearanceLightNavigationBars = isLight
+    }
+
+    private fun isCarUiMode(): Boolean {
+        val uiModeType = resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
+        val hasAutoFeature = try {
+            packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)
+        } catch (_: Exception) {
+            false
+        }
+        return uiModeType == Configuration.UI_MODE_TYPE_CAR || hasAutoFeature
+    }
+
+    private fun isLandscapeWide(): Boolean =
+        isWideScreen() && resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    private fun applySystemBarInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootContainer) { _, insets ->
+            val mask = WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or
+                WindowInsetsCompat.Type.tappableElement()
+            val bars = insets.getInsets(mask)
+            lastRawLeftInsetPx = bars.left
+            lastRawRightInsetPx = bars.right
+            lastTopInsetPx = bars.top
+            lastBottomInsetPx = bars.bottom
+            reapplyEdgeInsets()
+            insets
+        }
+    }
+
+    private fun reapplyEdgeInsets() {
+        val mode = repository.getCarDockSide()
+        val extraDockPx = dp(92)
+        val (safeLeft, safeRight) = when (mode) {
+            "off" -> 0 to 0
+            "left" -> maxOf(lastRawLeftInsetPx, extraDockPx) to lastRawRightInsetPx
+            "right" -> lastRawLeftInsetPx to maxOf(lastRawRightInsetPx, extraDockPx)
+            else -> {
+                if (lastRawLeftInsetPx > 0 || lastRawRightInsetPx > 0) {
+                    lastRawLeftInsetPx to lastRawRightInsetPx
+                } else if (isCarUiMode()) {
+                    extraDockPx to 0
+                } else {
+                    0 to 0
+                }
+            }
+        }
+        activeSafeLeftPx = safeLeft
+        activeSafeRightPx = safeRight
+
+        binding.pageHome.setPadding(safeLeft + dp(14), lastTopInsetPx + dp(8), safeRight + dp(14), 0)
+        binding.pageMusic.setPadding(safeLeft + dp(14), lastTopInsetPx + dp(8), safeRight + dp(14), 0)
+        binding.pageSettings.setPadding(safeLeft + dp(16), lastTopInsetPx + dp(8), safeRight + dp(16), 0)
+        // Keep wallpaper & sheetAmbientGlow 100% edge-to-edge behind translucent car docks; pad content safely
+        binding.sheetInnerContainer.setPadding(
+            safeLeft + dp(20),
+            lastTopInsetPx + dp(10),
+            safeRight + dp(20),
+            lastBottomInsetPx + dp(18)
+        )
+        val miniLp = binding.miniPlayerCard.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+        if (miniLp != null) {
+            miniLp.marginStart = safeLeft + dp(10)
+            miniLp.marginEnd = safeRight + dp(10)
+            binding.miniPlayerCard.layoutParams = miniLp
+        }
+        val carBarLp = binding.carUnifiedBar.root.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+        if (carBarLp != null) {
+            carBarLp.marginStart = safeLeft + dp(10)
+            carBarLp.marginEnd = safeRight + dp(10)
+            carBarLp.bottomMargin = lastBottomInsetPx + dp(6)
+            binding.carUnifiedBar.root.layoutParams = carBarLp
+        }
+        binding.bottomNav.setPadding(safeLeft, 0, safeRight, lastBottomInsetPx)
+        updateCarDockStatusHint()
+    }
+
+    private fun updateCarDockStatusHint() {
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val sysLeftDp = (lastRawLeftInsetPx / density).toInt()
+        val sysRightDp = (lastRawRightInsetPx / density).toInt()
+        val envLabel = when {
+            isCarUiMode() -> "Màn hình xe ô tô"
+            isLandscapeWide() -> "Màn hình ngang / xe"
+            else -> "Điện thoại"
+        }
+        val mode = repository.getCarDockSide()
+        binding.tvCarDockStatus.text = when (mode) {
+            "left" -> "$envLabel · Đang chừa mép trái (${(activeSafeLeftPx / density).toInt()}dp)"
+            "right" -> "$envLabel · Đang chừa mép phải (${(activeSafeRightPx / density).toInt()}dp)"
+            "off" -> "$envLabel · Không chừa mép thanh bên"
+            else -> when {
+                sysLeftDp > 0 -> "$envLabel · Tự tránh thanh trái hệ thống (${sysLeftDp}dp)"
+                sysRightDp > 0 -> "$envLabel · Tự tránh thanh phải hệ thống (${sysRightDp}dp)"
+                isCarUiMode() -> "$envLabel · Tự chừa thanh trái (${(activeSafeLeftPx / density).toInt()}dp)"
+                isLandscapeWide() -> "$envLabel · Nếu thanh bên che chữ, bấm chọn Trái/Phải"
+                else -> "$envLabel · Tự động theo hệ thống"
+            }
+        }
+    }
+
+    private fun isWideScreen(): Boolean = resources.configuration.screenWidthDp >= 600
+
+    private fun isCarLandscape(): Boolean =
+        (resources.configuration.screenWidthDp >= 600 || isCarUiMode()) &&
+            resources.configuration.screenWidthDp > resources.configuration.screenHeightDp
+
+    private fun moveViewToSlot(view: View, slot: ViewGroup, lp: ViewGroup.LayoutParams? = null) {
+        if (view.parent !== slot) {
+            (view.parent as? ViewGroup)?.removeView(view)
+            if (lp != null) slot.addView(view, lp) else slot.addView(view)
+        } else if (lp != null) {
+            view.layoutParams = lp
+        }
+    }
+
+    private fun anchorPageAbove(page: View, anchorId: Int) {
+        val lp = page.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams ?: return
+        if (lp.bottomToTop != anchorId) {
+            lp.bottomToTop = anchorId
+            page.layoutParams = lp
+        }
+    }
+
+    private fun syncChromeVisibility() {
+        val carLand = isCarLandscape()
+        when {
+            isSheetOpen -> {
+                binding.miniPlayerCard.visibility = View.GONE
+                binding.bottomNav.visibility = View.GONE
+                binding.carUnifiedBar.root.visibility = View.GONE
+            }
+            carLand -> {
+                binding.miniPlayerCard.visibility = View.GONE
+                binding.bottomNav.visibility = View.GONE
+                binding.carUnifiedBar.root.visibility = View.VISIBLE
+            }
+            else -> {
+                binding.carUnifiedBar.root.visibility = View.GONE
+                binding.miniPlayerCard.visibility = View.VISIBLE
+                binding.bottomNav.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    private fun syncCarTabIndicators(itemId: Int) {
+        val activeColor = ContextCompat.getColor(this, R.color.fm_nav_selected)
+        val idleColor = ContextCompat.getColor(this, R.color.fm_nav_unselected)
+        val tabs = listOf(
+            Triple(R.id.nav_home, binding.carUnifiedBar.btnCarTabRadio, binding.carUnifiedBar.ivCarTabRadio to binding.carUnifiedBar.tvCarTabRadio),
+            Triple(R.id.nav_music, binding.carUnifiedBar.btnCarTabMusic, binding.carUnifiedBar.ivCarTabMusic to binding.carUnifiedBar.tvCarTabMusic),
+            Triple(R.id.nav_settings, binding.carUnifiedBar.btnCarTabSettings, binding.carUnifiedBar.ivCarTabSettings to binding.carUnifiedBar.tvCarTabSettings)
+        )
+        for ((id, container, pair) in tabs) {
+            val active = id == itemId
+            container.setBackgroundResource(if (active) R.drawable.bg_car_tab_active else 0)
+            val tint = if (active) activeColor else idleColor
+            pair.first.imageTintList = ColorStateList.valueOf(tint)
+            pair.second.setTextColor(tint)
+        }
+    }
+
+    private fun applyResponsiveLayout() {
+        val wide = isWideScreen()
+        val carLand = isCarLandscape()
+        val modeChanged = lastCarLandscapeApplied != carLand
+        lastCarLandscapeApplied = carLand
+
+        val showDock = appShortcutRepo.isDriverDockEnabled()
+        binding.driverAppsDockHome.visibility = if (showDock && !carLand) View.VISIBLE else View.GONE
+        binding.headerAppsDock.visibility = if (showDock && carLand) View.VISIBLE else View.GONE
+        binding.driverAppsDockSheet.visibility = if (showDock && wide) View.VISIBLE else View.GONE
+
+        // 1. Re-anchor all 3 pages above unified bar on car landscape (+140dp height!) or mini-player on phone
+        val bottomAnchor = if (carLand) R.id.carUnifiedBar else R.id.miniPlayerCard
+        anchorPageAbove(binding.pageHome, bottomAnchor)
+        anchorPageAbove(binding.pageMusic, bottomAnchor)
+        anchorPageAbove(binding.pageSettings, bottomAnchor)
+        syncChromeVisibility()
+        syncCarTabIndicators(activeTabId)
+
+        // 2. Adaptive Home layout: Car Landscape Cockpit (6x1 VN + 2-col Intl 3x2 | Podcast) vs exact Phone Portrait
+        val podOverlayOpen = selectedPodcastChannelId != null
+        if (carLand) {
+            if (!podOverlayOpen) {
+                binding.scrollHomeSections.visibility = View.GONE
+                binding.carHomeContainer.root.visibility = View.VISIBLE
+            }
+            moveViewToSlot(
+                binding.rvStationsVn,
+                binding.carHomeContainer.carVnSlot,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+            moveViewToSlot(
+                binding.rvStationsIntl,
+                binding.carHomeContainer.carIntlSlot,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            )
+            binding.rvStationsIntl.setPadding(0, 0, 0, 0)
+            binding.rvStationsIntl.isHorizontalFadingEdgeEnabled = false
+            moveViewToSlot(
+                binding.btnRefreshPodcasts,
+                binding.carHomeContainer.carPodRefreshSlot,
+                FrameLayout.LayoutParams(dp(22), dp(22))
+            )
+            binding.btnRefreshPodcasts.setPadding(dp(2), dp(2), dp(2), dp(2))
+            binding.btnRefreshPodcasts.scaleType = ImageView.ScaleType.FIT_CENTER
+            moveViewToSlot(
+                binding.gridPodcastChannels,
+                binding.carHomeContainer.carPodcastSlot,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+
+            val gmVn = binding.rvStationsVn.layoutManager as? GridLayoutManager
+            if (gmVn == null || gmVn.spanCount != 6) {
+                binding.rvStationsVn.layoutManager = GridLayoutManager(this, 6)
+            }
+            val gmIntl = binding.rvStationsIntl.layoutManager as? GridLayoutManager
+            if (gmIntl == null || gmIntl.spanCount != 3) {
+                binding.rvStationsIntl.layoutManager = GridLayoutManager(this, 3)
+            }
+            stationAdapter.setCarLandscapeMode(true)
+        } else {
+            if (!podOverlayOpen) {
+                binding.carHomeContainer.root.visibility = View.GONE
+                binding.scrollHomeSections.visibility = View.VISIBLE
+            }
+            moveViewToSlot(
+                binding.rvStationsVn,
+                binding.phoneVnSlot,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+            moveViewToSlot(
+                binding.rvStationsIntl,
+                binding.phoneIntlSlot,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+            binding.rvStationsIntl.setPadding(0, 0, dp(8), 0)
+            binding.rvStationsIntl.isHorizontalFadingEdgeEnabled = true
+            moveViewToSlot(
+                binding.btnRefreshPodcasts,
+                binding.phonePodRefreshSlot,
+                FrameLayout.LayoutParams(dp(28), dp(28))
+            )
+            binding.btnRefreshPodcasts.setPadding(0, 0, 0, 0)
+            binding.btnRefreshPodcasts.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            moveViewToSlot(
+                binding.gridPodcastChannels,
+                binding.phonePodcastSlot,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+
+            val gmVn = binding.rvStationsVn.layoutManager as? GridLayoutManager
+            if (gmVn == null || gmVn.spanCount != 3) {
+                binding.rvStationsVn.layoutManager = GridLayoutManager(this, 3)
+            }
+            val lmIntl = binding.rvStationsIntl.layoutManager as? LinearLayoutManager
+            if (lmIntl == null || lmIntl is GridLayoutManager || lmIntl.orientation != LinearLayoutManager.HORIZONTAL) {
+                binding.rvStationsIntl.layoutManager =
+                    LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+            }
+            stationAdapter.setCarLandscapeMode(false)
+            intlStationAdapter.setCarLandscapeMode(false)
+        }
+
+        if (modeChanged) {
+            refreshDriverAppsDock()
+            renderPodcastChannelGrid()
+        }
+
+        if (!carLand) {
+            binding.rvStationsVn.post {
+                val rvW = binding.rvStationsVn.width
+                if (rvW > dp(120)) {
+                    val cellW = (rvW / 3) - dp(10)
+                    val coverH = cellW.coerceIn(dp(84), if (wide) dp(128) else dp(104))
+                    stationAdapter.setCoverHeightPx(coverH)
+                }
+            }
+        }
+        updateGreetingBanner()
+
+        // 3. Adaptive Full-Screen Now Playing Sheet + Car Landscape tile sizing:
+        //    - Phone (incl. tall S23 Ultra): huge cover (up to 340dp) + balanced vertical spacing + bottom AI Edge Glow
+        //    - Tablet / Foldable / Landscape wide (>=600dp): 2-column CarPlay/Android Auto split layout!
+        binding.rootContainer.post {
+            val w = binding.rootContainer.width
+            val h = binding.rootContainer.height
+            if (w <= 0 || h <= 0) return@post
+
+            if (isCarLandscape()) {
+                val availH = (h - lastTopInsetPx - lastBottomInsetPx).coerceAtLeast(dp(320))
+                val vnCoverH = (availH * 0.17f).toInt().coerceIn(dp(80), dp(110))
+                val carHomeH = binding.carHomeContainer.root.height
+                    .takeIf { it > dp(200) }
+                    ?: (availH - dp(114))
+                val lowerAvail = carHomeH - dp(30) - (vnCoverH + dp(7)) - dp(14)
+                val bodyH = (lowerAvail - dp(38)).coerceAtLeast(dp(198))
+                val syncedBody = minOf(bodyH, dp(312))
+                val intlCardH = ((syncedBody - dp(12)) / 2).coerceIn(dp(92), dp(150))
+                val podCardH = ((intlCardH * 2 + dp(12) - dp(18)) / 3).coerceIn(dp(64), dp(98))
+                stationAdapter.setCoverHeightPx(vnCoverH)
+                intlStationAdapter.setCarLandscapeMode(true, intlCardH)
+                if (podCardH != carPodcastCardHeightPx) {
+                    carPodcastCardHeightPx = podCardH
+                    renderPodcastChannelGrid()
+                }
+            }
+
+            val artLp = binding.ivSheetArt.layoutParams as LinearLayout.LayoutParams
+            val rightLp = binding.sheetRightPanel.layoutParams as LinearLayout.LayoutParams
+            val visLp = binding.audioVisualizer.layoutParams
+            val aiLp = binding.bottomAiGlow.layoutParams
+
+            if (wide) {
+                val availW = (w - activeSafeLeftPx - activeSafeRightPx).coerceAtLeast(dp(300))
+                val availH = (h - lastTopInsetPx - lastBottomInsetPx).coerceAtLeast(dp(260))
+                binding.spaceSheetTop.visibility = View.GONE
+                binding.spaceSheetMid.visibility = View.GONE
+                binding.spaceSheetBottom.visibility = View.GONE
+                binding.sheetMainArea.orientation = LinearLayout.HORIZONTAL
+                binding.sheetMainArea.setPadding(dp(16), dp(8), dp(16), dp(8))
+                val artSize = minOf((availW * 0.40f).toInt(), (availH * 0.68f).toInt(), dp(380))
+                artLp.width = artSize
+                artLp.height = artSize
+                artLp.bottomMargin = 0
+                rightLp.width = 0
+                rightLp.weight = 1f
+                rightLp.topMargin = 0
+                rightLp.marginStart = dp(28)
+                visLp.height = dp(82)
+                aiLp.height = dp(115)
+            } else {
+                binding.spaceSheetTop.visibility = View.VISIBLE
+                binding.spaceSheetMid.visibility = View.VISIBLE
+                binding.spaceSheetBottom.visibility = View.VISIBLE
+                binding.sheetMainArea.orientation = LinearLayout.VERTICAL
+                binding.sheetMainArea.setPadding(0, 0, 0, 0)
+                val artSize = minOf(w - dp(56), (h - dp(380)).coerceAtLeast(dp(180)), dp(340))
+                artLp.width = artSize
+                artLp.height = artSize
+                rightLp.width = LinearLayout.LayoutParams.MATCH_PARENT
+                rightLp.weight = 0f
+                rightLp.topMargin = 0
+                rightLp.marginStart = 0
+                visLp.height = if (h > dp(820)) dp(76) else dp(58)
+                aiLp.height = if (h > dp(820)) dp(220) else dp(175)
+            }
+            binding.ivSheetArt.layoutParams = artLp
+            binding.sheetRightPanel.layoutParams = rightLp
+            binding.audioVisualizer.layoutParams = visLp
+            binding.bottomAiGlow.layoutParams = aiLp
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        reapplyEdgeInsets()
+        applyResponsiveLayout()
+    }
+
+    /**
+     * Android 15 Predictive Back compliant navigation stack:
+     * Splash -> Player lớn -> Trang con Cài đặt -> Hub Cài đặt -> Radio Home (system exit).
+     */
+    private fun setupBackNavigation() {
+        backCallback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                when {
+                    binding.splashOverlay.visibility == View.VISIBLE -> dismissSplashNow()
+                    isSheetOpen -> closeNowPlayingSheet()
+                    activeTabId == R.id.nav_home && selectedPodcastChannelId != null -> {
+                        selectedPodcastChannelId = null
+                        showPodcastEpisodesOverlay(false)
+                    }
+                    activeTabId == R.id.nav_settings && currentSettingsSub != SUB_HUB ->
+                        showSettingsSubPage(SUB_HUB, animate = true)
+                    activeTabId == R.id.nav_settings || activeTabId == R.id.nav_music ->
+                        binding.bottomNav.selectedItemId = R.id.nav_home
+                }
+                syncBackCallbackState()
+            }
+        }
+        onBackPressedDispatcher.addCallback(this, backCallback)
+        syncBackCallbackState()
+    }
+
+    private fun syncBackCallbackState() {
+        if (!::backCallback.isInitialized) return
+        backCallback.isEnabled =
+            binding.splashOverlay.visibility == View.VISIBLE ||
+            isSheetOpen ||
+            (activeTabId == R.id.nav_home && selectedPodcastChannelId != null) ||
+            activeTabId == R.id.nav_settings ||
+            activeTabId == R.id.nav_music
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun saveCustomWallpaper(uri: Uri) {
+        try {
+            val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return
+            val maxDim = 1080
+            val scale = minOf(1f, maxDim.toFloat() / maxOf(bitmap.width, bitmap.height))
+            val scaled = if (scale < 1f) {
+                Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true)
+            } else bitmap
+            FileOutputStream(repository.getCustomWallpaperFile()).use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 86, out)
+            }
+            if (scaled !== bitmap) scaled.recycle()
+            bitmap.recycle()
+        } catch (_: Exception) { }
+    }
+
+    private fun applyWallpaperTheme() {
+        val theme = repository.getWallpaperTheme()
+        val customBmp = repository.loadCustomWallpaperBitmap()
+        if (theme == "custom" && customBmp != null) {
+            binding.ivWallpaperBg.setImageBitmap(customBmp)
+            binding.ivWallpaperBg.visibility = View.VISIBLE
+            binding.wallpaperScrim.visibility = View.VISIBLE
+        } else {
+            binding.ivWallpaperBg.visibility = View.GONE
+            binding.wallpaperScrim.visibility = View.GONE
+            if (isNightActive()) {
+                val bgHex = when (theme) {
+                    "oled" -> "#000000"
+                    "titanium" -> "#15181F"
+                    "crimson" -> "#160A0E"
+                    else -> "#050A14"
+                }
+                binding.rootContainer.setBackgroundColor(Color.parseColor(bgHex))
+            } else {
+                val bgHex = when (theme) {
+                    "oled" -> "#F5F5F7"
+                    "titanium" -> "#ECEEF2"
+                    "crimson" -> "#F6EFF1"
+                    else -> "#EDF2F9"
+                }
+                binding.rootContainer.setBackgroundColor(Color.parseColor(bgHex))
+            }
+        }
+        stationAdapter.updateWallpaper(theme, customBmp)
+        renderPodcastChannelGrid()
+        lastSheetArtKey = null
+        controller?.let { syncUi(it) }
+    }
+
+    private fun updateGreetingBanner() {
+        val info = VietnamCalendar.buildTodayInfo(repository.getUserName())
+        val rawName = repository.getUserName().trim()
+        val displayName = rawName.ifEmpty { "Bạn" }
+        val shortName = if (displayName.length > 10) displayName.split(" ").lastOrNull() ?: displayName else displayName
+        val initial = shortName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "B"
+        binding.tvUserAvatarInitial.text = initial
+        binding.tvUserAvatarName.text = shortName
+
+        // Show full date ONLY on Car / Wide Auto screens (clean Mobile header!)
+        val showDate = isWideScreen() || isCarUiMode()
+        binding.tvAutoDateChip.visibility = if (showDate) View.VISIBLE else View.GONE
+        if (showDate) {
+            binding.tvAutoDateChip.text = "${info.dayOfWeekLabel}, ${info.day}/${info.month}/${info.year}"
+        }
+    }
+
+    private val splashDismissRunnable = Runnable { dismissSplashNow() }
+
+    private fun runBrandedSplash() {
+        binding.splashOverlay.setOnClickListener { dismissSplashNow() }
+        mainHandler.postDelayed(splashDismissRunnable, 1_100L)
+    }
+
+    private fun dismissSplashNow() {
+        mainHandler.removeCallbacks(splashDismissRunnable)
+        if (binding.splashOverlay.visibility == View.VISIBLE) {
+            binding.splashOverlay.animate()
+                .alpha(0f)
+                .scaleX(1.04f)
+                .scaleY(1.04f)
+                .setDuration(320L)
+                .setInterpolator(DecelerateInterpolator())
+                .withEndAction {
+                    binding.splashOverlay.visibility = View.GONE
+                    syncBackCallbackState()
+                    maybePlayStartupGreeting()
+                }
+                .start()
+        }
+    }
+
+    private fun maybePlayStartupGreeting() {
+        if (greetingPlayedThisLaunch || !repository.shouldAutoGreetToday()) return
+        if (controller != null) {
+            greetingPlayedThisLaunch = true
+            repository.markGreetedToday()
+            sendServiceCommand(RadioPlaybackService.CMD_PLAY_GREETING)
+        }
+    }
+
+    private fun setupLists() {
+        val stationClick: (RadioStation) -> Unit = { station ->
+            val ctrl = controller
+            val currentId = ctrl?.currentMediaItem?.mediaId
+            if (repository.isDoubleTapOpenPlayerEnabled() && currentId == station.id && ctrl.playWhenReady) {
+                openNowPlayingSheet()
+            } else {
+                val args = Bundle().apply { putString(RadioPlaybackService.EXTRA_STATION_ID, station.id) }
+                sendServiceCommand(RadioPlaybackService.CMD_PLAY_STATION_ID, args)
+            }
+        }
+        stationAdapter = StationAdapter(stationClick)
+        intlStationAdapter = IntlStationAdapter(stationClick)
+
+        binding.rvStationsVn.layoutManager = GridLayoutManager(this, 3)
+        binding.rvStationsVn.itemAnimator = DefaultItemAnimator().apply {
+            moveDuration = 220
+            changeDuration = 160
+        }
+        binding.rvStationsVn.adapter = stationAdapter
+        stationAdapter.submitList(allStations)
+
+        binding.rvStationsIntl.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        binding.rvStationsIntl.itemAnimator = DefaultItemAnimator().apply {
+            moveDuration = 220
+            changeDuration = 160
+        }
+        binding.rvStationsIntl.adapter = intlStationAdapter
+        intlStationAdapter.submitList(InternationalCatalog.stations)
+
+        orderAdapter = OrderAdapter(allStations.toMutableList()) { newOrder ->
+            repository.saveStationOrder(newOrder.map { it.id })
+            allStations = repository.loadConfig().stations
+            binding.switchSortAZ.isChecked = false
+            stationAdapter.submitList(allStations)
+            updateHubSummaries()
+            sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+        }
+        binding.rvOrder.layoutManager = LinearLayoutManager(this)
+        binding.rvOrder.adapter = orderAdapter
+
+        trackAdapter = TrackAdapter { track ->
+            val args = Bundle().apply {
+                putString(RadioPlaybackService.EXTRA_TRACK_ID, track.id)
+                putBoolean(RadioPlaybackService.EXTRA_SHUFFLE, repository.isMusicShuffleEnabled())
+            }
+            sendServiceCommand(RadioPlaybackService.CMD_PLAY_LOCAL_TRACK, args)
+        }
+        binding.rvMusicTracks.layoutManager = LinearLayoutManager(this)
+        binding.rvMusicTracks.adapter = trackAdapter
+    }
+
+    private fun setupMusicPage() {
+        binding.btnRescanMusic.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            spinRefreshIcon(v)
+            if (!musicRepository.hasAudioPermission()) {
+                audioPermissionLauncher.launch(musicRepository.requiredPermission())
+            } else {
+                rescanMusicAndNotify()
+                Toast.makeText(this, "Đang quét lại toàn bộ nhạc ≥ 3 phút...", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        binding.btnMusicEmptyAction.setOnClickListener {
+            if (!musicRepository.hasAudioPermission()) {
+                audioPermissionLauncher.launch(musicRepository.requiredPermission())
+            } else {
+                binding.etSearchMusic.setText("")
+                rescanMusicAndNotify()
+            }
+        }
+
+        binding.etSearchMusic.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                updateMusicListUi()
+            }
+        })
+
+        binding.cardMusicResume.setOnClickListener {
+            val savedId = repository.getLastLocalTrackId() ?: return@setOnClickListener
+            val track = allTracks.firstOrNull { it.id == savedId } ?: return@setOnClickListener
+            val pos = repository.getLastLocalPositionMs()
+                .coerceIn(0L, (track.durationMs - 3_000L).coerceAtLeast(0L))
+            sendServiceCommand(
+                RadioPlaybackService.CMD_PLAY_LOCAL_TRACK,
+                Bundle().apply {
+                    putString(RadioPlaybackService.EXTRA_TRACK_ID, savedId)
+                    putBoolean(RadioPlaybackService.EXTRA_SHUFFLE, repository.isMusicShuffleEnabled())
+                    putLong(RadioPlaybackService.EXTRA_RESUME_MS, pos)
+                }
+            )
+        }
+
+        updateMusicListUi()
+        if (musicRepository.hasAudioPermission()) {
+            rescanMusicAndNotify(silent = true)
+        }
+    }
+
+    private fun rescanMusicAndNotify(silent: Boolean = false) {
+        ioExecutor.execute {
+            val scanned = musicRepository.scanTracks()
+            runOnUiThread {
+                allTracks = scanned
+                updateMusicListUi()
+                sendServiceCommand(RadioPlaybackService.CMD_RESCAN_MUSIC)
+                if (!silent) {
+                    Toast.makeText(
+                        this,
+                        "Tìm thấy ${scanned.size} bài nhạc ≥ 3 phút",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun filteredMusicTracks(): List<LocalTrack> {
+        val query = binding.etSearchMusic.text?.toString()?.trim()?.lowercase().orEmpty()
+        if (query.isEmpty()) return allTracks
+        return allTracks.filter {
+            it.title.lowercase().contains(query) || it.artist.lowercase().contains(query)
+        }
+    }
+
+    private fun updateMusicListUi() {
+        val visible = filteredMusicTracks()
+        val needsPermission = !musicRepository.hasAudioPermission()
+
+        binding.etSearchMusic.hint = if (allTracks.isNotEmpty()) {
+            "Tìm trong ${allTracks.size} bài..."
+        } else {
+            "Tìm bài hát..."
+        }
+
+        when {
+            needsPermission -> {
+                binding.cardMusicEmpty.visibility = View.VISIBLE
+                binding.tvMusicEmptyTitle.text = "Cần quyền đọc nhạc trên máy"
+                binding.tvMusicEmptyDesc.text =
+                    "Tự động quét nhạc dài từ 3 phút trên thiết bị."
+                binding.btnMusicEmptyAction.text = "Cấp quyền & Quét nhạc"
+                binding.rvMusicTracks.visibility = View.GONE
+            }
+            visible.isEmpty() -> {
+                binding.cardMusicEmpty.visibility = View.VISIBLE
+                binding.tvMusicEmptyTitle.text = if (allTracks.isEmpty()) {
+                    "Chưa tìm thấy nhạc ≥ 3 phút"
+                } else {
+                    "Không có bài phù hợp từ khóa"
+                }
+                binding.tvMusicEmptyDesc.text = if (allTracks.isEmpty()) {
+                    "Chép file MP3/M4A/FLAC dài từ 3 phút rồi bấm quét lại."
+                } else {
+                    "Thử xóa từ khóa để xem lại danh sách."
+                }
+                binding.btnMusicEmptyAction.text = if (allTracks.isEmpty()) "Quét lại nhạc" else "Hiện tất cả"
+                binding.rvMusicTracks.visibility = View.GONE
+            }
+            else -> {
+                binding.cardMusicEmpty.visibility = View.GONE
+                binding.rvMusicTracks.visibility = View.VISIBLE
+            }
+        }
+
+        trackAdapter.submitList(visible)
+        val savedId = repository.getLastLocalTrackId()
+        val savedPos = repository.getLastLocalPositionMs()
+        val savedTrack = allTracks.firstOrNull { it.id == savedId }
+        val activeId = controller?.currentMediaItem?.mediaId
+        if (!needsPermission && repository.isSmartResumeEnabled() && savedTrack != null && savedPos >= 5_000L && savedId != activeId) {
+            binding.cardMusicResume.visibility = View.VISIBLE
+            binding.tvMusicResumeTitle.text = "Tiếp tục: ${savedTrack.title}"
+            binding.tvMusicResumePos.text = LocalTrack.formatDuration(savedPos)
+        } else {
+            binding.cardMusicResume.visibility = View.GONE
+        }
+        if (activeId?.startsWith("local_") == true) {
+            trackAdapter.updateActive(activeId, repository.getWallpaperTheme())
+        }
+    }
+
+    private fun setupBottomNavigation() {
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            activeTabId = item.itemId
+            showTab(item.itemId, animate = true)
+            true
+        }
+        binding.carUnifiedBar.btnCarTabRadio.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.bottomNav.selectedItemId = R.id.nav_home
+        }
+        binding.carUnifiedBar.btnCarTabMusic.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.bottomNav.selectedItemId = R.id.nav_music
+        }
+        binding.carUnifiedBar.btnCarTabSettings.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.bottomNav.selectedItemId = R.id.nav_settings
+        }
+    }
+
+    private fun showTab(itemId: Int, animate: Boolean) {
+        activeTabId = itemId
+        syncCarTabIndicators(itemId)
+        syncBackCallbackState()
+        val targetView = when (itemId) {
+            R.id.nav_settings -> {
+                syncSettingsControls()
+                binding.pageSettings
+            }
+            R.id.nav_music -> {
+                updateMusicListUi()
+                if (allTracks.isEmpty() && musicRepository.hasAudioPermission()) {
+                    rescanMusicAndNotify(silent = true)
+                }
+                binding.pageMusic
+            }
+            else -> {
+                updateGreetingBanner()
+                binding.pageHome
+            }
+        }
+        listOf(binding.pageHome, binding.pageMusic, binding.pageSettings).forEach { page ->
+            if (page == targetView) {
+                page.visibility = View.VISIBLE
+                if (animate) {
+                    page.alpha = 0f
+                    page.animate().alpha(1f).setDuration(180L).start()
+                } else {
+                    page.alpha = 1f
+                }
+            } else {
+                page.visibility = View.GONE
+            }
+        }
+    }
+
+
+    private fun setupHomeCategorySwitcher() {
+        binding.btnUserAvatar.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.bottomNav.selectedItemId = R.id.nav_settings
+            showSettingsSubPage(SUB_VOICE, animate = true)
+        }
+        binding.tvHomeGpsChip.setOnClickListener {
+            val snap = lastGpsSnapshot
+            val meta = if (snap != null) {
+                buildString {
+                    append("${snap.kmh} km/h")
+                    if (snap.headingLabel.isNotBlank()) append(" · ${snap.headingLabel}")
+                    append(" · ${SpeedMonitorHelper.formatTripKm(snap.tripDistanceKm)}")
+                }
+            } else "Đang bắt GPS..."
+            Toast.makeText(this, "$meta (nhấn giữ để đặt lại km)", Toast.LENGTH_SHORT).show()
+        }
+        binding.tvHomeGpsChip.setOnLongClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            speedMonitor?.resetTrip()
+            Toast.makeText(this, "Đã đặt lại quãng đường chuyến đi", Toast.LENGTH_SHORT).show()
+            true
+        }
+        binding.btnPodcastBack.setOnClickListener {
+            selectedPodcastChannelId = null
+            showPodcastEpisodesOverlay(false)
+        }
+        binding.btnRefreshPodcasts.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            spinRefreshIcon(v)
+            ioExecutor.execute {
+                val ok = podcastRepository.refreshAllFeeds()
+                runOnUiThread {
+                    renderPodcastChannelGrid()
+                    if (selectedPodcastChannelId != null) renderPodcastEpisodesList()
+                    sendServiceCommand(RadioPlaybackService.CMD_REFRESH_PODCASTS)
+                    Toast.makeText(
+                        this,
+                        if (ok) "Đã cập nhật ${podcastRepository.channels.size} kênh Podcast" else "Chưa kết nối được RSS",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+        renderPodcastChannelGrid()
+        ioExecutor.execute {
+            if (podcastRepository.refreshAllFeeds()) {
+                runOnUiThread {
+                    renderPodcastChannelGrid()
+                    if (selectedPodcastChannelId != null) renderPodcastEpisodesList()
+                }
+            }
+        }
+    }
+
+    private fun showPodcastEpisodesOverlay(show: Boolean) {
+        val carLand = isCarLandscape()
+        if (show) {
+            binding.scrollHomeSections.visibility = View.GONE
+            binding.carHomeContainer.root.visibility = View.GONE
+            binding.panelPodcastEpisodes.visibility = View.VISIBLE
+        } else {
+            binding.panelPodcastEpisodes.visibility = View.GONE
+            binding.scrollHomeSections.visibility = if (carLand) View.GONE else View.VISIBLE
+            binding.carHomeContainer.root.visibility = if (carLand) View.VISIBLE else View.GONE
+        }
+        syncBackCallbackState()
+        if (show) renderPodcastEpisodesList()
+    }
+
+    private fun renderPodcastChannelGrid() {
+        val container = binding.gridPodcastChannels
+        container.removeAllViews()
+        val rippleRes = resolveSelectableRipple()
+        val carLand = isCarLandscape()
+        val activePodId = controller?.currentMediaItem?.mediaId
+        val activeChId = podcastRepository.channels.firstOrNull { activePodId != null && activePodId.startsWith("pod_${it.id}_") }?.id
+
+        fun buildPodcastCard(ch: vn.personal.vohradio.data.PodcastChannel, lp: LinearLayout.LayoutParams): MaterialCardView {
+            val isSelected = ch.id == activeChId
+            val (monogram, gradStart, gradEnd) = when (ch.id) {
+                "vnexpress" -> Triple("VNE", "#BE123C", "#881337")
+                "tuoitre" -> Triple("TT", "#0284C7", "#0C4A6E")
+                "triky" -> Triple("TK", "#7C3AED", "#4C1D95")
+                "diemtin" -> Triple("ĐT", "#E11D48", "#881337")
+                "hopden" -> Triple("HĐ", "#475569", "#1E293B")
+                "ntc" -> Triple("NTC", "#B45309", "#451A03")
+                else -> Triple(ch.badge.take(3), ch.color, "#0F172A")
+            }
+
+            val card = MaterialCardView(this).apply {
+                layoutParams = lp
+                radius = dp(if (carLand) 14 else 15).toFloat()
+                isClickable = true
+                isFocusable = true
+                foreground = ContextCompat.getDrawable(this@MainActivity, rippleRes)
+                setCardBackgroundColor(
+                    ContextCompat.getColor(
+                        this@MainActivity,
+                        if (carLand) R.color.fm_car_card_bg else R.color.fm_card_bg
+                    )
+                )
+                strokeColor = ContextCompat.getColor(
+                    this@MainActivity,
+                    if (isSelected) R.color.fm_accent_cyan else R.color.fm_card_stroke
+                )
+                strokeWidth = if (isSelected) 4 else 2
+                contentDescription = "${ch.title}. ${ch.description}"
+                attachPressFeedback(this, 0.97f)
+                setOnClickListener { v ->
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    selectedPodcastChannelId = ch.id
+                    showPodcastEpisodesOverlay(true)
+                }
+            }
+
+            val compactPod = carLand && carPodcastCardHeightPx in 1 until dp(70)
+            val row = LinearLayout(this).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                if (carLand) setPadding(dp(9), dp(6), dp(9), dp(6))
+                else setPadding(dp(10), dp(8), dp(12), dp(8))
+            }
+
+            val badgePx = dp(if (compactPod) 32 else if (carLand) 38 else 42)
+            val logoBadge = TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(badgePx, badgePx)
+                gravity = Gravity.CENTER
+                text = monogram
+                textSize = when {
+                    carLand && monogram.length >= 3 -> 10.5f
+                    carLand -> 12f
+                    monogram.length >= 3 -> 11.5f
+                    else -> 13f
+                }
+                setTextColor(Color.WHITE)
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(Color.parseColor(gradStart), Color.parseColor(gradEnd))
+                ).apply {
+                    cornerRadius = dp(if (carLand) 10 else 11).toFloat()
+                }
+            }
+
+            val textCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(if (carLand) 9 else 12)
+                    marginEnd = dp(if (carLand) 2 else 8)
+                }
+            }
+            val tvTitle = TextView(this).apply {
+                text = ch.title
+                textSize = if (carLand) 12.5f else 13.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_primary))
+                maxLines = if (carLand) 1 else 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            textCol.addView(tvTitle)
+            if (!compactPod) {
+                val tvDesc = TextView(this).apply {
+                    text = ch.description
+                    textSize = if (carLand) 10.5f else 11.5f
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+                textCol.addView(tvDesc)
+            }
+
+            row.addView(logoBadge)
+            row.addView(textCol)
+            if (!carLand) {
+                val chevron = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
+                    setImageResource(R.drawable.ic_chevron_right)
+                    imageTintList = ColorStateList.valueOf(
+                        ContextCompat.getColor(
+                            this@MainActivity,
+                            if (isSelected) R.color.fm_accent_cyan else R.color.fm_text_secondary
+                        )
+                    )
+                }
+                row.addView(chevron)
+            }
+            card.addView(row)
+            return card
+        }
+
+        if (carLand) {
+            val targetCardH = if (carPodcastCardHeightPx > 0) carPodcastCardHeightPx else dp(84)
+            for (pair in podcastRepository.channels.chunked(2)) {
+                val hRow = LinearLayout(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(6) }
+                    orientation = LinearLayout.HORIZONTAL
+                    isBaselineAligned = false
+                }
+                pair.forEachIndexed { idx, ch ->
+                    val cardLp = LinearLayout.LayoutParams(0, targetCardH, 1f).apply {
+                        if (idx == 0) marginEnd = dp(3) else marginStart = dp(3)
+                    }
+                    hRow.addView(buildPodcastCard(ch, cardLp))
+                }
+                if (pair.size == 1) {
+                    hRow.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, targetCardH, 1f).apply { marginStart = dp(3) }
+                    })
+                }
+                container.addView(hRow)
+            }
+        } else {
+            for (ch in podcastRepository.channels) {
+                val cardLp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+                container.addView(buildPodcastCard(ch, cardLp))
+            }
+        }
+    }
+
+    private fun renderPodcastEpisodesList() {
+        val container = binding.listPodcastContainer
+        container.removeAllViews()
+        val chId = selectedPodcastChannelId ?: return
+        val ch = podcastRepository.channels.firstOrNull { it.id == chId } ?: return
+        val eps = podcastRepository.getCachedEpisodes(chId)
+        val rippleRes = resolveSelectableRipple()
+        val activePodId = controller?.currentMediaItem?.mediaId
+        val isPodPlaying = controller?.isPlaying == true
+        binding.tvPodcastHeaderInfo.text = ch.title
+        if (eps.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "Chưa tải được tập mới — bấm ↻ ở mục Podcast để cập nhật."
+                textSize = 12.5f
+                setPadding(dp(4), dp(16), dp(4), dp(16))
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+            }
+            container.addView(empty)
+            return
+        }
+        for (ep in eps) {
+            val isSelected = ep.id == activePodId
+            val card = MaterialCardView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(7) }
+                radius = dp(14).toFloat()
+                isClickable = true
+                isFocusable = true
+                foreground = ContextCompat.getDrawable(this@MainActivity, rippleRes)
+                setCardBackgroundColor(
+                    ContextCompat.getColor(
+                        this@MainActivity,
+                        if (isSelected) R.color.fm_accent_soft_bg else R.color.fm_card_bg
+                    )
+                )
+                strokeColor = ContextCompat.getColor(
+                    this@MainActivity,
+                    if (isSelected) R.color.fm_accent_cyan else R.color.fm_card_stroke
+                )
+                strokeWidth = if (isSelected) dp(2) else dp(1)
+                attachPressFeedback(this, 0.965f)
+                setOnClickListener { v ->
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    lastPodcastActiveId = ep.id
+                    lastPodcastPlaying = true
+                    sendServiceCommand(
+                        RadioPlaybackService.CMD_PLAY_PODCAST,
+                        Bundle().apply {
+                            putString(RadioPlaybackService.EXTRA_CHANNEL_ID, ch.id)
+                            putString(RadioPlaybackService.EXTRA_EPISODE_ID, ep.id)
+                        }
+                    )
+                    renderPodcastEpisodesList()
+                }
+            }
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+            }
+            val tvEp = TextView(this).apply {
+                text = when {
+                    isSelected && isPodPlaying -> "▶ ${ep.title}"
+                    isSelected -> "♪ ${ep.title}"
+                    else -> ep.title
+                }
+                textSize = 13.5f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(
+                    ContextCompat.getColor(
+                        this@MainActivity,
+                        if (isSelected) R.color.fm_accent_cyan else R.color.fm_text_primary
+                    )
+                )
+            }
+            val meta = listOfNotNull(
+                ep.dateLabel.takeIf { it.isNotBlank() },
+                ep.durationLabel.takeIf { it.isNotBlank() }
+            ).joinToString(" · ")
+            val tvMeta = TextView(this).apply {
+                text = if (isSelected && isPodPlaying) "Đang phát · ${meta.ifBlank { ch.title }}" else meta.ifBlank { ch.title }
+                textSize = 11.5f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_accent_cyan))
+            }
+            col.addView(tvEp)
+            if (meta.isNotBlank() || isSelected) col.addView(tvMeta)
+            card.addView(col)
+            container.addView(card)
+        }
+    }
+
+    private fun setupSettingsHubNavigation() {
+        binding.rowHubVoice.setOnClickListener { showSettingsSubPage(SUB_VOICE, true) }
+        binding.rowHubTheme.setOnClickListener { showSettingsSubPage(SUB_THEME, true) }
+        binding.rowHubOrder.setOnClickListener { showSettingsSubPage(SUB_ORDER, true) }
+        binding.rowHubPodcast.setOnClickListener { showSettingsSubPage(SUB_PODCAST, true) }
+        binding.rowHubPlayback.setOnClickListener { showSettingsSubPage(SUB_PLAYBACK, true) }
+        binding.rowHubGuide.setOnClickListener { showSettingsSubPage(SUB_GUIDE, true) }
+
+        binding.btnBackFromVoice.setOnClickListener { showSettingsSubPage(SUB_HUB, true) }
+        binding.btnBackFromTheme.setOnClickListener { showSettingsSubPage(SUB_HUB, true) }
+        binding.btnBackFromOrder.setOnClickListener { showSettingsSubPage(SUB_HUB, true) }
+        binding.btnBackFromPodcast.setOnClickListener { showSettingsSubPage(SUB_HUB, true) }
+        binding.btnBackFromPlayback.setOnClickListener { showSettingsSubPage(SUB_HUB, true) }
+        binding.btnBackFromGuide.setOnClickListener { showSettingsSubPage(SUB_HUB, true) }
+    }
+
+    private fun showSettingsSubPage(pageKey: String, animate: Boolean) {
+        currentSettingsSub = pageKey
+        syncBackCallbackState()
+        syncSettingsControls()
+
+        val pages = mapOf(
+            SUB_HUB to binding.settingsHub,
+            SUB_VOICE to binding.subSettingsVoice,
+            SUB_THEME to binding.subSettingsTheme,
+            SUB_ORDER to binding.subSettingsOrder,
+            SUB_PODCAST to binding.subSettingsPodcast,
+            SUB_PLAYBACK to binding.subSettingsPlayback,
+            SUB_GUIDE to binding.subSettingsGuide
+        )
+        pages.forEach { (key, view) ->
+            if (key == pageKey) {
+                view.visibility = View.VISIBLE
+                if (animate) {
+                    view.alpha = 0f
+                    view.translationX = if (key == SUB_HUB) -dp(16).toFloat() else dp(22).toFloat()
+                    view.animate().alpha(1f).translationX(0f).setDuration(190L).setInterpolator(DecelerateInterpolator()).start()
+                } else {
+                    view.alpha = 1f
+                    view.translationX = 0f
+                }
+            } else {
+                view.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun setupMiniAndSheetPlayer() {
+        binding.miniPlayerCard.setOnClickListener { openNowPlayingSheet() }
+        binding.carUnifiedBar.carMiniOpenArea.setOnClickListener { openNowPlayingSheet() }
+        binding.btnCloseSheet.setOnClickListener { closeNowPlayingSheet() }
+
+        // Tap top-right minimal icon to cycle bottom-edge visualizer effects (no text label!)
+        val cycleWave = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val next = when (repository.getVisualizerStyle()) {
+                "wave" -> "bars"
+                "bars" -> "pulse"
+                else -> "wave"
+            }
+            repository.setVisualizerStyle(next)
+            applyVisualizerStyle(next)
+            syncSettingsControls()
+        }
+        binding.btnSheetWaveMode.setOnClickListener(cycleWave)
+
+        // Quick sleep timer cycler right on Player lớn (starts live countdown immediately)
+        binding.btnSheetSleepTimer.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val cur = if (repository.getRemainingSleepTimerMs() > 0L) repository.getSleepTimerMinutes() else 0
+            val next = when (cur) {
+                0 -> 15
+                15 -> 30
+                30 -> 60
+                else -> 0
+            }
+            setSleepTimer(next)
+            val msg = if (next > 0) "Bắt đầu đếm ngược $next:00" else "Đã tắt hẹn giờ"
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        }
+
+        // Smooth swipe-down gesture on full player header to dismiss naturally
+        binding.sheetHeader.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    sheetDragStartY = event.rawY
+                    false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = (event.rawY - sheetDragStartY).coerceAtLeast(0f)
+                    if (dy > 12f) binding.nowPlayingSheet.translationY = dy
+                    false
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val dy = event.rawY - sheetDragStartY
+                    if (dy > dp(90)) {
+                        closeNowPlayingSheet()
+                    } else {
+                        binding.nowPlayingSheet.animate().translationY(0f).setDuration(160L).start()
+                    }
+                    false
+                }
+                else -> false
+            }
+        }
+
+        val togglePlay = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val ctrl = controller ?: return@OnClickListener
+            if (ctrl.isPlaying) {
+                ctrl.pause()
+            } else if (ctrl.mediaItemCount == 0) {
+                val firstId = allStations.firstOrNull()?.id ?: return@OnClickListener
+                sendServiceCommand(
+                    RadioPlaybackService.CMD_PLAY_STATION_ID,
+                    Bundle().apply { putString(RadioPlaybackService.EXTRA_STATION_ID, firstId) }
+                )
+            } else {
+                val curId = ctrl.currentMediaItem?.mediaId
+                val isSeekableMedia = curId?.startsWith("local_") == true || PodcastRepository.isPodcastId(curId)
+                if (!isSeekableMedia) {
+                    ctrl.seekToDefaultPosition(ctrl.currentMediaItemIndex.coerceAtLeast(0))
+                }
+                if (ctrl.playbackState == Player.STATE_IDLE || !isSeekableMedia) {
+                    ctrl.prepare()
+                }
+                ctrl.play()
+            }
+        }
+        binding.btnMiniPlayPause.setOnClickListener(togglePlay)
+        binding.carUnifiedBar.btnCarMiniPlayPause.setOnClickListener(togglePlay)
+        binding.btnSheetPlayPause.setOnClickListener(togglePlay)
+
+        val goPrev = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            controller?.seekToPreviousMediaItem()
+        }
+        val goNext = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            controller?.seekToNextMediaItem()
+        }
+        binding.btnMiniPrev.setOnClickListener(goPrev)
+        binding.carUnifiedBar.btnCarMiniPrev.setOnClickListener(goPrev)
+        binding.btnSheetPrev.setOnClickListener(goPrev)
+        binding.btnMiniNext.setOnClickListener(goNext)
+        binding.carUnifiedBar.btnCarMiniNext.setOnClickListener(goNext)
+        binding.btnSheetNext.setOnClickListener(goNext)
+
+        // Smart quick-jump button: 91.0 HCM <-> 99.9 MHz when already on 91.0!
+        binding.btnSheetJumpVovgt.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val curId = controller?.currentMediaItem?.mediaId
+            val targetId = if (curId == "vovgthcm") "fm999mhz" else "vovgthcm"
+            sendServiceCommand(
+                RadioPlaybackService.CMD_PLAY_STATION_ID,
+                Bundle().apply { putString(RadioPlaybackService.EXTRA_STATION_ID, targetId) }
+            )
+        }
+        binding.btnSheetJumpLastRadio.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            sendServiceCommand(RadioPlaybackService.CMD_JUMP_LAST_RADIO)
+        }
+        binding.btnSheetReconnect.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            spinRefreshIcon(v)
+            sendServiceCommand(RadioPlaybackService.CMD_RECONNECT)
+            Toast.makeText(this, "Đang làm mới luồng phát...", Toast.LENGTH_SHORT).show()
+        }
+        binding.btnSheetShuffle.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            sendServiceCommand(RadioPlaybackService.CMD_TOGGLE_SHUFFLE)
+        }
+        binding.btnSheetRepeat.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            sendServiceCommand(RadioPlaybackService.CMD_CYCLE_REPEAT)
+        }
+
+        // Podcast Pro quick controls on Full Player (-15s | speed | +30s)
+        binding.btnSheetSeekBack15.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            sendServiceCommand(RadioPlaybackService.CMD_SEEK_BACK_15)
+        }
+        binding.btnSheetSeekFwd30.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            sendServiceCommand(RadioPlaybackService.CMD_SEEK_FORWARD_30)
+        }
+        binding.btnSheetPodcastSpeed.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val cur = repository.getPodcastSpeed()
+            val next = when {
+                cur < 1.15f -> 1.25f
+                cur < 1.4f -> 1.5f
+                else -> 1.0f
+            }
+            setPodcastSpeed(next)
+        }
+        // Swipe left/right on large cover artwork to switch station/track/episode hands-free!
+        binding.ivSheetArt.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    coverSwipeStartX = event.rawX
+                    coverSwipeDragging = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - coverSwipeStartX
+                    if (kotlin.math.abs(dx) > 14f) {
+                        coverSwipeDragging = true
+                        v.translationX = (dx * 0.35f).coerceIn(-dp(70).toFloat(), dp(70).toFloat())
+                        v.alpha = (1f - kotlin.math.abs(dx) / 700f).coerceIn(0.7f, 1f)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val dx = event.rawX - coverSwipeStartX
+                    v.animate().translationX(0f).alpha(1f).setDuration(180L)
+                        .setInterpolator(OvershootInterpolator(1.2f)).start()
+                    if (coverSwipeDragging && kotlin.math.abs(dx) > dp(64)) {
+                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        if (dx < 0) controller?.seekToNextMediaItem() else controller?.seekToPreviousMediaItem()
+                    }
+                    coverSwipeDragging = false
+                    true
+                }
+                else -> false
+            }
+        }
+
+        // Consistent tactile press feedback across all primary transport & action buttons
+        listOf(
+            binding.btnMiniPrev, binding.btnMiniPlayPause, binding.btnMiniNext,
+            binding.carUnifiedBar.btnCarMiniPrev, binding.carUnifiedBar.btnCarMiniPlayPause, binding.carUnifiedBar.btnCarMiniNext,
+            binding.btnSheetPrev, binding.btnSheetPlayPause, binding.btnSheetNext,
+            binding.btnSheetShuffle, binding.btnSheetRepeat,
+            binding.btnSheetJumpVovgt, binding.btnSheetJumpLastRadio,
+            binding.btnSheetSeekBack15, binding.btnSheetSeekFwd30, binding.btnSheetPodcastSpeed,
+            binding.btnSheetSleepTimer, binding.btnSheetReconnect,
+            binding.btnSheetWaveMode, binding.btnRescanMusic, binding.btnRefreshPodcasts,
+            binding.btnUserAvatar
+        ).forEach { attachPressFeedback(it, 0.91f) }
+
+        binding.sheetSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) binding.tvSheetPos.text = LocalTrack.formatDuration(progress.toLong())
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isUserSeeking = true
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                isUserSeeking = false
+                val targetMs = seekBar?.progress?.toLong() ?: 0L
+                controller?.seekTo(targetMs)
+            }
+        })
+    }
+
+    private fun applyVisualizerStyle(style: String) {
+        // ALL 3 visualizer modes render unified along the bottom screen edge (bottomAiGlow)
+        binding.bottomAiGlow.setAiEdgeMode(true)
+        binding.bottomAiGlow.setStyleMode(style)
+        binding.bottomAiGlow.visibility = View.VISIBLE
+        binding.audioVisualizer.visibility = View.GONE
+        binding.audioVisualizer.setObserving(false)
+        binding.bottomAiGlow.setObserving(isSheetOpen)
+        AudioVisualizerHub.isUiObserving = isSheetOpen
+        controller?.let { AudioVisualizerHub.isPlayingLive = it.isPlaying }
+        binding.btnSheetWaveMode.setImageResource(
+            when (style) {
+                "bars" -> R.drawable.ic_viz_bars
+                "pulse" -> R.drawable.ic_viz_pulse
+                else -> R.drawable.ic_sparkle
+            }
+        )
+        val deckLp = binding.transportDeck.layoutParams as? LinearLayout.LayoutParams
+        if (deckLp != null) {
+            deckLp.topMargin = dp(20)
+            binding.transportDeck.layoutParams = deckLp
+        }
+    }
+
+    private fun setActiveVisualizersObserving(active: Boolean) {
+        // Single source of truth: hidden audioVisualizer never overrides global AudioVisualizerHub flag!
+        binding.audioVisualizer.setObserving(false)
+        binding.bottomAiGlow.setObserving(active)
+        AudioVisualizerHub.isUiObserving = active
+        if (active) {
+            controller?.let { AudioVisualizerHub.isPlayingLive = it.isPlaying }
+        }
+    }
+
+    private fun showSheetImmediate() {
+        isSheetOpen = true
+        syncBackCallbackState()
+        binding.nowPlayingSheet.visibility = View.VISIBLE
+        binding.nowPlayingSheet.translationY = 0f
+        syncChromeVisibility()
+        setActiveVisualizersObserving(true)
+        mainHandler.removeCallbacks(seekUpdateRunnable)
+        mainHandler.post(seekUpdateRunnable)
+    }
+
+    private fun openNowPlayingSheet() {
+        if (isSheetOpen) return
+        isSheetOpen = true
+        syncBackCallbackState()
+        binding.nowPlayingSheet.visibility = View.VISIBLE
+        binding.nowPlayingSheet.translationY = binding.rootContainer.height.toFloat().coerceAtLeast(1000f)
+        setActiveVisualizersObserving(true)
+        mainHandler.removeCallbacks(seekUpdateRunnable)
+        mainHandler.post(seekUpdateRunnable)
+        binding.nowPlayingSheet.animate()
+            .translationY(0f)
+            .setDuration(260L)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                if (isSheetOpen) syncChromeVisibility()
+            }
+            .start()
+        applyResponsiveLayout()
+    }
+
+    private fun closeNowPlayingSheet() {
+        if (!isSheetOpen) return
+        isSheetOpen = false
+        syncBackCallbackState()
+        mainHandler.removeCallbacks(seekUpdateRunnable)
+        mainHandler.removeCallbacks(sleepTimerTickRunnable)
+        ambientLightMonitor?.stop()
+        stopSpeedHud()
+        setActiveVisualizersObserving(false)
+        syncChromeVisibility()
+        binding.nowPlayingSheet.animate()
+            .translationY(binding.rootContainer.height.toFloat().coerceAtLeast(1000f))
+            .setDuration(230L)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                if (!isSheetOpen) {
+                    binding.nowPlayingSheet.visibility = View.GONE
+                    binding.nowPlayingSheet.translationY = 0f
+                }
+            }
+            .start()
+    }
+
+    private fun rebuildStartupStationOptions() {
+        val group = binding.chipGroupStartup
+        group.removeAllViews()
+        val selectedId = repository.getDefaultStartupStationId()
+
+        val options = mutableListOf("last" to "Gần nhất")
+        allStations.forEach {
+            val shortLabel = if (it.id == "vovgthcm") "91.0 HCM" else if (it.unit == "AM") "${it.freq} AM" else it.freq
+            options.add(it.id to shortLabel)
+        }
+
+        val chipBg = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(
+                ContextCompat.getColor(this, R.color.fm_chip_selected),
+                ContextCompat.getColor(this, R.color.fm_chip_unselected)
+            )
+        )
+        val chipText = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(
+                ContextCompat.getColor(this, R.color.fm_chip_selected_text),
+                ContextCompat.getColor(this, R.color.fm_chip_unselected_text)
+            )
+        )
+
+        options.forEach { (id, label) ->
+            val chip = Chip(this).apply {
+                this.id = View.generateViewId()
+                text = label
+                isCheckable = true
+                isChecked = id == selectedId
+                textSize = 12f
+                chipCornerRadius = dp(999).toFloat()
+                chipStrokeWidth = 0f
+                chipBackgroundColor = chipBg
+                setTextColor(chipText)
+                isCheckedIconVisible = false
+                setEnsureMinTouchTargetSize(false)
+                setOnClickListener {
+                    repository.setDefaultStartupStationId(id)
+                    rebuildStartupStationOptions()
+                    updateHubSummaries()
+                }
+            }
+            group.addView(chip)
+        }
+    }
+
+    private fun setupSettingsControls() {
+        binding.etUserName.setText(repository.getUserName())
+        binding.etUserName.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                repository.setUserName(s?.toString() ?: "")
+                updateGreetingBanner()
+            }
+        })
+
+        binding.btnTestGreeting.setOnClickListener {
+            sendServiceCommand(RadioPlaybackService.CMD_PLAY_GREETING)
+        }
+        binding.btnResetGreetToday.setOnClickListener {
+            repository.clearLastGreetedDate()
+            syncSettingsControls()
+            Toast.makeText(this, "Sẽ chào lại ở lần mở app tiếp theo", Toast.LENGTH_SHORT).show()
+        }
+        binding.btnVoiceFemale.setOnClickListener {
+            repository.setVoiceId("hoaimy")
+            syncSettingsControls()
+            sendServiceCommand(RadioPlaybackService.CMD_PREVIEW_VOICE)
+        }
+        binding.btnVoiceMale.setOnClickListener {
+            repository.setVoiceId("namminh")
+            syncSettingsControls()
+            sendServiceCommand(RadioPlaybackService.CMD_PREVIEW_VOICE)
+        }
+
+        binding.btnThemeDark.setOnClickListener { selectUiTheme("dark") }
+        binding.btnThemeLight.setOnClickListener { selectUiTheme("light") }
+        binding.btnThemeSystem.setOnClickListener { selectUiTheme("system") }
+
+        binding.btnWpMidnight.setOnClickListener { selectWallpaperTheme("midnight") }
+        binding.btnWpOled.setOnClickListener { selectWallpaperTheme("oled") }
+        binding.btnWpTitanium.setOnClickListener { selectWallpaperTheme("titanium") }
+        binding.btnWpCrimson.setOnClickListener { selectWallpaperTheme("crimson") }
+        binding.btnPickWallpaper.setOnClickListener {
+            pickWallpaperLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+        binding.btnClearWallpaper.setOnClickListener {
+            repository.setWallpaperTheme("midnight")
+            ArtworkGenerator.clearCache()
+            applyWallpaperTheme()
+            syncSettingsControls()
+            sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+        }
+
+        binding.btnVisWave.setOnClickListener { setVisualizerFromSettings("wave") }
+        binding.btnVisBars.setOnClickListener { setVisualizerFromSettings("bars") }
+        binding.btnVisPulse.setOnClickListener { setVisualizerFromSettings("pulse") }
+
+        binding.btnPinWidgetFull.setOnClickListener { pinWidget(FMConnectWidgetProvider::class.java, "thanh 4×1") }
+        binding.btnPinWidgetCompact.setOnClickListener { pinWidget(FMConnectCompactWidgetProvider::class.java, "ô nhỏ 2×1") }
+
+        val setDockSide: (String) -> Unit = { side ->
+            repository.setCarDockSide(side)
+            reapplyEdgeInsets()
+            applyResponsiveLayout()
+            syncSettingsControls()
+        }
+        binding.btnDockAuto.setOnClickListener { setDockSide("auto") }
+        binding.btnDockLeft.setOnClickListener { setDockSide("left") }
+        binding.btnDockRight.setOnClickListener { setDockSide("right") }
+        binding.btnDockOff.setOnClickListener { setDockSide("off") }
+
+        rebuildStartupStationOptions()
+        syncSettingsControls()
+
+        binding.switchGreetOnOpen.setOnCheckedChangeListener { _, isChecked ->
+            repository.setGreetOnOpenEnabled(isChecked)
+            syncSettingsControls()
+        }
+        binding.switchGreetOncePerDay.setOnCheckedChangeListener { _, isChecked ->
+            repository.setGreetOncePerDayEnabled(isChecked)
+            updateHubSummaries()
+        }
+        binding.switchVoiceAnnounce.setOnCheckedChangeListener { _, isChecked ->
+            repository.setVoiceAnnounceEnabled(isChecked)
+            updateHubSummaries()
+            sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+        }
+        binding.sliderVoiceVolume.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) {
+                val pct = value.toInt()
+                repository.setVoiceVolumePercent(pct)
+                binding.tvVoiceVolumePct.text = "$pct%"
+                updateHubSummaries()
+            }
+        }
+        binding.sliderVoiceVolume.addOnSliderTouchListener(object : com.google.android.material.slider.Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: com.google.android.material.slider.Slider) {}
+            override fun onStopTrackingTouch(slider: com.google.android.material.slider.Slider) {
+                sendServiceCommand(RadioPlaybackService.CMD_PREVIEW_VOICE)
+            }
+        })
+        binding.btnTestVoiceVol.setOnClickListener {
+            sendServiceCommand(RadioPlaybackService.CMD_PREVIEW_VOICE)
+        }
+        binding.btnDuckLight.setOnClickListener {
+            repository.setDuckVolumePercent(25)
+            syncSettingsControls()
+            sendServiceCommand(RadioPlaybackService.CMD_PREVIEW_VOICE)
+        }
+        binding.btnDuckMid.setOnClickListener {
+            repository.setDuckVolumePercent(14)
+            syncSettingsControls()
+            sendServiceCommand(RadioPlaybackService.CMD_PREVIEW_VOICE)
+        }
+        binding.btnDuckDeep.setOnClickListener {
+            repository.setDuckVolumePercent(5)
+            syncSettingsControls()
+            sendServiceCommand(RadioPlaybackService.CMD_PREVIEW_VOICE)
+        }
+        binding.switchSortAZ.setOnCheckedChangeListener { _, isChecked ->
+            repository.setSortAZEnabled(isChecked)
+            allStations = repository.loadConfig().stations
+            orderAdapter.replaceItems(allStations)
+            stationAdapter.submitList(allStations)
+            syncSettingsControls()
+            sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+        }
+        binding.btnAaGrid.setOnClickListener {
+            repository.setGridMode(true)
+            syncSettingsControls()
+            sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+        }
+        binding.btnAaList.setOnClickListener {
+            repository.setGridMode(false)
+            syncSettingsControls()
+            sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+        }
+        binding.btnBuf60.setOnClickListener {
+            repository.setHighStabilityBuffer(true)
+            syncSettingsControls()
+        }
+        binding.btnBuf15.setOnClickListener {
+            repository.setHighStabilityBuffer(false)
+            syncSettingsControls()
+        }
+        binding.switchAutoPlay.setOnCheckedChangeListener { _, isChecked -> repository.setAutoPlayEnabled(isChecked) }
+        binding.switchPauseOnNav.setOnCheckedChangeListener { _, isChecked ->
+            repository.setPauseOnNavigationEnabled(isChecked)
+            sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+        }
+        binding.switchKeepScreenOn.setOnCheckedChangeListener { _, isChecked ->
+            repository.setKeepScreenOnEnabled(isChecked)
+            binding.switchKeepScreenOnCharging.visibility = if (isChecked) View.VISIBLE else View.GONE
+            applySmartKeepScreenOn(controller?.isPlaying == true)
+        }
+        binding.switchKeepScreenOnCharging.setOnCheckedChangeListener { _, isChecked ->
+            repository.setKeepScreenOnChargingOnly(isChecked)
+            applySmartKeepScreenOn(controller?.isPlaying == true)
+        }
+        binding.switchShowDriverDock.setOnCheckedChangeListener { _, isChecked ->
+            appShortcutRepo.setDriverDockEnabled(isChecked)
+            refreshDriverAppsDock()
+            applyResponsiveLayout()
+        }
+        binding.btnManageDriverApps.setOnClickListener { showDriverAppsPickerDialog() }
+        binding.switchSteeringTripleToggle.setOnCheckedChangeListener { _, isChecked ->
+            repository.setSteeringTripleToggleEnabled(isChecked)
+        }
+        binding.switchRushHour910.setOnCheckedChangeListener { _, isChecked ->
+            repository.setRushHourAuto910Enabled(isChecked)
+            syncSettingsControls()
+        }
+        binding.switchDoubleTapPlayer.setOnCheckedChangeListener { _, isChecked ->
+            repository.setDoubleTapOpenPlayerEnabled(isChecked)
+        }
+        binding.btnRadioBackOff.setOnClickListener {
+            repository.setRadioBackMode(StationRepository.RADIO_BACK_OFF)
+            syncSettingsControls()
+        }
+        binding.btnRadioBackVoice.setOnClickListener {
+            repository.setRadioBackMode(StationRepository.RADIO_BACK_VOICE)
+            syncSettingsControls()
+        }
+        binding.btnRadioBackAuto.setOnClickListener {
+            repository.setRadioBackMode(StationRepository.RADIO_BACK_AUTO_AFTER_TRACK)
+            syncSettingsControls()
+        }
+
+        binding.btnTimerOff.setOnClickListener { v -> v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); setSleepTimer(0) }
+        binding.btnTimer15.setOnClickListener { v -> v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); setSleepTimer(15) }
+        binding.btnTimer30.setOnClickListener { v -> v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); setSleepTimer(30) }
+        binding.btnTimer60.setOnClickListener { v -> v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); setSleepTimer(60) }
+
+        binding.btnRestOff.setOnClickListener { setRestReminder(0) }
+        binding.btnRest60.setOnClickListener { setRestReminder(60) }
+        binding.btnRest90.setOnClickListener { setRestReminder(90) }
+        binding.btnRest120.setOnClickListener { setRestReminder(120) }
+        binding.btnRest180.setOnClickListener { setRestReminder(180) }
+        binding.btnTestRestVoice.setOnClickListener { sendServiceCommand(RadioPlaybackService.CMD_TEST_REST_VOICE) }
+        binding.btnResetDriveTimer.setOnClickListener {
+            sendServiceCommand(RadioPlaybackService.CMD_RESET_DRIVE_TIMER)
+            Toast.makeText(this, "Đã đặt lại bộ đếm giờ lái", Toast.LENGTH_SHORT).show()
+        }
+        binding.switchAutoFallback.setOnCheckedChangeListener { _, isChecked ->
+            repository.setAutoFallbackEnabled(isChecked)
+            updateHubSummaries()
+        }
+        binding.switchValidateRealNet.setOnCheckedChangeListener { _, isChecked ->
+            repository.setValidateRealInternetEnabled(isChecked)
+        }
+        binding.switchOfflineMusicFallback.setOnCheckedChangeListener { _, isChecked ->
+            repository.setOfflineMusicFallbackEnabled(isChecked)
+            binding.groupFallbackDelay.visibility = if (isChecked) View.VISIBLE else View.GONE
+            updateHubSummaries()
+        }
+        binding.btnFallback3s.setOnClickListener {
+            repository.setOfflineFallbackDelaySec(3)
+            syncSettingsControls()
+        }
+        binding.btnFallback8s.setOnClickListener {
+            repository.setOfflineFallbackDelaySec(8)
+            syncSettingsControls()
+        }
+        binding.btnFallback15s.setOnClickListener {
+            repository.setOfflineFallbackDelaySec(15)
+            syncSettingsControls()
+        }
+        binding.switchSmartResume.setOnCheckedChangeListener { _, isChecked ->
+            repository.setSmartResumeEnabled(isChecked)
+            updateMusicListUi()
+        }
+        binding.btnTestFallbackVoice.setOnClickListener { sendServiceCommand(RadioPlaybackService.CMD_TEST_FALLBACK_VOICE) }
+
+        // ---- v18: Voice Boost & Car EQ Presets ----
+        binding.btnEqOff.setOnClickListener { setAudioEqPreset(AudioEnhancerManager.PRESET_OFF) }
+        binding.btnEqVoice.setOnClickListener { setAudioEqPreset(AudioEnhancerManager.PRESET_VOICE) }
+        binding.btnEqBass.setOnClickListener { setAudioEqPreset(AudioEnhancerManager.PRESET_BASS) }
+        binding.btnEqNight.setOnClickListener { setAudioEqPreset(AudioEnhancerManager.PRESET_NIGHT) }
+
+        // ---- v18: Night Anti-Glare Dimmer ----
+        binding.btnDimOff.setOnClickListener { setNightDimMode("off") }
+        binding.btnDimOn.setOnClickListener { setNightDimMode("on") }
+        binding.btnDimAuto.setOnClickListener { setNightDimMode("auto") }
+
+        // ---- v18: Evening Relax Routine (21:00–05:00) ----
+        binding.switchEveningRelax.setOnCheckedChangeListener { _, isChecked ->
+            repository.setEveningRelaxEnabled(isChecked)
+            syncSettingsControls()
+        }
+        binding.btnEveningJazz.setOnClickListener {
+            repository.setEveningRelaxStationId("intl_swissjazz")
+            syncSettingsControls()
+        }
+        binding.btnEveningGroove.setOnClickListener {
+            repository.setEveningRelaxStationId("intl_groovesalad")
+            syncSettingsControls()
+        }
+        binding.btnEveningMellow.setOnClickListener {
+            repository.setEveningRelaxStationId("intl_rpmellow")
+            syncSettingsControls()
+        }
+
+        // ---- v18: Sleep Timer Fade-Out ----
+        binding.switchSleepFadeOut.setOnCheckedChangeListener { _, isChecked ->
+            repository.setSleepFadeOutEnabled(isChecked)
+        }
+
+        // ---- v18: Podcast Pro Sub-Page ----
+        binding.btnPodSpeed10.setOnClickListener { setPodcastSpeed(1.0f) }
+        binding.btnPodSpeed125.setOnClickListener { setPodcastSpeed(1.25f) }
+        binding.btnPodSpeed15.setOnClickListener { setPodcastSpeed(1.5f) }
+        binding.switchPodcastSkipSilence.setOnCheckedChangeListener { _, isChecked ->
+            repository.setPodcastSkipSilenceEnabled(isChecked)
+            sendServiceCommand(RadioPlaybackService.CMD_SET_PODCAST_PRO)
+        }
+        binding.switchPodcastWifiCache.setOnCheckedChangeListener { _, isChecked ->
+            repository.setPodcastWifiCacheEnabled(isChecked)
+            if (isChecked) sendServiceCommand(RadioPlaybackService.CMD_REFRESH_PODCASTS)
+        }
+        binding.btnCachePodcastsNow.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.tvPodcastCacheStatus.text = "Đang tải ${podcastRepository.channels.size} tập mới nhất..."
+            ioExecutor.execute {
+                podcastRepository.refreshAllFeeds()
+                val n = podcastRepository.cacheLatestEpisodes(requireWifi = false)
+                runOnUiThread {
+                    updatePodcastCacheStatus()
+                    Toast.makeText(this, "Đã lưu $n tập Podcast offline!", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        binding.btnClearPodcastCache.setOnClickListener {
+            podcastRepository.clearAudioCache()
+            updatePodcastCacheStatus()
+            Toast.makeText(this, "Đã xóa cache Podcast offline", Toast.LENGTH_SHORT).show()
+        }
+
+        // ---- v18: Car Bluetooth Auto-Play / Auto-Pause ----
+        binding.switchBtAutoTrigger.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ) {
+                binding.switchBtAutoTrigger.isChecked = false
+                bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                return@setOnCheckedChangeListener
+            }
+            repository.setBtAutoTriggerEnabled(isChecked)
+            if (isChecked && repository.getBtCarDeviceAddress().isNullOrBlank()) {
+                showBtCarPickerDialog()
+            }
+        }
+        binding.btnPickBtCarDevice.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ) {
+                bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                showBtCarPickerDialog()
+            }
+        }
+
+        // ---- v18: GPS Speed HUD & Parked Car Memory ----
+        binding.switchSpeedHud.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                binding.switchSpeedHud.isChecked = false
+                locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                return@setOnCheckedChangeListener
+            }
+            repository.setSpeedHudEnabled(isChecked)
+            if (isChecked) startSpeedHudIfEnabled() else stopSpeedHud()
+            syncSettingsControls()
+        }
+        binding.btnSpeedOff.setOnClickListener { setSpeedAlertLimit(0) }
+        binding.btnSpeed60.setOnClickListener { setSpeedAlertLimit(60) }
+        binding.btnSpeed80.setOnClickListener { setSpeedAlertLimit(80) }
+        binding.btnSpeed100.setOnClickListener { setSpeedAlertLimit(100) }
+        binding.btnSpeed120.setOnClickListener { setSpeedAlertLimit(120) }
+        binding.switchHighwayAutoVoiceBoost.setOnCheckedChangeListener { _, isChecked ->
+            repository.setHighwayAutoVoiceBoostEnabled(isChecked)
+            if (!isChecked) {
+                sendServiceCommand(
+                    RadioPlaybackService.CMD_SET_HIGHWAY_BOOST,
+                    Bundle().apply { putBoolean(RadioPlaybackService.EXTRA_HIGHWAY_ACTIVE, false) }
+                )
+            }
+        }
+        binding.btnExportBackup.setOnClickListener {
+            exportBackupLauncher.launch("FMConnect_Backup_v26.json")
+        }
+        binding.btnImportBackup.setOnClickListener {
+            importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+        }
+
+        binding.btnSyncVoh.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.tvSyncStatus.text = "Đang đồng bộ dữ liệu đài..."
+            ioExecutor.execute {
+                val ok = repository.refreshLiveMetadataAndUrls()
+                if (ok) {
+                    val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+                    repository.setLastSyncTime(
+                        String.format(Locale.US, "%02d:%02d hôm nay", cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE))
+                    )
+                }
+                runOnUiThread {
+                    allStations = repository.loadConfig().stations
+                    stationAdapter.submitList(allStations)
+                    orderAdapter.replaceItems(allStations)
+                    sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+                    syncSettingsControls()
+                    if (!ok) binding.tvSyncStatus.text = "Không lấy được dữ liệu mới"
+                }
+            }
+        }
+
+        binding.btnResetDefaults.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Khôi phục mặc định?")
+                .setMessage("Toàn bộ tùy chỉnh giao diện, giọng đọc và thứ tự kênh sẽ trở về mặc định.")
+                .setNegativeButton("Hủy", null)
+                .setPositiveButton("Khôi phục") { _, _ ->
+                    repository.resetSettingsToDefaults()
+                    allStations = repository.loadConfig().stations
+                    orderAdapter.replaceItems(allStations)
+                    ArtworkGenerator.clearCache()
+                    applyVisualizerStyle("wave")
+                    applySavedNightMode("dark")
+                    applyWallpaperTheme()
+                    stationAdapter.submitList(allStations)
+                    rebuildStartupStationOptions()
+                    syncSettingsControls()
+                    sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+                    Toast.makeText(this, "Đã khôi phục mặc định", Toast.LENGTH_SHORT).show()
+                }
+                .show()
+        }
+
+        try {
+            val pkg = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0)
+            }
+            val verName = pkg.versionName ?: "1.10.0"
+            val verCode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                pkg.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                pkg.versionCode.toLong()
+            }
+            binding.tvAppVersionBadge.text = "v$verName"
+            binding.tvAppVersionLine.text = "${getString(R.string.app_name)} · Build $verCode"
+        } catch (_: Exception) { }
+
+        binding.btnCallAuthor.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            checkAppUpdates(manual = true)
+        }
+        binding.btnSmsAuthor.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            openExternalUrl(GitHubUpdateChecker.REPO_URL)
+        }
+        mainHandler.postDelayed({ checkAppUpdates(manual = false) }, 2_200L)
+    }
+
+    private fun openExternalUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Không mở được liên kết", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun checkAppUpdates(manual: Boolean) {
+        if (manual) {
+            Toast.makeText(this, "Đang kiểm tra cập nhật trên GitHub...", Toast.LENGTH_SHORT).show()
+        }
+        val pkgInfo = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0)
+            }
+        } catch (_: Exception) { null }
+        val verName = pkgInfo?.versionName ?: "1.25.0"
+        val verCode = if (pkgInfo != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode
+            else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
+        } else 26L
+
+        ioExecutor.execute {
+            val result = GitHubUpdateChecker.checkLatestRelease(this, verName, verCode, manual)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                when (result) {
+                    is GitHubUpdateChecker.CheckResult.UpdateAvailable ->
+                        showUpdateAvailableDialog(result.release, verName, manual)
+                    GitHubUpdateChecker.CheckResult.UpToDate -> if (manual) {
+                        Toast.makeText(this, "Bạn đang dùng bản mới nhất (v$verName)", Toast.LENGTH_SHORT).show()
+                    }
+                    GitHubUpdateChecker.CheckResult.Error -> if (manual) {
+                        Toast.makeText(this, "Chưa kiểm tra được bản mới trên GitHub", Toast.LENGTH_SHORT).show()
+                    }
+                    GitHubUpdateChecker.CheckResult.SkippedOrThrottled -> Unit
+                }
+            }
+        }
+    }
+
+    private fun showUpdateAvailableDialog(release: GitHubReleaseInfo, currentVer: String, manual: Boolean) {
+        val msg = buildString {
+            append("Phiên bản hiện tại: v$currentVer\n")
+            append("Phiên bản mới: ${release.tagName}")
+            if (release.notes.isNotBlank()) {
+                append("\n\n${release.notes}")
+            }
+        }
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle("Có bản cập nhật mới (${release.tagName})")
+            .setMessage(msg)
+            .setPositiveButton("Tải cập nhật") { _, _ ->
+                openExternalUrl(release.apkDownloadUrl ?: release.htmlUrl)
+            }
+            .setNegativeButton("Để sau", null)
+        if (!manual) {
+            builder.setNeutralButton("Bỏ qua bản này") { _, _ ->
+                GitHubUpdateChecker.markTagSkipped(this, release.tagName)
+            }
+        }
+        builder.show()
+    }
+
+    private fun setVisualizerFromSettings(style: String) {
+        repository.setVisualizerStyle(style)
+        applyVisualizerStyle(style)
+        syncSettingsControls()
+    }
+
+    private fun selectUiTheme(theme: String) {
+        repository.setUiTheme(theme)
+        syncSettingsControls()
+        applySavedNightMode(theme)
+    }
+
+    private fun selectWallpaperTheme(theme: String) {
+        repository.setWallpaperTheme(theme)
+        ArtworkGenerator.clearCache()
+        applyWallpaperTheme()
+        syncSettingsControls()
+        sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
+    }
+
+    private fun styleSegmentButton(btn: MaterialButton, selected: Boolean) {
+        val bg = ContextCompat.getColor(this, if (selected) R.color.fm_btn_selected_bg else R.color.fm_btn_idle_bg)
+        val fg = ContextCompat.getColor(this, if (selected) R.color.fm_btn_selected_text else R.color.fm_btn_idle_text)
+        btn.setBackgroundColor(bg)
+        btn.setTextColor(fg)
+        btn.iconTint = android.content.res.ColorStateList.valueOf(fg)
+    }
+
+    private fun styleSegPillButton(btn: MaterialButton, selected: Boolean) {
+        val bg = if (selected) ContextCompat.getColor(this, R.color.fm_seg_active) else Color.TRANSPARENT
+        val fg = ContextCompat.getColor(this, if (selected) R.color.fm_text_primary else R.color.fm_text_secondary)
+        btn.setBackgroundColor(bg)
+        btn.setTextColor(fg)
+        btn.setTypeface(null, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+    }
+
+    private fun styleSwatchCard(card: MaterialCardView, selected: Boolean) {
+        card.strokeWidth = if (selected) dp(2) else 0
+        card.strokeColor = ContextCompat.getColor(this, R.color.fm_accent_cyan)
+    }
+
+    private fun updateHubSummaries() {
+        val vName = if (repository.getVoiceId() == "namminh") "Nam Minh" else "Hoài My"
+        binding.tvHubVoiceSummary.text = if (repository.isVoiceAnnounceEnabled() || repository.isGreetOnOpenEnabled()) {
+            "$vName · ${repository.getVoiceVolumePercent()}%"
+        } else {
+            "Đang tắt"
+        }
+
+        val tName = when (repository.getUiTheme()) {
+            "light" -> "Sáng"
+            "system" -> "Tự động"
+            else -> "Tối"
+        }
+        val wpName = when (repository.getWallpaperTheme()) {
+            "oled" -> "Đen"
+            "titanium" -> "Xám"
+            "crimson" -> "Ruby"
+            "custom" -> "Ảnh riêng"
+            else -> "Xanh"
+        }
+        binding.tvHubThemeSummary.text = "$tName · $wpName"
+
+        val sortTag = if (repository.isSortAZEnabled()) "A–Z" else "Tùy chỉnh"
+        val defId = repository.getDefaultStartupStationId()
+        val defTag = if (defId == "last") "Gần nhất" else allStations.firstOrNull { it.id == defId }?.freq ?: "Gần nhất"
+        binding.tvHubOrderSummary.text = "$sortTag · $defTag"
+
+        val bufTag = if (repository.isHighStabilityBuffer()) "60s" else "15s"
+        val restMin = repository.getRestReminderMinutes()
+        val restTag = if (restMin > 0) (if (restMin == 90) "1,5h" else "${restMin / 60}h") else "Tắt nghỉ"
+        binding.tvHubPlaybackSummary.text = "$bufTag · $restTag"
+
+        val podSpd = formatSpeedLabel(repository.getPodcastSpeed())
+        val cachedCnt = podcastRepository.getCachedCount()
+        binding.tvHubPodcastSummary.text = if (cachedCnt > 0) "$podSpd · $cachedCnt offline" else podSpd
+    }
+
+    private fun formatSpeedLabel(speed: Float): String = when {
+        speed >= 1.45f -> "1.5×"
+        speed >= 1.15f -> "1.25×"
+        else -> "1.0×"
+    }
+
+    private fun setAudioEqPreset(preset: String) {
+        repository.setAudioEqPreset(preset)
+        sendServiceCommand(
+            RadioPlaybackService.CMD_SET_EQ_PRESET,
+            Bundle().apply { putString(RadioPlaybackService.EXTRA_EQ_PRESET, preset) }
+        )
+        syncSettingsControls()
+    }
+
+    private fun setPodcastSpeed(speed: Float) {
+        repository.setPodcastSpeed(speed)
+        binding.btnSheetPodcastSpeed.text = formatSpeedLabel(speed)
+        sendServiceCommand(RadioPlaybackService.CMD_SET_PODCAST_PRO)
+        syncSettingsControls()
+    }
+
+    private fun setNightDimMode(mode: String) {
+        repository.setNightDimMode(mode)
+        applyNightDimmerUi()
+        syncSettingsControls()
+    }
+
+    private fun applyNightDimmerUi() {
+        val shouldDim = when (repository.getNightDimMode()) {
+            "on" -> true
+            "auto" -> if (ambientLightMonitor?.hasSensor() == true) sensorDarkNow else StationRepository.isNightClockNow()
+            else -> false
+        }
+        binding.nightAmberOverlay.visibility = if (shouldDim) View.VISIBLE else View.GONE
+    }
+
+    private fun setSpeedAlertLimit(limitKmh: Int) {
+        repository.setSpeedAlertLimitKmh(limitKmh)
+        speedMonitor?.updateLimit(limitKmh)
+        syncSettingsControls()
+    }
+
+    private fun startSpeedHudIfEnabled() {
+        val enabled = repository.isSpeedHudEnabled() &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        binding.tvHomeGpsChip.visibility = if (enabled) View.VISIBLE else View.GONE
+        binding.sheetGpsRow.visibility = if (enabled) View.VISIBLE else View.GONE
+        if (enabled) speedMonitor?.start(repository.getSpeedAlertLimitKmh())
+    }
+
+    private fun stopSpeedHud() {
+        speedMonitor?.stop()
+        binding.tvHomeGpsChip.visibility = View.GONE
+        binding.sheetGpsRow.visibility = View.GONE
+    }
+
+    private fun renderGpsTelemetry(snap: GpsTelemetrySnapshot) {
+        lastGpsSnapshot = snap
+        val speedTxt = "${snap.kmh} km/h"
+        val colorRes = if (snap.overLimit) Color.parseColor("#FF453A") else ContextCompat.getColor(this, R.color.fm_accent_cyan)
+        binding.tvHomeGpsChip.text = speedTxt
+        binding.tvHomeGpsChip.setTextColor(colorRes)
+        binding.tvSheetSpeedChip.text = speedTxt
+        binding.tvSheetSpeedChip.setTextColor(colorRes)
+        val tripTxt = SpeedMonitorHelper.formatTripKm(snap.tripDistanceKm)
+        val meta = buildString {
+            if (snap.headingLabel.isNotBlank()) append("${snap.headingLabel} · ")
+            append(tripTxt)
+            if (snap.isHighwayCruise) append(" · Cao tốc")
+        }
+        binding.tvSheetTripChip.text = meta
+    }
+
+    private fun updatePodcastCacheStatus() {
+        val cnt = podcastRepository.getCachedCount()
+        val mb = podcastRepository.getTotalCacheSizeBytes() / (1024f * 1024f)
+        binding.tvPodcastCacheStatus.text = if (cnt > 0) {
+            String.format(Locale.US, "Đã lưu %d tập offline (%.1f MB)", cnt, mb)
+        } else {
+            "Chưa lưu tập Podcast offline nào."
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun showBtCarPickerDialog() {
+        val bm = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val adapter = bm?.adapter
+        val bonded = try { adapter?.bondedDevices?.toList().orEmpty() } catch (_: SecurityException) { emptyList() }
+        if (bonded.isEmpty()) {
+            Toast.makeText(this, "Chưa có thiết bị Bluetooth nào được ghép đôi với máy.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val names = bonded.map { "${it.name ?: "Thiết bị"} (${it.address.takeLast(5)})" }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Chọn Bluetooth xe")
+            .setItems(names) { _, idx ->
+                val dev = bonded[idx]
+                repository.setBtCarDevice(dev.address, dev.name ?: "Thiết bị xe")
+                repository.setBtAutoTriggerEnabled(true)
+                syncSettingsControls()
+                Toast.makeText(this, "Đã gắn với ${dev.name ?: dev.address}", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("Gỡ thiết bị") { _, _ ->
+                repository.setBtCarDevice(null, null)
+                repository.setBtAutoTriggerEnabled(false)
+                syncSettingsControls()
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
+    private fun syncSettingsControls() {
+        val greetOn = repository.isGreetOnOpenEnabled()
+        binding.groupGreetDetails.visibility = if (greetOn) View.VISIBLE else View.GONE
+
+        val greetedToday = repository.getLastGreetedDate() == VietnamCalendar.todayDateKey()
+        binding.tvGreetStatusInfo.text = if (greetedToday) "Hôm nay đã chào rồi" else "Sẽ chào khi mở app lần tới"
+        binding.btnResetGreetToday.visibility = if (greetedToday && repository.isGreetOncePerDayEnabled()) View.VISIBLE else View.GONE
+
+        val isMale = repository.getVoiceId() == "namminh"
+        styleSegPillButton(binding.btnVoiceFemale, !isMale)
+        styleSegPillButton(binding.btnVoiceMale, isMale)
+
+        val uiTheme = repository.getUiTheme()
+        styleSegPillButton(binding.btnThemeDark, uiTheme == "dark")
+        styleSegPillButton(binding.btnThemeLight, uiTheme == "light")
+        styleSegPillButton(binding.btnThemeSystem, uiTheme == "system")
+        binding.tvThemeDayHint.visibility = if (!isNightActive()) View.VISIBLE else View.GONE
+
+        val wp = repository.getWallpaperTheme()
+        styleSwatchCard(binding.btnWpMidnight, wp == "midnight")
+        styleSwatchCard(binding.btnWpOled, wp == "oled")
+        styleSwatchCard(binding.btnWpTitanium, wp == "titanium")
+        styleSwatchCard(binding.btnWpCrimson, wp == "crimson")
+
+        val customBmp = repository.loadCustomWallpaperBitmap()
+        if (wp == "custom" && customBmp != null) {
+            binding.ivCustomWpThumb.setImageBitmap(customBmp)
+            binding.rowCustomWpPreview.visibility = View.VISIBLE
+        } else {
+            binding.rowCustomWpPreview.visibility = View.GONE
+        }
+
+        val vis = repository.getVisualizerStyle()
+        styleSegPillButton(binding.btnVisWave, vis == "wave")
+        styleSegPillButton(binding.btnVisBars, vis == "bars")
+        styleSegPillButton(binding.btnVisPulse, vis == "pulse")
+
+        val dockSide = repository.getCarDockSide()
+        styleSegPillButton(binding.btnDockAuto, dockSide == "auto")
+        styleSegPillButton(binding.btnDockLeft, dockSide == "left")
+        styleSegPillButton(binding.btnDockRight, dockSide == "right")
+        styleSegPillButton(binding.btnDockOff, dockSide == "off")
+        updateCarDockStatusHint()
+
+        val sortAz = repository.isSortAZEnabled()
+        binding.switchSortAZ.isChecked = sortAz
+        binding.rvOrder.visibility = if (sortAz) View.GONE else View.VISIBLE
+        binding.tvOrderHint.visibility = if (sortAz) View.VISIBLE else View.GONE
+
+        binding.switchGreetOnOpen.isChecked = greetOn
+        binding.switchGreetOncePerDay.isChecked = repository.isGreetOncePerDayEnabled()
+        binding.switchVoiceAnnounce.isChecked = repository.isVoiceAnnounceEnabled()
+        val voicePct = repository.getVoiceVolumePercent()
+        val snappedPct = ((voicePct + 2) / 5 * 5).coerceIn(10, 100)
+        if (binding.sliderVoiceVolume.value.toInt() != snappedPct) {
+            binding.sliderVoiceVolume.value = snappedPct.toFloat()
+        }
+        binding.tvVoiceVolumePct.text = "$voicePct%"
+        val duckPct = repository.getDuckVolumePercent()
+        styleSegPillButton(binding.btnDuckLight, duckPct >= 20)
+        styleSegPillButton(binding.btnDuckMid, duckPct in 10..19)
+        styleSegPillButton(binding.btnDuckDeep, duckPct < 10)
+
+        val isGrid = repository.isGridMode()
+        styleSegPillButton(binding.btnAaGrid, isGrid)
+        styleSegPillButton(binding.btnAaList, !isGrid)
+
+        val isHighBuf = repository.isHighStabilityBuffer()
+        styleSegPillButton(binding.btnBuf60, isHighBuf)
+        styleSegPillButton(binding.btnBuf15, !isHighBuf)
+
+        binding.switchAutoPlay.isChecked = repository.isAutoPlayEnabled()
+        binding.switchPauseOnNav.isChecked = repository.isPauseOnNavigationEnabled()
+        val keepOn = repository.isKeepScreenOnEnabled()
+        binding.switchKeepScreenOn.isChecked = keepOn
+        binding.switchKeepScreenOnCharging.isChecked = repository.isKeepScreenOnChargingOnly()
+        binding.switchKeepScreenOnCharging.visibility = if (keepOn) View.VISIBLE else View.GONE
+
+        binding.switchShowDriverDock.isChecked = appShortcutRepo.isDriverDockEnabled()
+        binding.tvDriverAppsCount.text = "${appShortcutRepo.getSelectedPackages().size}/${AppShortcutRepository.MAX_SHORTCUTS} app"
+        binding.switchSteeringTripleToggle.isChecked = repository.isSteeringTripleToggleEnabled()
+
+        val rushOn = repository.isRushHourAuto910Enabled()
+        binding.switchRushHour910.isChecked = rushOn
+        binding.tvRushHourHint.text = if (rushOn && VietnamCalendar.isRushHourNow()) {
+            "Đang giờ cao điểm → ưu tiên 91.0 HCM"
+        } else {
+            "T2–T6 · 06:30–09:00 & 16:30–19:00"
+        }
+        binding.switchDoubleTapPlayer.isChecked = repository.isDoubleTapOpenPlayerEnabled()
+        binding.switchValidateRealNet.isChecked = repository.isValidateRealInternetEnabled()
+        val offMusicOn = repository.isOfflineMusicFallbackEnabled()
+        binding.groupFallbackDelay.visibility = if (offMusicOn) View.VISIBLE else View.GONE
+        val delaySec = repository.getOfflineFallbackDelaySec()
+        styleSegPillButton(binding.btnFallback3s, delaySec <= 3)
+        styleSegPillButton(binding.btnFallback8s, delaySec in 4..11)
+        styleSegPillButton(binding.btnFallback15s, delaySec >= 12)
+        binding.tvFallbackDelayHint.text = "Mở hầm: ${delaySec}s · Rớt giữa chừng: ${delaySec + 9}s"
+        binding.switchSmartResume.isChecked = repository.isSmartResumeEnabled()
+
+        val backMode = repository.getRadioBackMode()
+        styleSegPillButton(binding.btnRadioBackOff, backMode == StationRepository.RADIO_BACK_OFF)
+        styleSegPillButton(binding.btnRadioBackVoice, backMode == StationRepository.RADIO_BACK_VOICE)
+        styleSegPillButton(binding.btnRadioBackAuto, backMode == StationRepository.RADIO_BACK_AUTO_AFTER_TRACK)
+
+        updateSleepTimerUi(controller)
+
+        val restMin = repository.getRestReminderMinutes()
+        val restLabel = when (restMin) {
+            0 -> "Tắt"
+            60 -> "1h"
+            90 -> "1,5h"
+            120 -> "2h"
+            else -> "3h"
+        }
+        binding.tvRestReminderStatus.text = "Nhắc nghỉ lái: $restLabel"
+        styleSegPillButton(binding.btnRestOff, restMin == 0)
+        styleSegPillButton(binding.btnRest60, restMin == 60)
+        styleSegPillButton(binding.btnRest90, restMin == 90)
+        styleSegPillButton(binding.btnRest120, restMin == 120)
+        styleSegPillButton(binding.btnRest180, restMin == 180)
+        binding.switchAutoFallback.isChecked = repository.isAutoFallbackEnabled()
+        binding.switchOfflineMusicFallback.isChecked = repository.isOfflineMusicFallbackEnabled()
+        binding.tvOfflineMusicHint.text = when {
+            !musicRepository.hasAudioPermission() -> "Chưa cấp quyền đọc nhạc trong tab Music"
+            allTracks.isNotEmpty() -> "${allTracks.size} bài sẵn sàng (≥ 3 phút)"
+            else -> "Chưa thấy nhạc ≥ 3 phút trên máy"
+        }
+
+        val lastSync = repository.getLastSyncTime()
+        binding.tvSyncStatus.text = if (lastSync.isNotBlank()) "Cập nhật gần nhất: $lastSync" else "Chưa đồng bộ thủ công"
+
+        // ---- Sync v18 controls ----
+        val eq = repository.getAudioEqPreset()
+        styleSegPillButton(binding.btnEqOff, eq == AudioEnhancerManager.PRESET_OFF)
+        styleSegPillButton(binding.btnEqVoice, eq == AudioEnhancerManager.PRESET_VOICE)
+        styleSegPillButton(binding.btnEqBass, eq == AudioEnhancerManager.PRESET_BASS)
+        styleSegPillButton(binding.btnEqNight, eq == AudioEnhancerManager.PRESET_NIGHT)
+
+        val dimMode = repository.getNightDimMode()
+        styleSegPillButton(binding.btnDimOff, dimMode == "off")
+        styleSegPillButton(binding.btnDimOn, dimMode == "on")
+        styleSegPillButton(binding.btnDimAuto, dimMode == "auto")
+
+        val relaxOn = repository.isEveningRelaxEnabled()
+        binding.switchEveningRelax.isChecked = relaxOn
+        binding.groupEveningStation.visibility = if (relaxOn) View.VISIBLE else View.GONE
+        val relaxId = repository.getEveningRelaxStationId()
+        styleSegPillButton(binding.btnEveningJazz, relaxId == "intl_swissjazz")
+        styleSegPillButton(binding.btnEveningGroove, relaxId == "intl_groovesalad")
+        styleSegPillButton(binding.btnEveningMellow, relaxId == "intl_rpmellow")
+
+        binding.switchSleepFadeOut.isChecked = repository.isSleepFadeOutEnabled()
+
+        val pSpd = repository.getPodcastSpeed()
+        styleSegPillButton(binding.btnPodSpeed10, pSpd < 1.15f)
+        styleSegPillButton(binding.btnPodSpeed125, pSpd in 1.15f..1.39f)
+        styleSegPillButton(binding.btnPodSpeed15, pSpd >= 1.4f)
+        binding.btnSheetPodcastSpeed.text = formatSpeedLabel(pSpd)
+        binding.switchPodcastSkipSilence.isChecked = repository.isPodcastSkipSilenceEnabled()
+        binding.switchPodcastWifiCache.isChecked = repository.isPodcastWifiCacheEnabled()
+        updatePodcastCacheStatus()
+
+        binding.switchBtAutoTrigger.isChecked = repository.isBtAutoTriggerEnabled()
+        binding.tvBtCarDeviceName.text = repository.getBtCarDeviceName() ?: "Chưa chọn"
+
+        val gpsOn = repository.isSpeedHudEnabled() &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        binding.switchSpeedHud.isChecked = gpsOn
+        binding.groupSpeedOptions.visibility = if (gpsOn) View.VISIBLE else View.GONE
+        val lim = repository.getSpeedAlertLimitKmh()
+        binding.tvSpeedLimitLabel.text = if (lim > 0) "Cảnh báo vượt tốc độ: $lim km/h" else "Cảnh báo vượt tốc độ: Tắt"
+        styleSegPillButton(binding.btnSpeedOff, lim == 0)
+        styleSegPillButton(binding.btnSpeed60, lim == 60)
+        styleSegPillButton(binding.btnSpeed80, lim == 80)
+        styleSegPillButton(binding.btnSpeed100, lim == 100)
+        styleSegPillButton(binding.btnSpeed120, lim == 120)
+        binding.switchHighwayAutoVoiceBoost.isChecked = repository.isHighwayAutoVoiceBoostEnabled()
+
+        updateHubSummaries()
+    }
+
+    private fun setSleepTimer(minutes: Int) {
+        val safeMin = minutes.coerceAtLeast(0)
+        repository.setSleepTimerMinutes(safeMin)
+        repository.setSleepTimerEndAtMs(
+            if (safeMin > 0) System.currentTimeMillis() + safeMin * 60_000L else 0L
+        )
+        sendServiceCommand(
+            RadioPlaybackService.CMD_SET_SLEEP_TIMER,
+            Bundle().apply { putInt(RadioPlaybackService.EXTRA_MINUTES, safeMin) }
+        )
+        mainHandler.removeCallbacks(sleepTimerTickRunnable)
+        if (safeMin > 0) {
+            mainHandler.post(sleepTimerTickRunnable)
+        } else {
+            updateSleepTimerUi(controller)
+        }
+        syncSettingsControls()
+    }
+
+    private fun setRestReminder(minutes: Int) {
+        repository.setRestReminderMinutes(minutes)
+        sendServiceCommand(
+            RadioPlaybackService.CMD_SET_REST_REMINDER,
+            Bundle().apply { putInt(RadioPlaybackService.EXTRA_MINUTES, minutes) }
+        )
+        syncSettingsControls()
+    }
+
+    private var powerReceiverRegistered = false
+
+    private val powerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            applySmartKeepScreenOn(controller?.isPlaying == true)
+        }
+    }
+
+    private fun isDeviceChargingNow(): Boolean {
+        val statusIntent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val plugged = statusIntent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+        return plugged != 0
+    }
+
+    private fun applySmartKeepScreenOn(isPlayingNow: Boolean) {
+        val enabled = repository.isKeepScreenOnEnabled() && isPlayingNow
+        val chargingOk = !repository.isKeepScreenOnChargingOnly() || isDeviceChargingNow()
+        if (enabled && chargingOk) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun sendServiceCommand(action: String, args: Bundle = Bundle.EMPTY) {
+        controller?.sendCustomCommand(SessionCommand(action, Bundle.EMPTY), args)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!powerReceiverRegistered) {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_POWER_CONNECTED)
+                addAction(Intent.ACTION_POWER_DISCONNECTED)
+            }
+            ContextCompat.registerReceiver(this, powerReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            powerReceiverRegistered = true
+        }
+        if (repository.getRemainingSleepTimerMs() > 0L) {
+            mainHandler.removeCallbacks(sleepTimerTickRunnable)
+            mainHandler.post(sleepTimerTickRunnable)
+        }
+        ambientLightMonitor?.start()
+        applyNightDimmerUi()
+        startSpeedHudIfEnabled()
+        val token = SessionToken(this, ComponentName(this, RadioPlaybackService::class.java))
+        controllerFuture = MediaController.Builder(this, token).buildAsync()
+        controllerFuture?.addListener({
+            val ctrl = controller ?: return@addListener
+            ctrl.addListener(playerListener)
+            syncUi(ctrl)
+            consumePendingLaunchAction()
+            AudioVisualizerHub.isPlayingLive = ctrl.isPlaying
+            if (isSheetOpen) setActiveVisualizersObserving(true)
+            if (binding.splashOverlay.visibility != View.VISIBLE) {
+                maybePlayStartupGreeting()
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    override fun onStop() {
+        if (powerReceiverRegistered) {
+            try { unregisterReceiver(powerReceiver) } catch (_: Exception) { }
+            powerReceiverRegistered = false
+        }
+        mainHandler.removeCallbacks(seekUpdateRunnable)
+        mainHandler.removeCallbacks(sleepTimerTickRunnable)
+        ambientLightMonitor?.stop()
+        stopSpeedHud()
+        setActiveVisualizersObserving(false)
+        controller?.removeListener(playerListener)
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        ioExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private val playerListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) { syncUi(player) }
+    }
+
+    private fun updateAmbientGlowHex(colorHex: String?) {
+        val accent = try {
+            Color.parseColor(colorHex ?: "#0A84FF")
+        } catch (_: Exception) {
+            Color.parseColor("#0A84FF")
+        }
+        val homeAlpha = if (isNightActive()) 105 else 42
+        val homeGlow = Color.argb(homeAlpha, Color.red(accent), Color.green(accent), Color.blue(accent))
+        binding.ambientGlowView.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(homeGlow, Color.TRANSPARENT)
+        )
+
+        // Rich full-height ambient backdrop inside Now Playing Sheet (matches car head-unit aesthetic)
+        val sheetAlphaTop = if (isNightActive()) 128 else 56
+        val sheetAlphaMid = if (isNightActive()) 48 else 18
+        val sheetTop = Color.argb(sheetAlphaTop, Color.red(accent), Color.green(accent), Color.blue(accent))
+        val sheetMid = Color.argb(sheetAlphaMid, Color.red(accent), Color.green(accent), Color.blue(accent))
+        binding.sheetAmbientGlow.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(sheetTop, sheetMid, Color.TRANSPARENT)
+        )
+    }
+
+    private fun updateAmbientGlow(station: RadioStation?) {
+        updateAmbientGlowHex(station?.color)
+    }
+
+    private fun updateCarMiniDisplay(title: String, rawStatus: String, player: Player) {
+        binding.carUnifiedBar.tvCarMiniTitle.text = title
+        val displayStatus = if (player.isPlaying && !rawStatus.startsWith("●") && !rawStatus.startsWith("♪")) {
+            "● $rawStatus"
+        } else rawStatus
+        binding.carUnifiedBar.tvCarMiniStatus.text = displayStatus
+        val statusColor = when {
+            player.isPlaying -> Color.parseColor(if (isNightActive()) "#34D399" else "#059669")
+            player.playbackState == Player.STATE_BUFFERING ->
+                ContextCompat.getColor(this, R.color.fm_accent_cyan)
+            else -> Color.parseColor(if (isNightActive()) "#CBD5E1" else "#475569")
+        }
+        binding.carUnifiedBar.tvCarMiniStatus.setTextColor(statusColor)
+    }
+
+    private fun syncUi(player: Player) {
+        val activeMediaId = player.currentMediaItem?.mediaId
+        val isLocal = activeMediaId?.startsWith("local_") == true
+
+        AudioVisualizerHub.isPlayingLive = player.isPlaying
+        applySmartKeepScreenOn(player.isPlaying)
+
+        val iconRes = if (player.isPlaying) R.drawable.ic_pause else R.drawable.ic_play
+        binding.btnMiniPlayPause.setImageResource(iconRes)
+        binding.carUnifiedBar.btnCarMiniPlayPause.setImageResource(iconRes)
+        binding.btnSheetPlayPause.setImageResource(iconRes)
+
+        updateSleepTimerUi(player)
+
+        if (isLocal) {
+            // Adaptive Full Player: Offline Local Music mode
+            binding.btnSheetJumpVovgt.visibility = View.GONE
+            binding.btnSheetReconnect.visibility = View.GONE
+            binding.btnSheetSeekBack15.visibility = View.GONE
+            binding.btnSheetPodcastSpeed.visibility = View.GONE
+            binding.btnSheetSeekFwd30.visibility = View.GONE
+            val lastRadioId = repository.getLastStationId()?.takeIf { id -> allStations.any { it.id == id } }
+                ?: repository.resolveStartupStationId(allStations)
+            val lastRadio = allStations.firstOrNull { it.id == lastRadioId }
+            val lastLabel = if (lastRadio != null) {
+                val unit = when (lastRadio.id) {
+                    "am610khz" -> "AM"
+                    "vovgthcm" -> "HCM"
+                    else -> "MHz"
+                }
+                "Về Radio · ${lastRadio.freq} $unit"
+            } else {
+                "Về Radio gần nhất"
+            }
+            binding.btnSheetJumpLastRadio.text = lastLabel
+            binding.btnSheetJumpLastRadio.visibility = View.VISIBLE
+            binding.sheetSeekContainer.visibility = View.VISIBLE
+            binding.slotSheetShuffle.visibility = View.VISIBLE
+            binding.slotSheetRepeat.visibility = View.VISIBLE
+
+            val accentPurple = Color.parseColor(if (isNightActive()) "#C084FC" else "#7C3AED")
+            val mutedTint = ContextCompat.getColor(this, R.color.fm_text_secondary)
+
+            val shuffleOn = player.shuffleModeEnabled
+            binding.btnSheetShuffle.setColorFilter(if (shuffleOn) accentPurple else mutedTint)
+            binding.dotShuffle.visibility = if (shuffleOn) View.VISIBLE else View.INVISIBLE
+
+            val repeatMode = player.repeatMode
+            binding.btnSheetRepeat.setImageResource(
+                if (repeatMode == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat
+            )
+            val repeatActive = repeatMode != Player.REPEAT_MODE_OFF
+            binding.btnSheetRepeat.setColorFilter(if (repeatActive) accentPurple else mutedTint)
+            binding.dotRepeat.visibility = if (repeatActive) View.VISIBLE else View.INVISIBLE
+            binding.btnSheetRepeat.contentDescription = when (repeatMode) {
+                Player.REPEAT_MODE_ONE -> "Lặp 1 bài"
+                Player.REPEAT_MODE_OFF -> "Tắt lặp"
+                else -> "Lặp tất cả"
+            }
+
+            val track = allTracks.firstOrNull { it.id == activeMediaId }
+            val meta = player.currentMediaItem?.mediaMetadata
+            val title = track?.title ?: meta?.title?.toString() ?: "Nhạc trên máy"
+            val artist = track?.artist ?: meta?.artist?.toString() ?: "Nhạc offline"
+            val durMs = player.duration.takeIf { it > 0L } ?: track?.durationMs ?: 0L
+            val subText = when {
+                player.isPlaying -> "♪ Offline · $artist"
+                player.playbackState == Player.STATE_BUFFERING -> "Đang mở bài hát..."
+                else -> "Tạm dừng · $artist"
+            }
+            currentSheetBaseSub = "$artist · Nhạc máy"
+            val remMs = repository.getRemainingSleepTimerMs()
+            val sheetSub = if (remMs > 0L) {
+                "$currentSheetBaseSub · Tắt ${StationRepository.formatSleepTimerCountdown(remMs)}"
+            } else currentSheetBaseSub
+
+            binding.tvMiniTitle.text = title
+            binding.tvMiniStatus.text = subText
+            updateCarMiniDisplay(title, subText, player)
+            binding.tvSheetTitle.text = title
+            binding.tvSheetSub.text = sheetSub
+
+            if (!isUserSeeking) {
+                val pos = player.currentPosition.coerceAtLeast(0L)
+                binding.sheetSeekBar.max = durMs.coerceAtLeast(1000L).toInt()
+                binding.sheetSeekBar.progress = pos.coerceAtMost(durMs.coerceAtLeast(1000L)).toInt()
+                binding.tvSheetPos.text = LocalTrack.formatDuration(pos)
+                binding.tvSheetDur.text = LocalTrack.formatDuration(durMs)
+            }
+
+            val wpTheme = repository.getWallpaperTheme()
+            val artKey = "local|$activeMediaId|$wpTheme"
+            if (artKey != lastSheetArtKey) {
+                lastSheetArtKey = artKey
+                val artUriStr = track?.albumArtUri ?: meta?.artworkUri?.toString()
+                var loadedFromUri = false
+                if (!artUriStr.isNullOrBlank()) {
+                    try {
+                        val uri = Uri.parse(artUriStr)
+                        binding.ivMiniArt.setImageURI(uri)
+                        binding.carUnifiedBar.ivCarMiniArt.setImageURI(uri)
+                        binding.ivSheetArt.setImageURI(uri)
+                        loadedFromUri = binding.ivSheetArt.drawable != null
+                    } catch (_: Exception) { }
+                }
+                if (!loadedFromUri) {
+                    val bytes = ArtworkGenerator.getMusicArtworkBytes(wpTheme)
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    binding.ivMiniArt.setImageBitmap(bmp)
+                    binding.carUnifiedBar.ivCarMiniArt.setImageBitmap(bmp)
+                    binding.ivSheetArt.setImageBitmap(bmp)
+                }
+            }
+
+            binding.audioVisualizer.setAccentPalette("#A855F7", isNightActive())
+            binding.bottomAiGlow.setAccentPalette("#A855F7", isNightActive())
+            updateAmbientGlowHex("#A855F7")
+            stationAdapter.updatePlaybackState(null, false)
+            intlStationAdapter.updatePlaybackState(null, false)
+            trackAdapter.updateActive(activeMediaId, wpTheme, player.isPlaying)
+
+            mainHandler.removeCallbacks(seekUpdateRunnable)
+            if (isSheetOpen) mainHandler.post(seekUpdateRunnable)
+            return
+        }
+
+        // Podcast episode playback (seekable HTTP/Offline MP3 + Podcast Pro -15s | speed | +30s)
+        if (PodcastRepository.isPodcastId(activeMediaId)) {
+            binding.btnSheetJumpVovgt.visibility = View.GONE
+            binding.btnSheetReconnect.visibility = View.GONE
+            binding.btnSheetJumpLastRadio.visibility = View.GONE
+            binding.slotSheetShuffle.visibility = View.GONE
+            binding.slotSheetRepeat.visibility = View.GONE
+            binding.btnSheetSeekBack15.visibility = View.VISIBLE
+            binding.btnSheetPodcastSpeed.visibility = View.VISIBLE
+            binding.btnSheetSeekFwd30.visibility = View.VISIBLE
+            binding.btnSheetPodcastSpeed.text = formatSpeedLabel(repository.getPodcastSpeed())
+            binding.sheetSeekContainer.visibility = View.VISIBLE
+
+            val ch = podcastRepository.channels.firstOrNull { activeMediaId != null && activeMediaId.startsWith("pod_${it.id}_") }
+            val ep = if (ch != null) podcastRepository.getCachedEpisodes(ch.id).firstOrNull { it.id == activeMediaId } else null
+            val meta = player.currentMediaItem?.mediaMetadata
+            val title = ep?.title ?: meta?.title?.toString() ?: "Podcast"
+            val chName = ch?.title ?: meta?.artist?.toString() ?: "Podcast VN"
+            val accentHex = ch?.color ?: "#7C3AED"
+
+            val podStatus = when {
+                player.playbackState == Player.STATE_BUFFERING -> "Đang tải tập podcast..."
+                player.isPlaying -> "● $chName"
+                else -> "Tạm dừng · $chName"
+            }
+            binding.tvMiniTitle.text = title
+            binding.tvMiniStatus.text = podStatus
+            updateCarMiniDisplay(title, podStatus, player)
+            binding.tvSheetTitle.text = title
+            currentSheetBaseSub = buildString {
+                append(chName)
+                if (!ep?.dateLabel.isNullOrBlank()) append(" · ${ep?.dateLabel}")
+            }
+            val remMs = repository.getRemainingSleepTimerMs()
+            binding.tvSheetSub.text = if (remMs > 0L) {
+                "$currentSheetBaseSub · Tắt ${StationRepository.formatSleepTimerCountdown(remMs)}"
+            } else currentSheetBaseSub
+
+            if (!isUserSeeking) {
+                val durMs = player.duration.takeIf { it > 0L } ?: 0L
+                val pos = player.currentPosition.coerceAtLeast(0L)
+                binding.sheetSeekBar.max = durMs.coerceAtLeast(1000L).toInt()
+                binding.sheetSeekBar.progress = pos.coerceAtMost(durMs.coerceAtLeast(1000L)).toInt()
+                binding.tvSheetPos.text = LocalTrack.formatDuration(pos)
+                binding.tvSheetDur.text = LocalTrack.formatDuration(durMs)
+            }
+
+            val wpTheme = repository.getWallpaperTheme()
+            val artKey = "pod|${ch?.id}|$wpTheme"
+            if (artKey != lastSheetArtKey && ch != null) {
+                lastSheetArtKey = artKey
+                val bytes = ArtworkGenerator.getPodcastArtworkBytes(ch.id, ch.badge, ch.subTag, ch.color, wpTheme)
+                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                binding.ivMiniArt.setImageBitmap(bmp)
+                binding.carUnifiedBar.ivCarMiniArt.setImageBitmap(bmp)
+                binding.ivSheetArt.setImageBitmap(bmp)
+            }
+            binding.audioVisualizer.setAccentPalette(accentHex, isNightActive())
+            binding.bottomAiGlow.setAccentPalette(accentHex, isNightActive())
+            updateAmbientGlowHex(accentHex)
+            stationAdapter.updatePlaybackState(null, false)
+            intlStationAdapter.updatePlaybackState(null, false)
+            trackAdapter.updateActive(null, wpTheme, false)
+            if (activeMediaId != lastPodcastActiveId || player.isPlaying != lastPodcastPlaying) {
+                lastPodcastActiveId = activeMediaId
+                lastPodcastPlaying = player.isPlaying
+                renderPodcastChannelGrid()
+                if (selectedPodcastChannelId != null) {
+                    renderPodcastEpisodesList()
+                }
+            }
+            mainHandler.removeCallbacks(seekUpdateRunnable)
+            if (isSheetOpen) mainHandler.post(seekUpdateRunnable)
+            return
+        }
+
+        // Live Radio Mode (VN + International 24/7)
+        mainHandler.removeCallbacks(seekUpdateRunnable)
+        binding.sheetSeekContainer.visibility = View.GONE
+        binding.btnSheetJumpLastRadio.visibility = View.GONE
+        binding.btnSheetSeekBack15.visibility = View.GONE
+        binding.btnSheetPodcastSpeed.visibility = View.GONE
+        binding.btnSheetSeekFwd30.visibility = View.GONE
+        binding.slotSheetShuffle.visibility = View.GONE
+        binding.slotSheetRepeat.visibility = View.GONE
+        binding.btnSheetJumpVovgt.visibility = View.VISIBLE
+        binding.btnSheetReconnect.visibility = View.VISIBLE
+
+        val allLive = allStations + InternationalCatalog.stations
+        val station = allLive.firstOrNull { it.id == activeMediaId }
+            ?: allStations.getOrNull(player.currentMediaItemIndex.coerceIn(0, (allStations.size - 1).coerceAtLeast(0)))
+
+        // Smart quick-jump label: when already on 91.0 HCM, offer 99.9 MHz return!
+        val onVovgt = station?.id == "vovgthcm"
+        binding.btnSheetJumpVovgt.text = if (onVovgt) "99.9" else "91.0"
+        binding.btnSheetJumpVovgt.contentDescription = if (onVovgt) "Chuyển nhanh FM 99.9" else "Chuyển nhanh Giao thông 91.0"
+
+        val subText = when {
+            player.playbackState == Player.STATE_BUFFERING -> getString(R.string.status_buffering)
+            player.isPlaying -> {
+                if (!station?.liveProgram.isNullOrBlank()) "● ${station?.liveProgram}"
+                else getString(R.string.status_playing)
+            }
+            player.playbackState == Player.STATE_READY -> getString(R.string.status_paused)
+            else -> getString(R.string.status_ready)
+        }
+        currentSheetBaseSub = if (!station?.liveProgram.isNullOrBlank()) station?.liveProgram.orEmpty() else station?.subtitle ?: ""
+        val remMs = repository.getRemainingSleepTimerMs()
+        val sheetSub = if (remMs > 0L) {
+            if (currentSheetBaseSub.isNotBlank()) {
+                "$currentSheetBaseSub · Tắt ${StationRepository.formatSleepTimerCountdown(remMs)}"
+            } else {
+                "Tắt sau ${StationRepository.formatSleepTimerCountdown(remMs)}"
+            }
+        } else currentSheetBaseSub
+
+        val liveTitle = station?.title ?: getString(R.string.app_name)
+        binding.tvMiniTitle.text = liveTitle
+        binding.tvMiniStatus.text = subText
+        updateCarMiniDisplay(liveTitle, subText, player)
+        binding.tvSheetTitle.text = liveTitle
+        binding.tvSheetSub.text = sheetSub
+
+        if (station != null) {
+            val wpTheme = repository.getWallpaperTheme()
+            val artKey = "radio|${station.id}|$wpTheme"
+            if (artKey != lastSheetArtKey) {
+                lastSheetArtKey = artKey
+                val bytes = ArtworkGenerator.getStationArtworkBytes(
+                    station,
+                    wpTheme,
+                    repository.loadCustomWallpaperBitmap()
+                )
+                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                binding.ivMiniArt.setImageBitmap(bmp)
+                binding.carUnifiedBar.ivCarMiniArt.setImageBitmap(bmp)
+                binding.ivSheetArt.setImageBitmap(bmp)
+            }
+            binding.audioVisualizer.setAccentPalette(station.color, isNightActive())
+            binding.bottomAiGlow.setAccentPalette(station.color, isNightActive())
+            updateAmbientGlow(station)
+        }
+
+        stationAdapter.updatePlaybackState(station?.id, player.isPlaying)
+        intlStationAdapter.updatePlaybackState(station?.id, player.isPlaying)
+        trackAdapter.updateActive(null, repository.getWallpaperTheme())
+    }
+
+    private fun refreshDriverAppsDock() {
+        val enabled = appShortcutRepo.isDriverDockEnabled()
+        val carLand = isCarLandscape()
+        val selected = appShortcutRepo.resolveSelectedApps()
+        binding.tvDriverAppsCount.text = "${selected.size}/${AppShortcutRepository.MAX_SHORTCUTS} app"
+        binding.driverAppsDockHome.visibility = if (enabled && !carLand) View.VISIBLE else View.GONE
+        binding.headerAppsDock.visibility = if (enabled && carLand) View.VISIBLE else View.GONE
+        binding.driverAppsDockSheet.visibility = if (enabled && isWideScreen()) View.VISIBLE else View.GONE
+        populateDockContainer(binding.containerAppsHome, selected, compact = false)
+        populateDockContainer(binding.containerAppsHeader, selected, compact = true)
+        populateDockContainer(binding.containerAppsSheet, selected, compact = false)
+    }
+
+    private fun populateDockContainer(container: LinearLayout, apps: List<DriverAppEntry>, compact: Boolean = false) {
+        container.removeAllViews()
+        val iconSize = dp(if (compact) 27 else 34)
+        val iconMargin = dp(if (compact) 4 else 8)
+        for (app in apps) {
+            val iv = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(iconSize, iconSize).apply {
+                    marginStart = iconMargin
+                    marginEnd = iconMargin
+                }
+                setImageDrawable(app.icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = app.label
+                setOnClickListener { launchExternalApp(app) }
+                setOnTouchListener { v, ev ->
+                    when (ev.action) {
+                        MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.88f).scaleY(0.88f).setDuration(80).start()
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                            v.animate().scaleX(1f).scaleY(1f).setDuration(130).start()
+                    }
+                    false
+                }
+            }
+            container.addView(iv)
+        }
+        if (apps.size < AppShortcutRepository.MAX_SHORTCUTS) {
+            val addBtn = ImageView(this).apply {
+                val lp = LinearLayout.LayoutParams(iconSize, iconSize).apply {
+                    marginStart = iconMargin
+                    marginEnd = iconMargin
+                }
+                layoutParams = lp
+                setImageResource(R.drawable.ic_add_plus)
+                setBackgroundResource(R.drawable.bg_widget_sub_btn)
+                val pad = dp(if (compact) 6 else 7)
+                setPadding(pad, pad, pad, pad)
+                contentDescription = "Thêm ứng dụng lái xe"
+                setOnClickListener { showDriverAppsPickerDialog() }
+            }
+            container.addView(addBtn)
+        }
+        if (apps.isEmpty() && !compact) {
+            val hint = TextView(this).apply {
+                text = "Thêm app lái xe (tối đa 5)"
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = dp(4); marginEnd = dp(8) }
+                setOnClickListener { showDriverAppsPickerDialog() }
+            }
+            container.addView(hint)
+        }
+    }
+
+    private fun launchExternalApp(app: DriverAppEntry) {
+        val launch = packageManager.getLaunchIntentForPackage(app.packageName)
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                startActivity(launch)
+            } catch (_: Exception) {
+                Toast.makeText(this, "Không mở được ${app.label}", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            Toast.makeText(this, "Ứng dụng ${app.label} không hỗ trợ mở trực tiếp", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showDriverAppsPickerDialog() {
+        val selected = appShortcutRepo.getSelectedPackages().toMutableList()
+        var onlyAuto = true
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(6))
+        }
+        val note = TextView(this).apply {
+            text = "Hiện trên điện thoại & màn hình Android xe (chạy nền giữ Radio). Trên Android Auto Wi-Fi, Google khóa không cho app mở app khác."
+            textSize = 11.5f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+        }
+        val switchAutoOnly = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = "Ưu tiên ứng dụng hỗ trợ Android Auto"
+            isChecked = true
+            setPadding(0, dp(8), 0, dp(4))
+        }
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(340))
+        }
+        val listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(listBox)
+        root.addView(note)
+        root.addView(switchAutoOnly)
+        root.addView(scroll)
+
+        fun reloadList() {
+            val requestAuto = onlyAuto
+            listBox.removeAllViews()
+            val loading = TextView(this).apply {
+                text = "Đang quét ứng dụng trên thiết bị..."
+                textSize = 12.5f
+                setPadding(0, dp(16), 0, dp(16))
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+            }
+            listBox.addView(loading)
+            ioExecutor.execute {
+                val apps = appShortcutRepo.scanInstalledApps(onlyAutoCapable = requestAuto)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || requestAuto != onlyAuto) return@runOnUiThread
+                    listBox.removeAllViews()
+                    if (apps.isEmpty()) {
+                        val empty = TextView(this@MainActivity).apply {
+                            text = if (requestAuto) {
+                                "Chưa thấy app khai báo Android Auto — tắt công tắc trên để xem tất cả ứng dụng trên máy."
+                            } else {
+                                "Không tìm thấy ứng dụng nào."
+                            }
+                            textSize = 12.5f
+                            setPadding(0, dp(16), 0, dp(16))
+                            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+                        }
+                        listBox.addView(empty)
+                        return@runOnUiThread
+                    }
+                    for (app in apps) {
+                        val row = LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding(0, dp(6), 0, dp(6))
+                        }
+                        val iv = ImageView(this@MainActivity).apply {
+                            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+                            setImageDrawable(app.icon)
+                        }
+                        val titleCol = LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                marginStart = dp(12)
+                            }
+                        }
+                        val tvName = TextView(this@MainActivity).apply {
+                            text = app.label
+                            textSize = 13.5f
+                            maxLines = 1
+                            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_primary))
+                        }
+                        titleCol.addView(tvName)
+                        if (app.isAndroidAutoCapable) {
+                            val tvBadge = TextView(this@MainActivity).apply {
+                                text = "Android Auto"
+                                textSize = 10.5f
+                                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_accent_cyan))
+                            }
+                            titleCol.addView(tvBadge)
+                        }
+                        val cb = CheckBox(this@MainActivity).apply {
+                            isChecked = app.packageName in selected
+                        }
+                        val toggle: () -> Unit = {
+                            if (app.packageName in selected) {
+                                selected.remove(app.packageName)
+                                cb.isChecked = false
+                            } else if (selected.size >= AppShortcutRepository.MAX_SHORTCUTS) {
+                                cb.isChecked = false
+                                Toast.makeText(this@MainActivity, "Chỉ chọn tối đa ${AppShortcutRepository.MAX_SHORTCUTS} ứng dụng", Toast.LENGTH_SHORT).show()
+                            } else {
+                                selected.add(app.packageName)
+                                cb.isChecked = true
+                            }
+                        }
+                        cb.setOnClickListener { toggle() }
+                        row.setOnClickListener { toggle() }
+                        row.addView(iv)
+                        row.addView(titleCol)
+                        row.addView(cb)
+                        listBox.addView(row)
+                    }
+                }
+            }
+        }
+
+        switchAutoOnly.setOnCheckedChangeListener { _, isChecked ->
+            onlyAuto = isChecked
+            reloadList()
+        }
+        reloadList()
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Ứng dụng lái xe (tối đa ${AppShortcutRepository.MAX_SHORTCUTS})")
+            .setView(root)
+            .setNeutralButton("Xóa hết") { _, _ ->
+                appShortcutRepo.saveSelectedPackages(emptyList())
+                refreshDriverAppsDock()
+            }
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Lưu") { _, _ ->
+                appShortcutRepo.saveSelectedPackages(selected)
+                refreshDriverAppsDock()
+            }
+            .show()
+    }
+
+    companion object {
+        const val ACTION_OPEN_APP = "vn.personal.vohradio.OPEN_APP"
+        const val ACTION_OPEN_PLAYER = "vn.personal.vohradio.OPEN_PLAYER"
+        const val ACTION_SHORTCUT_PLAY_LAST = "vn.personal.vohradio.SHORTCUT_PLAY_LAST"
+        const val ACTION_SHORTCUT_JUMP_910 = "vn.personal.vohradio.SHORTCUT_JUMP_910"
+        const val ACTION_SHORTCUT_OPEN_MUSIC = "vn.personal.vohradio.SHORTCUT_OPEN_MUSIC"
+
+        private const val SUB_HUB = "hub"
+        private const val SUB_VOICE = "voice"
+        private const val SUB_THEME = "theme"
+        private const val SUB_ORDER = "order"
+        private const val SUB_PODCAST = "podcast"
+        private const val SUB_PLAYBACK = "playback"
+        private const val SUB_GUIDE = "guide"
+
+        private const val STATE_ACTIVE_TAB = "active_tab"
+        private const val STATE_SETTINGS_SUB = "settings_sub"
+        private const val STATE_SHEET_OPEN = "sheet_open"
+        private const val STATE_GREETING_DONE = "greeting_done"
+    }
+}
