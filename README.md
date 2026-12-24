@@ -8,6 +8,18 @@
 
 ---
 
+## Hình ảnh thực tế
+
+### Trên màn hình ngang đầu Android ô tô
+![Giao diện Cockpit trên đầu Android ô tô](docs/screenshots/car-head-unit.jpg)
+
+### Trên điện thoại Android
+| Trang chính (Radio · Quốc tế · Podcast) | Player lớn & Sóng âm đáy màn hình | Nhạc Offline (≥ 3 phút) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/mobile-home.jpg" width="240" alt="Trang chính trên điện thoại" /> | <img src="docs/screenshots/mobile-player.jpg" width="240" alt="Player lớn với sóng âm" /> | <img src="docs/screenshots/mobile-music.jpg" width="240" alt="Danh sách Nhạc Offline" /> |
+
+---
+
 ## 1. Kênh & Nội dung tích hợp sẵn (18 kênh)
 
 | Nhóm | Danh sách kênh |
