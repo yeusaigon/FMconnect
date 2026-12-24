@@ -113,6 +113,32 @@ class StationRepository(private val context: Context) {
         prefs.edit().putString(KEY_UI_THEME, theme).apply()
     }
 
+    /** "system" | "vi" | "en" */
+    fun getAppLanguage(): String = prefs.getString(KEY_APP_LANGUAGE, "system") ?: "system"
+
+    fun setAppLanguage(lang: String) {
+        prefs.edit().putString(KEY_APP_LANGUAGE, lang).apply()
+    }
+
+    fun isSmartScenariosEnabled(): Boolean = prefs.getBoolean(KEY_SMART_SCENARIOS, true)
+
+    fun setSmartScenariosEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SMART_SCENARIOS, enabled).apply()
+    }
+
+    fun getScenarioLastFiredMs(scenarioId: String): Long =
+        prefs.getLong("$KEY_SCENARIO_COOLDOWN_PREFIX$scenarioId", 0L)
+
+    fun setScenarioLastFiredMs(scenarioId: String, timestampMs: Long) {
+        prefs.edit()
+            .putLong("$KEY_SCENARIO_COOLDOWN_PREFIX$scenarioId", timestampMs)
+            .putLong(KEY_LAST_ANY_SCENARIO_MS, timestampMs)
+            .apply()
+    }
+
+    fun getLastAnyScenarioBannerMs(): Long =
+        prefs.getLong(KEY_LAST_ANY_SCENARIO_MS, 0L)
+
     fun getVisualizerStyle(): String = prefs.getString(KEY_VISUALIZER_STYLE, "wave") ?: "wave"
 
     fun setVisualizerStyle(style: String) {
@@ -141,6 +167,8 @@ class StationRepository(private val context: Context) {
             .putInt(KEY_VOICE_VOLUME_PCT, 55)
             .putInt(KEY_DUCK_VOLUME_PCT, 14)
             .putString(KEY_UI_THEME, "dark")
+            .putString(KEY_APP_LANGUAGE, "system")
+            .putBoolean(KEY_SMART_SCENARIOS, true)
             .putString(KEY_WALLPAPER_THEME, "midnight")
             .putString(KEY_VISUALIZER_STYLE, "wave")
             .putString(KEY_CAR_DOCK_SIDE, "auto")
@@ -557,6 +585,10 @@ class StationRepository(private val context: Context) {
         private const val KEY_GREET_ONCE_PER_DAY = "greet_once_per_day"
         private const val KEY_LAST_GREETED_DATE = "last_greeted_date"
         private const val KEY_UI_THEME = "ui_theme"
+        private const val KEY_APP_LANGUAGE = "app_language"
+        private const val KEY_SMART_SCENARIOS = "smart_scenarios_enabled"
+        private const val KEY_SCENARIO_COOLDOWN_PREFIX = "sc_last_ms_"
+        private const val KEY_LAST_ANY_SCENARIO_MS = "sc_last_any_ms"
         private const val KEY_VISUALIZER_STYLE = "visualizer_style"
         private const val KEY_DEFAULT_STARTUP_ID = "default_startup_id"
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"

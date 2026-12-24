@@ -1,0 +1,82 @@
+<resources>
+    <string name="app_name">FM Connect</string>
+    <string name="author_footer">Phan Minh Tri · Open Source</string>
+    <string name="status_ready">Tap any station to listen</string>
+    <string name="status_buffering">Connecting...</string>
+    <string name="status_playing">Now Playing</string>
+    <string name="status_paused">Paused</string>
+    <string name="nav_radio">Radio</string>
+    <string name="nav_music">Music</string>
+    <string name="nav_settings">Settings</string>
+    <string name="widget_full_desc">Quick play last station, switch channels &amp; open FM Connect</string>
+    <string name="widget_compact_desc">Compact 1-tap player for your last station</string>
+    <string name="shortcut_play_last">Play Last Station</string>
+    <string name="shortcut_jump_910">Traffic 91.0</string>
+    <string name="shortcut_open_music">Offline Music</string>
+
+    <!-- Home & Radio -->
+    <string name="sec_vietnam">Vietnam Radio</string>
+    <string name="sec_international">International 24/7</string>
+    <string name="sec_podcast">Vietnamese Podcasts</string>
+    <string name="count_6_channels">6 ch</string>
+    <string name="pod_back">← Back</string>
+    <string name="pod_refresh_cd">Refresh Podcasts</string>
+
+    <!-- Music Tab -->
+    <string name="music_title">Offline Music</string>
+    <string name="music_search_hint">Search songs...</string>
+    <string name="music_rescan_cd">Rescan music</string>
+    <string name="music_need_perm_title">Audio permission required</string>
+    <string name="music_need_perm_desc">Auto-scans device audio tracks 3 minutes or longer.</string>
+    <string name="music_grant_perm_btn">Grant Permission &amp; Scan</string>
+
+    <!-- Player Sheet -->
+    <string name="sheet_now_playing">NOW PLAYING</string>
+    <string name="sheet_timer">Timer</string>
+    <string name="sheet_refresh">Refresh</string>
+    <string name="sheet_back_radio">Radio %1$s</string>
+    <string name="sheet_back_radio_default">To Radio</string>
+
+    <!-- Settings Hub & Search -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_search_hint">Search settings (English / Vietnamese)...</string>
+    <string name="settings_search_empty">No matching settings. Try: speed, bluetooth, timer, podcast, language…</string>
+    <string name="hub_voice">Voice &amp; Audio</string>
+    <string name="hub_theme">Appearance &amp; Language</string>
+    <string name="hub_order">Stations &amp; Routines</string>
+    <string name="hub_podcast">Podcasts &amp; Offline Music</string>
+    <string name="hub_playback">Driving, Auto &amp; Hardware</string>
+    <string name="hub_guide">Quick Guide</string>
+    <string name="hub_guide_badge">Quick</string>
+    <string name="btn_check_update">Update</string>
+    <string name="btn_github">GitHub</string>
+    <string name="btn_reset_defaults">Reset to Defaults</string>
+
+    <!-- Language & Sub-pages headers -->
+    <string name="lang_card_title">App Language</string>
+    <string name="lang_card_desc">Switch seamlessly between Vietnamese and English</string>
+    <string name="lang_system">System</string>
+    <string name="lang_vi">Tiếng Việt</string>
+    <string name="lang_en">English</string>
+
+    <!-- Smart Scenarios -->
+    <string name="scenario_card_title">Context-Aware Smart Alerts</string>
+    <string name="scenario_card_desc">Uses accelerometer, light sensor, battery thermal, GPS &amp; signal — brief alerts only when genuinely needed</string>
+    <string name="scenario_switch_label">Smart situational notifications</string>
+    <string name="scenario_view_all">Dismiss</string>
+    <string name="scenario_dismiss">Dismiss</string>
+
+    <!-- Guide (always synced with current active features) -->
+    <string name="guide_title">Quick Guide</string>
+    <string name="guide_s1_title">1. Quick Controls &amp; Car Cockpit</string>
+    <string name="guide_s1_body">• Includes 6 Vietnam channels, 6 ad-free 24/7 International streams and Vietnamese Podcasts.\n• Wide car head-units automatically use a non-scrolling cockpit layout.\n• Tap once for mini-bar play; tap again for Full Player (swipe cover to skip channels).</string>
+    <string name="guide_s2_title">2. Fuzzy Settings Search &amp; Bilingual UI</string>
+    <string name="guide_s2_body">• Search Settings using English, Vietnamese (with or without accents), or typos to jump straight to any highlighted control.\n• Switch Vietnamese ↔ English anytime inside Appearance &amp; Language.</string>
+    <string name="guide_s3_title">3. Gemini Voice &amp; Steering Wheel</string>
+    <string name="guide_s3_body">• Say &quot;Play 91.0&quot; or &quot;Play music on FM Connect&quot; via Assistant.\n• Triple-press Steering Wheel Next to toggle Radio ↔ Offline Music.\n• In Offline Music Player, tap the balanced Radio or Timer pill right below transport controls.</string>
+    <string name="guide_s4_title">4. Custom Podcast Sources &amp; Offline Music</string>
+    <string name="guide_s4_body">• Tap &quot;Sources ›&quot; on Podcast section to paste RSS / Apple Podcasts links or search by show name; limit home display (Hidden / 2 / 4 / 6 / All) cleanly.\n• Music tab auto-scans tracks ≥ 3 min with Smart Resume.</string>
+    <string name="guide_s5_title">5. Safe Driving &amp; Sensor-Aware Alerts</string>
+    <string name="guide_s5_body">• Tunnel network rescue auto-plays offline music and announces when live radio returns.\n• GPS speed alerts, highway vocal boost (≥ 75 km/h), night amber dimmer (&lt; 18 lux).\n• Accelerometer &amp; thermal fusion suppresses distractions while driving and alerts only when critical.</string>
+    <string name="guide_open_scenarios">Dismiss</string>
+</resources>

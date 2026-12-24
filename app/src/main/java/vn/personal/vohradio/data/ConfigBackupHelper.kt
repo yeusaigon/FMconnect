@@ -9,14 +9,16 @@ import org.json.JSONObject
  * Exports all FM Connect user preferences & driver dock selections cleanly into one shareable file.
  */
 object ConfigBackupHelper {
-    private const val BACKUP_SCHEMA = 1
+    private const val BACKUP_SCHEMA = 2
     private const val PREFS_RADIO = "voh_radio_prefs"
     private const val PREFS_DRIVER_APPS = "fm_connect_driver_apps"
+    private const val PREFS_PODCASTS = "fm_connect_podcasts"
     private const val KEY_SELECTED_PKGS = "selected_packages"
 
     fun exportToJson(context: Context): String {
         val radioPrefs = context.getSharedPreferences(PREFS_RADIO, Context.MODE_PRIVATE)
         val dockPrefs = context.getSharedPreferences(PREFS_DRIVER_APPS, Context.MODE_PRIVATE)
+        val podPrefs = context.getSharedPreferences(PREFS_PODCASTS, Context.MODE_PRIVATE)
         val root = JSONObject()
         root.put("app", "FM Connect")
         root.put("schema", BACKUP_SCHEMA)
@@ -36,6 +38,17 @@ object ConfigBackupHelper {
         root.put("radioPrefs", prefsObj)
         val pkgsRaw = dockPrefs.getString(KEY_SELECTED_PKGS, "[]") ?: "[]"
         root.put("driverApps", try { JSONArray(pkgsRaw) } catch (_: Exception) { JSONArray() })
+
+        val podCustom = podPrefs.getString("pod_custom_channels", "[]") ?: "[]"
+        val podDisabled = podPrefs.getStringSet("pod_disabled_ids", emptySet()) ?: emptySet()
+        val podLimit = podPrefs.getInt("pod_home_display_limit", 6)
+        root.put(
+            "podcastConfig",
+            JSONObject()
+                .put("customChannels", try { JSONArray(podCustom) } catch (_: Exception) { JSONArray() })
+                .put("disabledIds", JSONArray(podDisabled.toList()))
+                .put("homeDisplayLimit", podLimit)
+        )
         return root.toString(2)
     }
 
@@ -64,6 +77,22 @@ object ConfigBackupHelper {
                 context.getSharedPreferences(PREFS_DRIVER_APPS, Context.MODE_PRIVATE)
                     .edit()
                     .putString(KEY_SELECTED_PKGS, arr.toString())
+                    .apply()
+            }
+
+            if (root.has("podcastConfig")) {
+                val podObj = root.getJSONObject("podcastConfig")
+                val disabledArr = podObj.optJSONArray("disabledIds")
+                val disabledSet = buildSet {
+                    if (disabledArr != null) {
+                        for (i in 0 until disabledArr.length()) add(disabledArr.optString(i))
+                    }
+                }
+                context.getSharedPreferences(PREFS_PODCASTS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("pod_custom_channels", podObj.optJSONArray("customChannels")?.toString() ?: "[]")
+                    .putStringSet("pod_disabled_ids", disabledSet)
+                    .putInt("pod_home_display_limit", podObj.optInt("homeDisplayLimit", 6))
                     .apply()
             }
             true

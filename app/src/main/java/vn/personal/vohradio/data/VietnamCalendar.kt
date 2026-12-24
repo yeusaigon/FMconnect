@@ -15,7 +15,16 @@ data class TodayGreetingInfo(
     val timeGreetingKey: String, // greet_morning | greet_afternoon | greet_evening
     val shortHeaderLine: String,
     val holidayKey: String?,     // e.g. "s_22_12" or "l_1_1"
-    val holidayBadge: String?
+    val holidayBadge: String?,
+    val lunarDay: Int = 0,
+    val lunarMonth: Int = 0,
+    val lunarYear: Int = 0,
+    val isLunarEve: Boolean = false,
+    val isTetWindow: Boolean = false, // 23 Chạp -> Mùng 5 Tết
+    val daysUntilTet: Int = -1,     // 0 during Mùng 1..5 Tết, 1..60 before Tết
+    val tetWishClip: String? = null, // "tet_pre.mp3" | "tet_newyear.mp3" | "tet_spring.mp3"
+    val tetBadgeLabel: String = "Xuân Đinh Mùi",
+    val lunarShortLabel: String = ""
 )
 
 object VietnamCalendar {
@@ -84,6 +93,10 @@ object VietnamCalendar {
 
     fun buildTodayInfo(userName: String): TodayGreetingInfo {
         val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        return buildInfoForCalendar(cal, userName)
+    }
+
+    internal fun buildInfoForCalendar(cal: Calendar, userName: String): TodayGreetingInfo {
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val greetKey = when {
             hour in 5..11 -> "greet_morning"
@@ -105,9 +118,51 @@ object VietnamCalendar {
         val y = cal.get(Calendar.YEAR)
 
         val lunar = solarToLunar(d, m, y, 7.0)
-        val lPair = if (lunar.leap == 0) LUNAR_HOLIDAYS["${lunar.day}/${lunar.month}"] else null
+        val tomorrow = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+        val nextLunar = solarToLunar(
+            tomorrow.get(Calendar.DAY_OF_MONTH),
+            tomorrow.get(Calendar.MONTH) + 1,
+            tomorrow.get(Calendar.YEAR),
+            7.0
+        )
+        val isLunarEve = lunar.leap == 0 && lunar.month == 12 &&
+            nextLunar.leap == 0 && nextLunar.month == 1 && nextLunar.day == 1
+
+        var lPair = if (lunar.leap == 0) LUNAR_HOLIDAYS["${lunar.day}/${lunar.month}"] else null
+        if (lPair == null && isLunarEve) {
+            lPair = "l_30_12" to "Tất niên ${lunar.day} Tết"
+        }
         val sPair = SOLAR_HOLIDAYS["$d/$m"]
         val holiday = lPair ?: sPair
+
+        val isTetWindow = lunar.leap == 0 &&
+            ((lunar.month == 12 && lunar.day >= 23) || (lunar.month == 1 && lunar.day in 1..5))
+
+        val tetWishClip = when {
+            lunar.leap == 0 && lunar.month == 12 && lunar.day >= 23 -> "tet_pre.mp3"
+            lunar.leap == 0 && lunar.month == 1 && lunar.day in 1..3 -> "tet_newyear.mp3"
+            lunar.leap == 0 && lunar.month == 1 && lunar.day in 4..10 -> "tet_spring.mp3"
+            else -> null
+        }
+
+        val daysUntilTet = computeDaysUntilTet(cal, lunar)
+        val targetZodiacYear = if (lunar.month == 1) lunar.year else lunar.year + 1
+        val zodiacName = canChiYear(targetZodiacYear)
+
+        val tetBadgeLabel = when {
+            isLunarEve -> "Tất niên · Giao thừa"
+            lunar.leap == 0 && lunar.month == 1 && lunar.day in 1..3 -> "Mùng ${lunar.day} Tết"
+            lunar.leap == 0 && lunar.month == 1 && lunar.day in 4..10 -> "Xuân $zodiacName"
+            daysUntilTet in 1..60 -> "Còn $daysUntilTet ngày Tết"
+            else -> "Xuân $zodiacName"
+        }
+
+        val lunarShortLabel = when {
+            isLunarEve -> "${lunar.day} Tết"
+            lunar.leap == 0 && lunar.month == 1 && lunar.day in 1..5 -> "Mùng ${lunar.day} Tết"
+            lunar.leap == 0 && lunar.month == 12 && lunar.day == 23 -> "23 Chạp"
+            else -> "${lunar.day}/${lunar.month} ÂL"
+        }
 
         val displayName = userName.trim().ifEmpty { "bạn" }
         val shortLine = "Chào $displayName · $dowLabel, $d/$m"
@@ -121,8 +176,41 @@ object VietnamCalendar {
             timeGreetingKey = greetKey,
             shortHeaderLine = shortLine,
             holidayKey = holiday?.first,
-            holidayBadge = holiday?.second
+            holidayBadge = holiday?.second,
+            lunarDay = lunar.day,
+            lunarMonth = lunar.month,
+            lunarYear = lunar.year,
+            isLunarEve = isLunarEve,
+            isTetWindow = isTetWindow,
+            daysUntilTet = daysUntilTet,
+            tetWishClip = tetWishClip,
+            tetBadgeLabel = tetBadgeLabel,
+            lunarShortLabel = lunarShortLabel
         )
+    }
+
+    private fun computeDaysUntilTet(cal: Calendar, currentLunar: LunarDate): Int {
+        if (currentLunar.leap == 0 && currentLunar.month == 1 && currentLunar.day in 1..10) return 0
+        val probe = cal.clone() as Calendar
+        for (offset in 1..65) {
+            probe.add(Calendar.DAY_OF_YEAR, 1)
+            val l = solarToLunar(
+                probe.get(Calendar.DAY_OF_MONTH),
+                probe.get(Calendar.MONTH) + 1,
+                probe.get(Calendar.YEAR),
+                7.0
+            )
+            if (l.leap == 0 && l.month == 1 && l.day == 1) return offset
+        }
+        return -1
+    }
+
+    internal fun canChiYear(lunarYear: Int): String {
+        val cans = arrayOf("Canh", "Tân", "Nhâm", "Quý", "Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ")
+        val chis = arrayOf("Thân", "Dậu", "Tuất", "Hợi", "Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi")
+        val c = cans[((lunarYear % 10) + 10) % 10]
+        val ch = chis[((lunarYear % 12) + 12) % 12]
+        return "$c $ch"
     }
 
     // Ho Ngoc Duc Vietnamese Lunar Calendar algorithm (offline, exact for UTC+7)

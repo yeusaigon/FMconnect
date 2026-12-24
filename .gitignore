@@ -12,8 +12,10 @@ _keystore/
 *.keystore
 keystore.properties
 
-# Android Studio / IDE / OS
+# Android Studio / IDE / OS / iCloud duplicates
 *.iml
 .idea/
 .DS_Store
 *.log
+* 2.*
+* 3.*

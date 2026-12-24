@@ -39,6 +39,16 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- Context-Aware Smart Scenario Notification Banner (non-blocking, auto-dismiss) -->
+    <include
+        android:id="@+id/smartScenarioBanner"
+        layout="@layout/layout_smart_scenario_banner"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- PAGE 1: RADIO (Ultra-clean Home) -->
     <LinearLayout
         android:id="@+id/pageHome"
@@ -189,7 +199,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Việt Nam"
+                        android:text="@string/sec_vietnam"
                         android:textColor="@color/fm_text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -234,7 +244,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Quốc tế 24/7"
+                        android:text="@string/sec_international"
                         android:textColor="@color/fm_text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -267,12 +277,13 @@
                         android:clipToPadding="false"
                         android:fadingEdgeLength="28dp"
                         android:nestedScrollingEnabled="false"
-                        android:overScrollMode="never"
+                        android:overScrollMode="ifContentScrolls"
                         android:paddingEnd="8dp"
                         android:requiresFadingEdge="horizontal" />
                 </FrameLayout>
 
                 <LinearLayout
+                    android:id="@+id/llPhonePodHeader"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
@@ -283,7 +294,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Podcast Tiếng Việt"
+                        android:text="@string/sec_podcast"
                         android:textColor="@color/fm_text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -296,11 +307,16 @@
                         android:background="@color/fm_row_sep" />
 
                     <TextView
+                        android:id="@+id/tvPhonePodCount"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="4dp"
-                        android:text="6 kênh"
-                        android:textColor="@color/fm_text_secondary"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:paddingHorizontal="4dp"
+                        android:paddingVertical="2dp"
+                        android:text="6 kênh · Nguồn ›"
+                        android:textColor="@color/fm_accent_cyan"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
@@ -624,12 +640,16 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Cài đặt"
+                    android:text="@string/settings_title"
                     android:textColor="@color/fm_text_primary"
                     android:textSize="28sp"
                     android:textStyle="bold" />
 
-                <!-- Grouped Hub Rows (4 squircle-icon rows with right-aligned summary) -->
+                <include
+                    android:id="@+id/settingsSearchBar"
+                    layout="@layout/layout_settings_search" />
+
+                <!-- Grouped Hub Rows (6 squircle-icon rows with right-aligned summary) -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -675,7 +695,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
                                 android:layout_weight="1"
-                                android:text="Giọng nói &amp; Âm thanh"
+                                android:text="@string/hub_voice"
                                 android:textColor="@color/fm_text_primary"
                                 android:textSize="14.5sp"
                                 android:textStyle="bold" />
@@ -736,7 +756,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
                                 android:layout_weight="1"
-                                android:text="Giao diện &amp; Lái đêm"
+                                android:text="@string/hub_theme"
                                 android:textColor="@color/fm_text_primary"
                                 android:textSize="14.5sp"
                                 android:textStyle="bold" />
@@ -797,7 +817,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
                                 android:layout_weight="1"
-                                android:text="Kênh &amp; Kịch bản"
+                                android:text="@string/hub_order"
                                 android:textColor="@color/fm_text_primary"
                                 android:textSize="14.5sp"
                                 android:textStyle="bold" />
@@ -858,7 +878,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
                                 android:layout_weight="1"
-                                android:text="Podcast &amp; Nhạc Offline"
+                                android:text="@string/hub_podcast"
                                 android:textColor="@color/fm_text_primary"
                                 android:textSize="14.5sp"
                                 android:textStyle="bold" />
@@ -919,7 +939,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
                                 android:layout_weight="1"
-                                android:text="Lái xe, Auto &amp; Thiết bị"
+                                android:text="@string/hub_playback"
                                 android:textColor="@color/fm_text_primary"
                                 android:textSize="14.5sp"
                                 android:textStyle="bold" />
@@ -978,7 +998,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
                                 android:layout_weight="1"
-                                android:text="Hướng dẫn sử dụng"
+                                android:text="@string/hub_guide"
                                 android:textColor="@color/fm_text_primary"
                                 android:textSize="14.5sp"
                                 android:textStyle="bold" />
@@ -987,7 +1007,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginEnd="6dp"
-                                android:text="Nhanh"
+                                android:text="@string/hub_guide_badge"
                                 android:textColor="@color/fm_text_secondary"
                                 android:textSize="13sp" />
 
@@ -1006,11 +1026,11 @@
                     android:layout_height="0dp"
                     android:layout_weight="1" />
 
-                <!-- Row 5: Ultra-Clean Combined About + Author Card -->
+                <!-- Row 5: Ultra-Clean Compact About + Author Card (1-line info + crisp single-line pills) -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="12dp"
                     app:cardBackgroundColor="@color/fm_card_bg"
                     app:cardCornerRadius="18dp"
                     app:strokeColor="@color/fm_card_stroke"
@@ -1020,7 +1040,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="12dp">
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -1029,8 +1050,8 @@
                             android:orientation="horizontal">
 
                             <com.google.android.material.imageview.ShapeableImageView
-                                android:layout_width="40dp"
-                                android:layout_height="40dp"
+                                android:layout_width="36dp"
+                                android:layout_height="36dp"
                                 android:contentDescription="@null"
                                 android:src="@mipmap/ic_launcher"
                                 app:shapeAppearanceOverlay="@style/RoundedCoverShape" />
@@ -1038,26 +1059,31 @@
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="11dp"
+                                android:layout_marginStart="10dp"
+                                android:layout_marginEnd="6dp"
                                 android:layout_weight="1"
                                 android:orientation="vertical">
 
                                 <TextView
                                     android:id="@+id/tvAppVersionLine"
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
                                     android:text="@string/app_name"
                                     android:textColor="@color/fm_text_primary"
-                                    android:textSize="14.5sp"
+                                    android:textSize="14sp"
                                     android:textStyle="bold" />
 
                                 <TextView
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
                                     android:text="@string/author_footer"
                                     android:textColor="@color/fm_text_secondary"
-                                    android:textSize="12sp" />
+                                    android:textSize="11.5sp" />
                             </LinearLayout>
 
                             <TextView
@@ -1067,7 +1093,7 @@
                                 android:background="@drawable/bg_status_badge"
                                 android:paddingHorizontal="9dp"
                                 android:paddingVertical="4dp"
-                                android:text="v1.10.0"
+                                android:text="v1.27.0"
                                 android:textColor="@color/fm_accent_soft_text"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
@@ -1076,7 +1102,7 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
+                            android:layout_marginTop="10dp"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
@@ -1085,9 +1111,12 @@
                                 android:layout_width="0dp"
                                 android:layout_height="38dp"
                                 android:layout_weight="1"
+                                android:ellipsize="end"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
-                                android:text="Kiểm tra cập nhật"
+                                android:maxLines="1"
+                                android:paddingHorizontal="8dp"
+                                android:text="@string/btn_check_update"
                                 android:textColor="@color/fm_tonal_text"
                                 android:textSize="12sp"
                                 app:backgroundTint="@color/fm_tonal_bg"
@@ -1100,9 +1129,12 @@
                                 android:layout_height="38dp"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
+                                android:ellipsize="end"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
-                                android:text="GitHub / Góp ý"
+                                android:maxLines="1"
+                                android:paddingHorizontal="8dp"
+                                android:text="@string/btn_github"
                                 android:textColor="@color/fm_tonal_text"
                                 android:textSize="12sp"
                                 app:backgroundTint="@color/fm_tonal_bg"
@@ -1120,7 +1152,7 @@
                     android:layout_marginTop="8dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="Khôi phục mặc định"
+                    android:text="@string/btn_reset_defaults"
                     android:textColor="#FF453A"
                     android:textSize="12.5sp" />
             </LinearLayout>
@@ -1681,6 +1713,10 @@
                             android:visibility="gone" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
+
+                <include
+                    android:id="@+id/languageSettingsCard"
+                    layout="@layout/layout_language_settings" />
 
                 <!-- Card 2: 4 Real Color Swatches + Custom Photo -->
                 <com.google.android.material.card.MaterialCardView
@@ -3410,6 +3446,10 @@
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
+
+                <include
+                    android:id="@+id/scenarioSettingsCard"
+                    layout="@layout/layout_scenario_settings" />
             </LinearLayout>
         </ScrollView>
 
@@ -3612,6 +3652,10 @@
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
+
+                <include
+                    android:id="@+id/podcastSourceSection"
+                    layout="@layout/layout_podcast_source_settings" />
             </LinearLayout>
         </ScrollView>
 
@@ -3650,7 +3694,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
-                        android:text="Hướng dẫn sử dụng"
+                        android:text="@string/guide_title"
                         android:textColor="@color/fm_text_primary"
                         android:textSize="20sp"
                         android:textStyle="bold" />
@@ -3674,7 +3718,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="1. Thao tác nhanh trên màn chính"
+                            android:text="@string/guide_s1_title"
                             android:textColor="@color/fm_text_primary"
                             android:textSize="13.5sp"
                             android:textStyle="bold" />
@@ -3684,7 +3728,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
                             android:lineSpacingExtra="2dp"
-                            android:text="• Trang chính chia sẵn 3 lưới 3×2: Việt Nam (6) · Quốc tế 24/7 (6) · Podcast (6).\n• Bấm lần 1 chọn đài phát ở player nhỏ; bấm lại mở Player lớn.\n• Vuốt ngang ảnh bìa Player lớn để chuyển nhanh kênh/bài."
+                            android:text="@string/guide_s1_body"
                             android:textColor="@color/fm_text_secondary"
                             android:textSize="12.5sp" />
 
@@ -3697,7 +3741,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="2. Giọng nói Gemini &amp; Vô-lăng"
+                            android:text="@string/guide_s2_title"
                             android:textColor="@color/fm_text_primary"
                             android:textSize="13.5sp"
                             android:textStyle="bold" />
@@ -3707,7 +3751,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
                             android:lineSpacingExtra="2dp"
-                            android:text="• Nói: &quot;Mở đài / Mở 91.0 / Mở nhạc trên FM Connect&quot;.\n• Bấm nhanh 3 lần nút Play/Pause trên vô-lăng để đổi qua lại Radio ↔ Nhạc máy.\n• Trên Android Auto, dùng nút Nhạc máy / Về Radio ngay trên màn đang phát."
+                            android:text="@string/guide_s2_body"
                             android:textColor="@color/fm_text_secondary"
                             android:textSize="12.5sp" />
 
@@ -3720,7 +3764,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="3. Cứu sóng &amp; Nhạc Offline"
+                            android:text="@string/guide_s3_title"
                             android:textColor="@color/fm_text_primary"
                             android:textSize="13.5sp"
                             android:textStyle="bold" />
@@ -3730,7 +3774,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
                             android:lineSpacingExtra="2dp"
-                            android:text="• Tab Music tự quét nhạc ≥ 3 phút. Bấm bất kỳ bài nào mặc định phát toàn bộ &amp; trộn bài (tắt trộn trong Player lớn).\n• Vào hầm mất mạng thật tự chuyển Nhạc máy đúng giây nghe dở (Smart Resume); có mạng lại 15s báo giọng AI."
+                            android:text="@string/guide_s3_body"
                             android:textColor="@color/fm_text_secondary"
                             android:textSize="12.5sp" />
 
@@ -3743,7 +3787,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="4. Podcast Pro &amp; Tăng rõ giọng (EQ xe)"
+                            android:text="@string/guide_s4_title"
                             android:textColor="@color/fm_text_primary"
                             android:textSize="13.5sp"
                             android:textStyle="bold" />
@@ -3753,7 +3797,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
                             android:lineSpacingExtra="2dp"
-                            android:text="• 6 Podcast VN tự cập nhật RSS (VnExpress Hôm nay, Điểm tin, Hộp đen, Tuổi Trẻ, Tri Kỷ Cảm Xúc, Người Thành Công).\n• Tua -15s / +30s, tốc độ 1.0×/1.25×/1.5×, bỏ khoảng lặng &amp; nhớ giây từng tập.\n• Trong Giọng nói &amp; Âm thanh: bật Rõ giọng / Bass ấm / Đêm dịu cho loa xe."
+                            android:text="@string/guide_s4_body"
                             android:textColor="@color/fm_text_secondary"
                             android:textSize="12.5sp" />
 
@@ -3766,7 +3810,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="5. GPS tốc độ &amp; Chống chói ban đêm"
+                            android:text="@string/guide_s5_title"
                             android:textColor="@color/fm_text_primary"
                             android:textSize="13.5sp"
                             android:textStyle="bold" />
@@ -3776,76 +3820,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
                             android:lineSpacingExtra="2dp"
-                            android:text="• Bật Đồng hồ tốc độ GPS để xem km/h (chạm đúp đặt lại km) &amp; cảnh báo vượt ngưỡng.\n• Tự tăng rõ giọng khi ≥ 75 km/h.\n• Chống chói ban đêm tự bật khi vào hầm (&lt; 18 lux) hoặc 20:00–05:30."
-                            android:textColor="@color/fm_text_secondary"
-                            android:textSize="12.5sp" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginVertical="10dp"
-                            android:background="@color/fm_row_sep" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="6. Bluetooth xe, Hẹn giờ &amp; Sao lưu"
-                            android:textColor="@color/fm_text_primary"
-                            android:textSize="13.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:lineSpacingExtra="2dp"
-                            android:text="• Chọn Bluetooth xe: lên xe tự phát, tắt máy tự dừng.\n• Hẹn giờ đếm ngược từng giây MM:SS kèm giảm âm êm 20 giây cuối.\n• Xuất/Nhập file JSON để sao lưu hoặc chia sẻ cấu hình."
-                            android:textColor="@color/fm_text_secondary"
-                            android:textSize="12.5sp" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginVertical="10dp"
-                            android:background="@color/fm_row_sep" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="7. Màn hình Android xe &amp; Android Auto"
-                            android:textColor="@color/fm_text_primary"
-                            android:textSize="13.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:lineSpacingExtra="2dp"
-                            android:text="• Màn Android xe: chỉnh Lề tránh thanh bên trong Giao diện; ngày tháng năm đầy đủ chỉ hiện trên màn xe/Auto.\n• Android Auto Wi-Fi: có đủ 6 đài VN, 6 đài Quốc tế (BBC, Swiss Jazz, Groove, RP Main, RP Mellow, FIP) &amp; 6 Podcast VN."
-                            android:textColor="@color/fm_text_secondary"
-                            android:textSize="12.5sp" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginVertical="10dp"
-                            android:background="@color/fm_row_sep" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="8. Widget &amp; Phím tắt màn hình chính"
-                            android:textColor="@color/fm_text_primary"
-                            android:textSize="13.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:lineSpacingExtra="2dp"
-                            android:text="• Vào Giao diện → Widget màn hình chính để ghim thanh 4×1 hoặc ô nhỏ 2×1 (1 chạm phát ngay đài gần nhất).\n• Nhấn giữ biểu tượng FM Connect ngoài màn hình chính để mở nhanh đài gần nhất, 91.0 hoặc Nhạc Offline."
+                            android:text="@string/guide_s5_body"
                             android:textColor="@color/fm_text_secondary"
                             android:textSize="12.5sp" />
                     </LinearLayout>
@@ -4321,7 +4296,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:maxLines="1"
-                            android:paddingHorizontal="4dp"
+                            android:paddingHorizontal="6dp"
                             android:text="-15s"
                             android:textColor="@color/fm_tonal_text"
                             android:textSize="12sp"
@@ -4329,6 +4304,8 @@
                             app:backgroundTint="@color/fm_tonal_bg"
                             app:cornerRadius="999dp"
                             app:icon="@drawable/ic_replay_15"
+                            app:iconGravity="textStart"
+                            app:iconPadding="4dp"
                             app:iconSize="15dp"
                             app:iconTint="@color/fm_tonal_text" />
 
@@ -4361,7 +4338,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:maxLines="1"
-                            android:paddingHorizontal="4dp"
+                            android:paddingHorizontal="6dp"
                             android:text="+30s"
                             android:textColor="@color/fm_tonal_text"
                             android:textSize="12sp"
@@ -4369,6 +4346,8 @@
                             app:backgroundTint="@color/fm_tonal_bg"
                             app:cornerRadius="999dp"
                             app:icon="@drawable/ic_forward_30"
+                            app:iconGravity="textStart"
+                            app:iconPadding="4dp"
                             app:iconSize="15dp"
                             app:iconTint="@color/fm_tonal_text" />
 
@@ -4377,12 +4356,13 @@
                             style="@style/Widget.Material3.Button.TonalButton"
                             android:layout_width="0dp"
                             android:layout_height="44dp"
-                            android:layout_weight="1.35"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:maxLines="1"
                             android:paddingHorizontal="10dp"
-                            android:text="Về Radio · 99.9 MHz"
+                            android:text="@string/sheet_back_radio_default"
                             android:textColor="@color/fm_accent_soft_text"
                             android:textSize="12.5sp"
                             android:textStyle="bold"
@@ -4393,7 +4373,9 @@
                             app:iconGravity="textStart"
                             app:iconPadding="6dp"
                             app:iconSize="16dp"
-                            app:iconTint="@color/fm_accent_soft_text" />
+                            app:iconTint="@color/fm_accent_soft_text"
+                            app:strokeColor="@color/fm_accent_cyan"
+                            app:strokeWidth="1dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSheetJumpVovgt"
@@ -4411,6 +4393,8 @@
                             app:backgroundTint="@color/fm_tonal_bg"
                             app:cornerRadius="999dp"
                             app:icon="@drawable/ic_tab_traffic"
+                            app:iconGravity="textStart"
+                            app:iconPadding="5dp"
                             app:iconSize="16dp"
                             app:iconTint="@color/fm_tonal_text" />
 
@@ -4421,18 +4405,24 @@
                             android:layout_height="44dp"
                             android:layout_marginStart="9dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:maxLines="1"
-                            android:paddingHorizontal="6dp"
-                            android:text="Hẹn giờ"
+                            android:paddingHorizontal="10dp"
+                            android:text="@string/sheet_timer"
                             android:textColor="@color/fm_tonal_text"
                             android:textSize="12.5sp"
+                            android:textStyle="bold"
                             app:backgroundTint="@color/fm_tonal_bg"
                             app:cornerRadius="999dp"
                             app:icon="@drawable/ic_setting_timer"
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp"
                             app:iconSize="16dp"
-                            app:iconTint="@color/fm_tonal_text" />
+                            app:iconTint="@color/fm_tonal_text"
+                            app:strokeColor="@color/fm_card_stroke"
+                            app:strokeWidth="1dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSheetReconnect"
@@ -4445,12 +4435,14 @@
                             android:insetBottom="0dp"
                             android:maxLines="1"
                             android:paddingHorizontal="6dp"
-                            android:text="Làm mới"
+                            android:text="@string/sheet_refresh"
                             android:textColor="@color/fm_tonal_text"
                             android:textSize="12.5sp"
                             app:backgroundTint="@color/fm_tonal_bg"
                             app:cornerRadius="999dp"
                             app:icon="@drawable/ic_action_refresh"
+                            app:iconGravity="textStart"
+                            app:iconPadding="5dp"
                             app:iconSize="16dp"
                             app:iconTint="@color/fm_tonal_text" />
                     </LinearLayout>

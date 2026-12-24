@@ -139,9 +139,23 @@ class VoicePromptPlayer(
             val hClip = "$base/holiday/${info.holidayKey}.mp3"
             if (assetExists(hClip)) clips.add(hClip)
         }
+        if (info.tetWishClip != null) {
+            val wishClip = "$base/holiday/${info.tetWishClip}"
+            if (assetExists(wishClip)) clips.add(wishClip)
+        }
 
         val valid = clips.filter { assetExists(it) }
         if (valid.isNotEmpty()) playClips(valid)
+    }
+
+    fun playTetWishSample(voiceId: String) {
+        val base = "voice/$voiceId"
+        val info = VietnamCalendar.buildTodayInfo("")
+        val wishFile = info.tetWishClip ?: "tet_newyear.mp3"
+        val clip = "$base/holiday/$wishFile"
+        if (assetExists(clip)) {
+            playClips(listOf(clip))
+        }
     }
 
     private fun playClips(clips: List<String>) {

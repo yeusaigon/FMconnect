@@ -51,4 +51,48 @@ class VietnamCalendarTest {
         assertEquals("giao thong", VoiceIntentParser.normalize("Giao Thông"))
         assertEquals("dai tieng noi", VoiceIntentParser.normalize("Đài Tiếng Nói"))
     }
+
+    private fun dateCal(year: Int, month1Based: Int, day: Int, hour: Int = 9): Calendar {
+        return Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, month1Based - 1)
+            set(Calendar.DAY_OF_MONTH, day)
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+        }
+    }
+
+    @Test
+    fun tet2027DinhMuiFirstDayAndCanChiVerified() {
+        val cFeb6 = VietnamCalendar.buildInfoForCalendar(dateCal(2027, 2, 6), "Trí")
+        val cFeb7 = VietnamCalendar.buildInfoForCalendar(dateCal(2027, 2, 7), "Trí")
+        val mung1 = if (cFeb6.lunarMonth == 1 && cFeb6.lunarDay == 1) cFeb6 else cFeb7
+        assertEquals(1, mung1.lunarMonth)
+        assertEquals(1, mung1.lunarDay)
+        assertEquals(2027, mung1.lunarYear)
+        assertEquals("Đinh Mùi", VietnamCalendar.canChiYear(2027))
+        assertTrue(mung1.isTetWindow)
+        assertEquals("tet_newyear.mp3", mung1.tetWishClip)
+        assertEquals("l_1_1", mung1.holidayKey)
+    }
+
+    @Test
+    fun shortTwelfthLunarMonth29TetStillDetectsLunarEve() {
+        val info = VietnamCalendar.buildInfoForCalendar(dateCal(2025, 1, 28, 21), "Trí")
+        assertEquals(12, info.lunarMonth)
+        assertEquals(29, info.lunarDay)
+        assertTrue(info.isLunarEve)
+        assertTrue(info.isTetWindow)
+        assertEquals("l_30_12", info.holidayKey)
+        assertEquals("tet_pre.mp3", info.tetWishClip)
+    }
+
+    @Test
+    fun countdownBeforeTet2027InRange() {
+        val dec24 = VietnamCalendar.buildInfoForCalendar(dateCal(2026, 12, 24), "Trí")
+        assertFalse(dec24.isTetWindow)
+        assertTrue("Expected daysUntilTet in 40..60, was ${dec24.daysUntilTet}", dec24.daysUntilTet in 40..60)
+        assertTrue(dec24.tetBadgeLabel.contains("ngày Tết"))
+    }
 }

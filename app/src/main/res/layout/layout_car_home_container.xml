@@ -24,7 +24,7 @@
             android:shadowColor="@color/fm_car_header_shadow"
             android:shadowDy="1"
             android:shadowRadius="4"
-            android:text="Việt Nam"
+            android:text="@string/sec_vietnam"
             android:textColor="@color/fm_text_primary"
             android:textSize="12.5sp"
             android:textStyle="bold" />
@@ -63,6 +63,7 @@
         android:orientation="horizontal">
 
         <LinearLayout
+            android:id="@+id/carIntlCol"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1.08"
@@ -81,7 +82,7 @@
                     android:shadowColor="@color/fm_car_header_shadow"
                     android:shadowDy="1"
                     android:shadowRadius="4"
-                    android:text="Quốc tế 24/7"
+                    android:text="@string/sec_international"
                     android:textColor="@color/fm_text_primary"
                     android:textSize="12.5sp"
                     android:textStyle="bold" />
@@ -113,6 +114,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/carPodcastCol"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="12dp"
@@ -132,7 +134,7 @@
                     android:shadowColor="@color/fm_car_header_shadow"
                     android:shadowDy="1"
                     android:shadowRadius="4"
-                    android:text="Podcast Tiếng Việt"
+                    android:text="@string/sec_podcast"
                     android:textColor="@color/fm_text_primary"
                     android:textSize="12.5sp"
                     android:textStyle="bold" />
@@ -145,14 +147,19 @@
                     android:background="@color/fm_row_sep" />
 
                 <TextView
+                    android:id="@+id/tvCarPodCount"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingHorizontal="4dp"
+                    android:paddingVertical="2dp"
                     android:shadowColor="@color/fm_car_header_shadow"
                     android:shadowDy="1"
                     android:shadowRadius="4"
-                    android:text="6 kênh"
-                    android:textColor="@color/fm_text_secondary"
+                    android:text="6 kênh · Nguồn ›"
+                    android:textColor="@color/fm_accent_cyan"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 

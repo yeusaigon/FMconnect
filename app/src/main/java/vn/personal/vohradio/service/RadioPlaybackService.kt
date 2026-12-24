@@ -49,6 +49,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import vn.personal.vohradio.R
+import vn.personal.vohradio.data.DeviceEnvironmentDetector
 import vn.personal.vohradio.data.InternationalCatalog
 import vn.personal.vohradio.data.LocalMusicRepository
 import vn.personal.vohradio.data.LocalTrack
@@ -117,11 +118,19 @@ class RadioPlaybackService : MediaLibraryService() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var retryCount = 0
     private var userWantsPlayback = false
+        set(value) {
+            field = value
+            liveUserWantsPlayback = value
+        }
     private var connectivityManager: ConnectivityManager? = null
     private var lastAnnouncedStationId: String? = null
 
     // Feature 1: Long-drive AI rest reminder state
     private var continuousDriveMs = 0L
+        set(value) {
+            field = value
+            liveContinuousDriveMinutes = (value / 60_000L).toInt()
+        }
     private var pausedSinceMs = 0L
     private var lastRestThresholdMin = -1
     private var nextRestPromptMs = 0L
@@ -134,6 +143,10 @@ class RadioPlaybackService : MediaLibraryService() {
     private var lastFallbackSwitchMs = 0L
     private var localErrorStreak = 0
     private var switchedToOfflineDueToOutage = false
+        set(value) {
+            field = value
+            liveSwitchedToOfflineByRescue = value
+        }
     private var announcedRadioBackForOutage = false
     private var pendingAutoReturnRadio = false
     private var radioBackCheckScheduled = false
@@ -1508,6 +1521,11 @@ class RadioPlaybackService : MediaLibraryService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult {
+            if (DeviceEnvironmentDetector.isAndroidAutoHostPackage(controller.packageName)) {
+                isAndroidAutoConnected = true
+            } else if (session.connectedControllers.any { DeviceEnvironmentDetector.isAndroidAutoHostPackage(it.packageName) }) {
+                isAndroidAutoConnected = true
+            }
             val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                 .add(SessionCommand(CMD_JUMP_VOVGT, Bundle.EMPTY))
                 .add(SessionCommand(CMD_JUMP_LAST_RADIO, Bundle.EMPTY))
@@ -1519,6 +1537,7 @@ class RadioPlaybackService : MediaLibraryService() {
                 .add(SessionCommand(CMD_REFRESH_METADATA, Bundle.EMPTY))
                 .add(SessionCommand(CMD_PLAY_STATION_ID, Bundle.EMPTY))
                 .add(SessionCommand(CMD_PLAY_GREETING, Bundle.EMPTY))
+                .add(SessionCommand(CMD_PLAY_TET_WISH, Bundle.EMPTY))
                 .add(SessionCommand(CMD_PREVIEW_VOICE, Bundle.EMPTY))
                 .add(SessionCommand(CMD_TEST_REST_VOICE, Bundle.EMPTY))
                 .add(SessionCommand(CMD_RESET_DRIVE_TIMER, Bundle.EMPTY))
@@ -1542,6 +1561,16 @@ class RadioPlaybackService : MediaLibraryService() {
                 .setAvailableSessionCommands(sessionCommands)
                 .setCustomLayout(buildCustomActions())
                 .build()
+        }
+
+        override fun onDisconnected(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ) {
+            isAndroidAutoConnected = session.connectedControllers.any {
+                it != controller && DeviceEnvironmentDetector.isAndroidAutoHostPackage(it.packageName)
+            }
+            super.onDisconnected(session, controller)
         }
 
         override fun onCustomCommand(
@@ -1626,6 +1655,9 @@ class RadioPlaybackService : MediaLibraryService() {
                 }
                 CMD_PLAY_GREETING -> {
                     voicePlayer.playStartupGreeting(repository.getVoiceId(), repository.getUserName())
+                }
+                CMD_PLAY_TET_WISH -> {
+                    voicePlayer.playTetWishSample(repository.getVoiceId())
                 }
                 CMD_PREVIEW_VOICE -> {
                     val sampleId = player.currentMediaItem?.mediaId ?: "fm999mhz"
@@ -2067,6 +2099,10 @@ class RadioPlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaLibrarySession
 
     override fun onDestroy() {
+        isAndroidAutoConnected = false
+        liveContinuousDriveMinutes = 0
+        liveSwitchedToOfflineByRescue = false
+        liveUserWantsPlayback = false
         persistCurrentLocalPosition()
         pushWidgetUpdate(forcePlaying = false)
         mainHandler.removeCallbacksAndMessages(null)
@@ -2085,6 +2121,15 @@ class RadioPlaybackService : MediaLibraryService() {
     }
 
     companion object {
+        @Volatile
+        var isAndroidAutoConnected: Boolean = false
+        @Volatile
+        var liveContinuousDriveMinutes: Int = 0
+        @Volatile
+        var liveSwitchedToOfflineByRescue: Boolean = false
+        @Volatile
+        var liveUserWantsPlayback: Boolean = false
+
         const val ROOT_ID = "voh_root"
         const val TAB_ALL = "tab_all"
         const val TAB_TRAFFIC = "tab_traffic"
@@ -2122,6 +2167,7 @@ class RadioPlaybackService : MediaLibraryService() {
         const val CMD_REFRESH_METADATA = "vn.personal.vohradio.CMD_REFRESH_METADATA"
         const val CMD_PLAY_STATION_ID = "vn.personal.vohradio.CMD_PLAY_STATION_ID"
         const val CMD_PLAY_GREETING = "vn.personal.vohradio.CMD_PLAY_GREETING"
+        const val CMD_PLAY_TET_WISH = "vn.personal.vohradio.CMD_PLAY_TET_WISH"
         const val CMD_PREVIEW_VOICE = "vn.personal.vohradio.CMD_PREVIEW_VOICE"
         const val CMD_TEST_REST_VOICE = "vn.personal.vohradio.CMD_TEST_REST_VOICE"
         const val CMD_RESET_DRIVE_TIMER = "vn.personal.vohradio.CMD_RESET_DRIVE_TIMER"

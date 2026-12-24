@@ -3,7 +3,7 @@
 **Vietnamese Radio, Ad-Free 24/7 International Radio, Vietnamese Podcasts, and Offline Music Player** tailored for **Android Phones**, **Android Auto (Wi-Fi / USB)**, and **Landscape Android Car Head Units**.
 
 🌐 **Language / Ngôn ngữ:** [Tiếng Việt](README.md) | **English**  
-📦 **Latest Release:** `v1.25.0` (`versionCode 26`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
+📦 **Latest Release:** `v1.27.0` (`versionCode 28`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
 ⬇️ **Download APK:** [GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest) · 📜 [Changelog](CHANGELOG.md)
 
 ---
@@ -26,7 +26,7 @@
 | --- | --- |
 | **Vietnam Radio (6 stations)** | `610 AM` · `87.7 MHz` · `91.0 HCM` (Urban Traffic) · `92.5 MHz` · `95.6 MHz` · `99.9 MHz` |
 | **International 24/7 (6 ad-free streams)** | `BBC World Service` · `Radio Swiss Jazz` · `SomaFM Groove Salad` · `Radio Paradise` · `Radio Paradise Mellow` · `FIP Radio France` |
-| **Vietnamese Podcasts (6 RSS feeds)** | `VnExpress Hôm nay` · `Tuổi Trẻ Tin tức` · `Tri Kỷ Cảm Xúc` · `VnExpress Điểm tin` · `VnExpress Hộp đen` · `Người Thành Công` |
+| **Vietnamese Podcasts (6 built-in + Custom RSS)** | `VnExpress Hôm nay` · `Tuổi Trẻ Tin tức` · `Tri Kỷ Cảm Xúc` · `VnExpress Điểm tin` · `VnExpress Hộp đen` · `Người Thành Công` *(plus custom RSS / Apple Podcasts / keyword search)* |
 
 ---
 
@@ -36,11 +36,13 @@
   - **Phone Portrait:** `3×2` VN station grid, horizontal International carousel, Spotify-style Podcast list, and full-screen Now Playing sheet with bottom-edge **AI Aurora / Spectrum Bars / Pulse Ring** visualizers.
   - **Android Car Head Unit (Landscape):** Automatic Cockpit layout showing all **18/18 channels on a single screen** (`6×1` VN + `3×2` International + `2×3` Podcasts), unified navigation + mini-player bottom bar, compact **driver app shortcuts** in the header, and automatic system dock inset clearance.
   - **Android Auto (Wi-Fi / USB):** Native Jetpack Media3 `MediaLibraryService` browse tree for VN Radio, International Radio, Podcasts, and Offline Music.
+- **Custom Podcast Source Manager:** Paste any RSS URL, Apple Podcasts link, website URL, or search by podcast name to pin custom feeds to Home with configurable display count (`Hidden / 2 / 4 / 6 / All`).
 - **Smart Offline Music:** Auto-scans local tracks `≥ 3 min`, remembers playback position (*Smart Resume*), seamlessly falls back to offline music during network outages, and notifies when Radio signal returns.
-- **Driver-First Intelligence:**
-  - Embedded offline Vietnamese voice prompts (406 uncompressed MP3 clips) for frequency announcements, personalized greetings, and Vietnamese solar/lunar holiday notices.
+- **Driver-First Intelligence & 100 Context Scenarios:**
+  - Embedded offline Vietnamese voice prompts (412 uncompressed MP3 clips) for frequency announcements, personalized greetings, and Vietnamese solar/lunar holiday notices.
+  - **100 Smart Situational Scenarios** distinguishing *Standalone Phone*, *Android Auto Wi-Fi/USB*, and *Direct Android Head-Units* via multi-sensor & GPS verification with zero false indoor alarms.
   - Long-drive rest reminders, GPS speed HUD & speed-limit alert, ambient light night anti-glare dimmer, and built-in DSP equalizer (`Voice`, `Bass`, `Night`).
-- **Home Screen Widgets, Backup & Auto-Update:** Spotify-tinted `4×1` and `2×1` widgets for all 4 media sources; JSON configuration export/import; **built-in GitHub Releases update checker** (automatic check + manual *Kiểm tra cập nhật* button in Settings).
+- **Bilingual UI, Fuzzy Settings Search & Auto-Update:** Instant **Vietnamese ↔ English** interface switch; typo-tolerant bilingual settings search with auto-scroll highlight; Spotify-tinted `4×1` and `2×1` widgets; JSON backup/restore; **built-in GitHub Releases update notifier**.
 
 ---
 

@@ -3,7 +3,7 @@
 **Ứng dụng nghe Radio Việt Nam, Radio Quốc tế 24/7, Podcast Tiếng Việt và Nhạc Offline** tối ưu chuyên biệt cho **Điện thoại Android**, **Android Auto (Wi-Fi / USB)** và **Màn hình ngang đầu Android ô tô**.
 
 🌐 **Ngôn ngữ / Language:** **Tiếng Việt** | [English](README.en.md)  
-📦 **Phiên bản mới nhất:** `v1.25.0` (`versionCode 26`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
+📦 **Phiên bản mới nhất:** `v1.27.0` (`versionCode 28`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
 ⬇️ **Tải bản cài đặt APK:** [GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest) · 📜 [Lịch sử phiên bản](CHANGELOG.md)
 
 ---
@@ -26,7 +26,7 @@
 | --- | --- |
 | **Radio Việt Nam (6 kênh)** | `610 AM` · `87.7 MHz` · `91.0 HCM` (Giao thông đô thị) · `92.5 MHz` · `95.6 MHz` · `99.9 MHz` |
 | **Radio Quốc tế 24/7 (6 kênh · 0 quảng cáo)** | `BBC World Service` · `Radio Swiss Jazz` · `SomaFM Groove Salad` · `Radio Paradise` · `Radio Paradise Mellow` · `FIP Radio France` |
-| **Podcast Tiếng Việt (6 kênh RSS tự cập nhật)** | `VnExpress Hôm nay` · `Tuổi Trẻ Tin tức` · `Tri Kỷ Cảm Xúc` · `VnExpress Điểm tin` · `VnExpress Hộp đen` · `Người Thành Công` |
+| **Podcast Tiếng Việt (6 kênh mặc định + Tự thêm RSS)** | `VnExpress Hôm nay` · `Tuổi Trẻ Tin tức` · `Tri Kỷ Cảm Xúc` · `VnExpress Điểm tin` · `VnExpress Hộp đen` · `Người Thành Công` *(hỗ trợ dán link RSS / Apple Podcasts hoặc tìm theo tên kênh)* |
 
 ---
 
@@ -36,12 +36,13 @@
   - **Điện thoại dọc:** Lưới `3×2` đài VN, dải vuốt ngang Quốc tế, danh sách Podcast kiểu Spotify, Player lớn với bìa lớn & hiệu ứng **Cực quang AI / Cột phổ / Vòng hạt** ở cạnh đáy.
   - **Đầu Android ô tô (màn hình ngang):** Tự động chuyển sang bố cục Cockpit hiển thị trọn **18/18 kênh trên 1 màn hình** (`6×1` VN + `3×2` Quốc tế + `2×3` Podcast), gộp thanh điều hướng & Mini Player, cụm **shortcut ứng dụng lái xe** (Maps, Spotify...) ngay trên header và tự chừa mép thanh dock hệ thống.
   - **Android Auto (Wi-Fi / USB):** Hỗ trợ chuẩn `MediaLibraryService` với cây thư mục Radio VN, Quốc tế, Podcast và Nhạc Offline.
+- **Quản lý Nguồn Podcast mở rộng:** Dán link RSS, Apple Podcasts, trang web hoặc gõ tên kênh để tự tìm & ghim nguồn Podcast yêu thích lên trang chủ; tùy chọn số lượng kênh hiển thị (`Ẩn / 2 / 4 / 6 / Tất cả`).
 - **Nghe Nhạc Offline thông minh:** Tự quét nhạc `≥ 3 phút` trên máy, nhớ vị trí nghe dở (*Smart Resume*), tự chuyển sang nhạc máy khi mất mạng và báo khi có sóng Radio trở lại.
-- **Hỗ trợ lái xe an toàn:**
-  - Thông báo giọng nói tiếng Việt offline (406 clip MP3 tích hợp sẵn) khi chuyển kênh, chào theo tên & lịch Việt Nam / ngày lễ Tết.
-  - Nhắc nghỉ lái đường dài, đồng hồ tốc độ GPS & cảnh báo vượt ngưỡng, tự giảm chói ban đêm theo cảm biến ánh sáng.
-  - Bộ xử lý âm thanh DSP (`Voice`, `Bass`, `Night`) và chuyển nhanh `91.0 HCM` ↔ `99.9 MHz`.
-- **Widget, Sao lưu & Cập nhật tự động:** Widget `4×1` và `2×1` đổi màu theo kênh đang phát (kiểu Spotify); xuất/nhập cấu hình JSON; **tự động kiểm tra bản mới qua GitHub Releases** (kèm nút *Kiểm tra cập nhật* trong *Cài đặt*).
+- **Hỗ trợ lái xe an toàn & 100 Kịch bản Thông minh:**
+  - Thông báo giọng nói tiếng Việt offline (412 clip MP3 tích hợp sẵn) khi chuyển kênh, chào theo tên & lịch Âm Dương / lễ Tết.
+  - Hệ thống **100 kịch bản ngữ cảnh** tự phân biệt *Điện thoại*, *Android Auto Wi-Fi/USB* và *Đầu Android ô tô*, kết hợp GPS + cảm biến chuyển động/ánh sáng/nhiệt pin để nhắc đúng lúc, không làm phân tâm khi lái.
+  - Nhắc nghỉ lái đường dài, đồng hồ tốc độ GPS & cảnh báo vượt ngưỡng, tự giảm chói ban đêm, DSP (`Voice`, `Bass`, `Night`) và chuyển nhanh `91.0 HCM` ↔ `99.9 MHz`.
+- **Song ngữ Việt/Anh, Tìm kiếm Cài đặt & Cập nhật tự động:** Đổi ngôn ngữ **Tiếng Việt ↔ English** tức thì; tìm nhanh cài đặt có dấu/không dấu/gần đúng; Widget `4×1` & `2×1` kiểu Spotify; sao lưu JSON; **tự động thông báo bản mới từ GitHub Releases**.
 
 ---
 

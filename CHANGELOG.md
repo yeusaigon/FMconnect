@@ -1,5 +1,19 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v1.27.0` (`versionCode 28` · 2026-12-24)
+- **Đa ngôn ngữ & Tìm kiếm Cài đặt thông minh:**
+  - Chuyển đổi giao diện tức thì **Tiếng Việt ↔ English** ngay trong *Cài đặt*.
+  - Thanh tìm kiếm từ điển **43 mục Cài đặt** hỗ trợ gõ không dấu, tiếng Anh và khớp gần đúng (*fuzzy search*), chạm kết quả tự mở trang con, cuộn tới đúng dòng và nháy sáng.
+- **Trợ lý 100 Kịch bản Thông minh (Tách biệt 3 môi trường):**
+  - Tự động nhận diện **Điện thoại / Màn gập**, **Android Auto Wi-Fi / USB** và **Cài trực tiếp trên Đầu Android ô tô** để chỉ thông báo đúng ngữ cảnh thực tế, không báo nhầm khi xoay máy hoặc trên đầu xe không pin.
+  - Kiểm chứng kép vật lý (**Con quay hồi chuyển + Trọng lực + Gia tốc + Giảm tốc GPS thực**) cho cảnh báo phanh gấp & vượt tốc độ; tối giản còn 1 công tắc Bật/Tắt gọn trong *Cài đặt*.
+- **Tinh chỉnh Trải nghiệm & Giao diện:**
+  - Cân đối cụm nút `Radio` / `Hẹn giờ` trên Player lớn, hiệu ứng đàn hồi chạm cuối dải Quốc tế 24/7, thẻ Tác giả & Cập nhật 1 dòng gọn gàng và tự động đồng bộ *Hướng dẫn sử dụng*.
+
+## `v1.26.0` (`versionCode 27` · 2026-12-24)
+- **Quản lý & Tự phân tích Nguồn Podcast:** Cho phép dán link RSS, Apple Podcasts, website bất kỳ hoặc tìm theo tên kênh để thêm nguồn Podcast mới (ghim lên đầu trang chủ), tùy chọn số lượng hiển thị ngoài màn hình chính (`Ẩn / 2 / 4 / 6 / Tất cả`).
+- **Icon Ứng dụng Tết & Lịch Âm:** Cập nhật biểu tượng ứng dụng mùa Xuân và lời chúc Tết Âm lịch bằng giọng đọc offline.
+
 ## `v1.25.0` (`versionCode 26` · 2026-12-24)
 - **Thông báo cập nhật qua GitHub Releases (`GitHubUpdateChecker`):** Tự động kiểm tra bản phát hành mới mỗi 12 giờ (kèm tùy chọn *Bỏ qua bản này* và nút *Kiểm tra cập nhật* thủ công trong *Cài đặt*).
 - **Chuẩn bị mã nguồn công khai:** Bổ sung `README.md` (Tiếng Việt), `README.en.md` (English), `CHANGELOG.md`, `.gitignore` chặt chẽ và ẩn số điện thoại cá nhân sang liên kết GitHub `yeusaigon/FMconnect`.

@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">FM Connect</string>
-    <string name="author_footer">Phan Minh Trí · github.com/yeusaigon/FMconnect</string>
+    <string name="author_footer">Phan Minh Trí · Mã nguồn mở</string>
     <string name="status_ready">Chạm một kênh để nghe</string>
     <string name="status_buffering">Đang kết nối...</string>
     <string name="status_playing">Đang phát</string>
@@ -13,4 +13,70 @@
     <string name="shortcut_play_last">Phát đài gần nhất</string>
     <string name="shortcut_jump_910">Giao thông 91.0</string>
     <string name="shortcut_open_music">Nhạc Offline</string>
+
+    <!-- Home & Radio -->
+    <string name="sec_vietnam">Việt Nam</string>
+    <string name="sec_international">Quốc tế 24/7</string>
+    <string name="sec_podcast">Podcast Tiếng Việt</string>
+    <string name="count_6_channels">6 kênh</string>
+    <string name="pod_back">← Quay lại</string>
+    <string name="pod_refresh_cd">Cập nhật Podcast</string>
+
+    <!-- Music Tab -->
+    <string name="music_title">Nhạc Offline</string>
+    <string name="music_search_hint">Tìm bài hát...</string>
+    <string name="music_rescan_cd">Quét lại nhạc</string>
+    <string name="music_need_perm_title">Cần quyền đọc nhạc trên máy</string>
+    <string name="music_need_perm_desc">Tự động quét nhạc dài từ 3 phút trên thiết bị.</string>
+    <string name="music_grant_perm_btn">Cấp quyền &amp; Quét nhạc</string>
+
+    <!-- Player Sheet -->
+    <string name="sheet_now_playing">ĐANG PHÁT</string>
+    <string name="sheet_timer">Hẹn giờ</string>
+    <string name="sheet_refresh">Làm mới</string>
+    <string name="sheet_back_radio">Radio %1$s</string>
+    <string name="sheet_back_radio_default">Về Radio</string>
+
+    <!-- Settings Hub & Search -->
+    <string name="settings_title">Cài đặt</string>
+    <string name="settings_search_hint">Tìm cài đặt (Việt có/không dấu, English)...</string>
+    <string name="settings_search_empty">Không thấy mục phù hợp. Thử: tốc độ, bluetooth, hẹn giờ, podcast, ngôn ngữ…</string>
+    <string name="hub_voice">Giọng nói &amp; Âm thanh</string>
+    <string name="hub_theme">Giao diện &amp; Ngôn ngữ</string>
+    <string name="hub_order">Kênh &amp; Kịch bản</string>
+    <string name="hub_podcast">Podcast &amp; Nhạc Offline</string>
+    <string name="hub_playback">Lái xe, Auto &amp; Thiết bị</string>
+    <string name="hub_guide">Hướng dẫn sử dụng</string>
+    <string name="hub_guide_badge">Nhanh</string>
+    <string name="btn_check_update">Cập nhật</string>
+    <string name="btn_github">GitHub</string>
+    <string name="btn_reset_defaults">Khôi phục mặc định</string>
+
+    <!-- Language & Sub-pages headers -->
+    <string name="lang_card_title">Ngôn ngữ giao diện</string>
+    <string name="lang_card_desc">Chuyển đổi tức thì giữa Tiếng Việt và Tiếng Anh</string>
+    <string name="lang_system">Hệ thống</string>
+    <string name="lang_vi">Tiếng Việt</string>
+    <string name="lang_en">English</string>
+
+    <!-- Smart Scenarios -->
+    <string name="scenario_card_title">Thông báo thông minh theo ngữ cảnh</string>
+    <string name="scenario_card_desc">Phân tích gia tốc, ánh sáng, nhiệt pin, GPS &amp; mạng — chỉ báo ngắn gọn khi thực sự cần (không làm phân tâm khi lái)</string>
+    <string name="scenario_switch_label">Thông báo tình huống thông minh</string>
+    <string name="scenario_view_all">Đóng</string>
+    <string name="scenario_dismiss">Đóng</string>
+
+    <!-- Guide (always synced with current active features) -->
+    <string name="guide_title">Hướng dẫn sử dụng</string>
+    <string name="guide_s1_title">1. Thao tác nhanh &amp; Đầu Auto</string>
+    <string name="guide_s1_body">• Có sẵn 6 đài VN, 6 đài Quốc tế 24/7 và danh sách Podcast Tiếng Việt.\n• Đầu xe Auto ngang tự hiện toàn bộ kênh không cần cuộn.\n• Chạm 1 lần phát ở thanh nhỏ; chạm lại để mở Player lớn (vuốt ngang bìa để đổi kênh).</string>
+    <string name="guide_s2_title">2. Tìm kiếm Cài đặt &amp; Đa ngôn ngữ</string>
+    <string name="guide_s2_body">• Gõ từ khóa tiếng Việt có dấu, không dấu, hoặc tiếng Anh (gõ gần đúng vẫn ra) vào ô Tìm kiếm đầu Cài đặt để nhảy thẳng tới chức năng cần chỉnh.\n• Đổi ngôn ngữ Tiếng Việt ↔ English ngay trong Giao diện &amp; Ngôn ngữ.</string>
+    <string name="guide_s3_title">3. Giọng nói Gemini &amp; Phím Vô-lăng</string>
+    <string name="guide_s3_body">• Ra lệnh: &quot;Mở đài / Mở 91.0 / Mở nhạc trên FM Connect&quot;.\n• Bấm 3 lần nút Next trên vô-lăng để đổi nhanh Radio ↔ Nhạc máy.\n• Trong Player Nhạc, bấm nút Radio hoặc Hẹn giờ cân xứng ngay dưới thanh phát.</string>
+    <string name="guide_s4_title">4. Quản lý Nguồn Podcast &amp; Nhạc máy</string>
+    <string name="guide_s4_body">• Chạm &quot;Nguồn ›&quot; ở mục Podcast để dán link RSS, Apple Podcasts hoặc gõ tên kênh tự tìm; chọn số lượng hiện ngoài trang chủ (Ẩn / 2 / 4 / 6 / Tất cả) để khỏi rối.\n• Tab Music tự quét nhạc ≥ 3 phút, tự trộn &amp; nhớ đúng giây nghe dở (Smart Resume).</string>
+    <string name="guide_s5_title">5. Lái xe an toàn &amp; Cảnh báo thông minh</string>
+    <string name="guide_s5_body">• Cứu sóng mất mạng qua hầm tự phát Nhạc máy, báo giọng AI khi có sóng lại.\n• GPS tốc độ, tăng rõ giọng cao tốc ≥ 75 km/h, chống chói ban đêm (&lt; 18 lux).\n• Kết hợp cảm biến gia tốc &amp; nhiệt pin chỉ cảnh báo ngắn khi thật sự cần thiết.</string>
+    <string name="guide_open_scenarios">Đóng</string>
 </resources>

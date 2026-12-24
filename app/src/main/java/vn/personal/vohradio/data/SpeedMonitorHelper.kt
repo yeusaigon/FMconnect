@@ -9,7 +9,9 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import java.util.ArrayDeque
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 data class GpsTelemetrySnapshot(
@@ -19,16 +21,18 @@ data class GpsTelemetrySnapshot(
     val tripDistanceKm: Float,
     val isHighwayCruise: Boolean,
     val lat: Double?,
-    val lng: Double?
+    val lng: Double?,
+    val recentPeakSpeedKmh: Int = 0,
+    val recentSpeedDropKmh: Int = 0,
+    val isSlowUrbanTraffic: Boolean = false
 )
 
 /**
  * Hardware GPS & Driving Telemetry Super-Helper for Phone / Android Car Head-Unit screens.
- * - Live speed (km/h) + over-limit voice/alert cooldown (30s)
- * - Compass heading (B, ĐB, Đ, ĐN, N, TN, T, TB) when moving >= 8 km/h
- * - Accurate trip distance (rejects GPS jump noise: 4m..500m, accuracy <= 35m)
+ * - Live speed (km/h) with 2-sample confirmation + multipath spike rejection (accuracy <= 25m)
+ * - 5-second rolling speed peak & deceleration delta for dual-sensor harsh-braking verification
+ * - Sustained slow urban crawl detector (5..22 km/h for >= 45s)
  * - Auto-highway detection (>= 75 km/h for >= 8s) for automatic Voice Boost DSP
- * - One-tap / Bluetooth-disconnect Parked Car GPS Memory
  * Never uses ACCESS_BACKGROUND_LOCATION; strictly active only when user opts in!
  */
 class SpeedMonitorHelper(
@@ -42,6 +46,11 @@ class SpeedMonitorHelper(
     private var limitKmh = 80
     private var lastAlertMs = 0L
     private var lastValidLoc: Location? = null
+    private var lastValidSpeedKmh = 0
+    private var lastValidSpeedAtMs = 0L
+    private var overLimitStreak = 0
+    private var slowCrawlSinceMs = 0L
+    private val speedWindow = ArrayDeque<Pair<Long, Int>>()
     private var totalDistanceMeters = 0f
     private var lastHeading = ""
     private var highwaySinceMs = 0L
@@ -50,12 +59,30 @@ class SpeedMonitorHelper(
 
     private val listener = LocationListener { loc: Location ->
         val now = System.currentTimeMillis()
-        val kmh = msToKmh(if (loc.hasSpeed()) loc.speed else 0f)
-        if (kmh >= 8 && loc.hasBearing()) {
+        val strictFix = !loc.hasAccuracy() || loc.accuracy <= 25f
+        val distanceFix = !loc.hasAccuracy() || loc.accuracy <= 35f
+        val rawKmh = if (strictFix && loc.hasSpeed()) msToKmh(loc.speed) else 0
+
+        // Reject physically impossible 1-second GPS multipath jumps (e.g., 0 -> 85 km/h indoors)
+        val dtMs = if (lastValidSpeedAtMs > 0L) (now - lastValidSpeedAtMs) else 10_000L
+        val impossibleSpike = dtMs <= 2_200L && lastValidSpeedKmh < 12 && abs(rawKmh - lastValidSpeedKmh) > 45
+        val kmh = if (impossibleSpike) lastValidSpeedKmh else rawKmh
+        if (strictFix && !impossibleSpike) {
+            lastValidSpeedKmh = kmh
+            lastValidSpeedAtMs = now
+            speedWindow.addLast(now to kmh)
+        }
+        while (speedWindow.isNotEmpty() && now - speedWindow.first().first > 5_500L) {
+            speedWindow.removeFirst()
+        }
+        val peakRecent = speedWindow.maxOfOrNull { it.second } ?: kmh
+        val dropRecent = (peakRecent - kmh).coerceAtLeast(0)
+
+        if (kmh >= 8 && strictFix && loc.hasBearing()) {
             lastHeading = bearingToCompassVn(loc.bearing)
         }
         val prev = lastValidLoc
-        if (prev != null && (!loc.hasAccuracy() || loc.accuracy <= 35f)) {
+        if (prev != null && distanceFix) {
             val deltaM = prev.distanceTo(loc)
             if (deltaM in 4f..500f) {
                 totalDistanceMeters += deltaM
@@ -65,6 +92,17 @@ class SpeedMonitorHelper(
             }
         } else if (prev == null && (!loc.hasAccuracy() || loc.accuracy <= 45f)) {
             lastValidLoc = loc
+        }
+
+        // Sustained slow urban traffic (5..22 km/h continuously for >= 45s)
+        val slowTrafficNow = if (kmh in 5..22) {
+            if (slowCrawlSinceMs == 0L) slowCrawlSinceMs = now
+            (now - slowCrawlSinceMs) >= 45_000L
+        } else {
+            if (kmh > 28 || (slowCrawlSinceMs > 0L && kmh == 0 && now - slowCrawlSinceMs > 90_000L)) {
+                slowCrawlSinceMs = 0L
+            }
+            false
         }
 
         // Auto-highway detection with hysteresis (prevents EQ flickering)
@@ -86,19 +124,25 @@ class SpeedMonitorHelper(
             }
         }
 
-        val over = limitKmh > 0 && kmh > limitKmh
+        val rawOver = limitKmh > 0 && kmh > limitKmh && strictFix && !impossibleSpike
+        overLimitStreak = if (rawOver) (overLimitStreak + 1).coerceAtMost(10) else 0
+        val confirmedOver = overLimitStreak >= 2
+
         onTelemetry(
             GpsTelemetrySnapshot(
                 kmh = kmh,
-                overLimit = over,
+                overLimit = confirmedOver,
                 headingLabel = lastHeading,
                 tripDistanceKm = totalDistanceMeters / 1000f,
                 isHighwayCruise = highwayModeActive,
                 lat = loc.latitude,
-                lng = loc.longitude
+                lng = loc.longitude,
+                recentPeakSpeedKmh = peakRecent,
+                recentSpeedDropKmh = dropRecent,
+                isSlowUrbanTraffic = slowTrafficNow
             )
         )
-        if (over && now - lastAlertMs >= 30_000L) {
+        if (confirmedOver && now - lastAlertMs >= 30_000L) {
             lastAlertMs = now
             onOverLimitAlert(kmh, limitKmh)
         }
@@ -154,6 +198,11 @@ class SpeedMonitorHelper(
     fun resetTrip() {
         totalDistanceMeters = 0f
         lastValidLoc = null
+        lastValidSpeedKmh = 0
+        lastValidSpeedAtMs = 0L
+        overLimitStreak = 0
+        slowCrawlSinceMs = 0L
+        speedWindow.clear()
         highwayModeActive = false
         highwaySinceMs = 0L
         citySinceMs = 0L
@@ -161,6 +210,7 @@ class SpeedMonitorHelper(
 
     fun updateLimit(alertLimitKmh: Int) {
         limitKmh = alertLimitKmh
+        overLimitStreak = 0
     }
 
     fun stop() {
@@ -169,6 +219,8 @@ class SpeedMonitorHelper(
             locationManager?.removeUpdates(listener)
         } catch (_: Throwable) { }
         active = false
+        overLimitStreak = 0
+        speedWindow.clear()
     }
 
     companion object {

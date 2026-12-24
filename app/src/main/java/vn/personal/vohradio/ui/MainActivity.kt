@@ -53,6 +53,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -73,15 +74,30 @@ import vn.personal.vohradio.R
 import vn.personal.vohradio.data.AmbientLightMonitor
 import vn.personal.vohradio.data.AppShortcutRepository
 import vn.personal.vohradio.data.ConfigBackupHelper
+import vn.personal.vohradio.data.DeviceEnvironmentDetector
+import vn.personal.vohradio.data.DeviceEnvironmentSnapshot
+import vn.personal.vohradio.data.DeviceRunMode
 import vn.personal.vohradio.data.DriverAppEntry
+import vn.personal.vohradio.data.DrivingSensorFusion
 import vn.personal.vohradio.data.GitHubReleaseInfo
 import vn.personal.vohradio.data.GitHubUpdateChecker
 import vn.personal.vohradio.data.GpsTelemetrySnapshot
+import vn.personal.vohradio.data.HardwareSensorSnapshot
 import vn.personal.vohradio.data.InternationalCatalog
 import vn.personal.vohradio.data.LocalMusicRepository
-import vn.personal.vohradio.data.PodcastRepository
 import vn.personal.vohradio.data.LocalTrack
+import vn.personal.vohradio.data.PodcastChannel
+import vn.personal.vohradio.data.PodcastRepository
+import vn.personal.vohradio.data.PodcastResolveResult
+import vn.personal.vohradio.data.PodcastSearchHit
 import vn.personal.vohradio.data.RadioStation
+import vn.personal.vohradio.data.LiveScenarioContext
+import vn.personal.vohradio.data.ScenarioAction
+import vn.personal.vohradio.data.ScenarioCategory
+import vn.personal.vohradio.data.SettingsSearchEngine
+import vn.personal.vohradio.data.SettingsSearchItem
+import vn.personal.vohradio.data.SmartScenario
+import vn.personal.vohradio.data.SmartScenarioEngine
 import vn.personal.vohradio.data.SpeedMonitorHelper
 import vn.personal.vohradio.data.StationRepository
 import vn.personal.vohradio.data.VietnamCalendar
@@ -108,6 +124,7 @@ class MainActivity : AppCompatActivity() {
     private var lastPodcastPlaying: Boolean = false
     private var currentSheetBaseSub: String = ""
     private var ambientLightMonitor: AmbientLightMonitor? = null
+    private var drivingSensorFusion: DrivingSensorFusion? = null
     private var sensorDarkNow: Boolean = false
     private var speedMonitor: SpeedMonitorHelper? = null
     private var lastGpsSnapshot: GpsTelemetrySnapshot? = null
@@ -128,6 +145,51 @@ class MainActivity : AppCompatActivity() {
     private var sheetDragStartY = 0f
     private var pendingLaunchAction: String? = null
     private var pendingVoiceQuery: String? = null
+    private val scenarioCooldownMap = mutableMapOf<String, Long>()
+    private var latestUpdateAvailableNow: Boolean = false
+    private val appLaunchMs = System.currentTimeMillis()
+    private var streamErrorCount = 0
+    private var offlineSinceMs = 0L
+    private var phantomNetSinceMs = 0L
+    private var uiNetCallbackRegistered = false
+    private val scenarioDelayedCheckRunnable = Runnable { evaluateLiveScenariosNow() }
+    private val uiNetworkCallback = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) {
+            runOnUiThread {
+                mainHandler.removeCallbacks(scenarioDelayedCheckRunnable)
+                mainHandler.postDelayed(scenarioDelayedCheckRunnable, 1_800L)
+            }
+        }
+
+        override fun onLost(network: android.net.Network) {
+            runOnUiThread {
+                if (offlineSinceMs == 0L) offlineSinceMs = System.currentTimeMillis()
+                mainHandler.removeCallbacks(scenarioDelayedCheckRunnable)
+                mainHandler.postDelayed(scenarioDelayedCheckRunnable, 6_500L)
+            }
+        }
+
+        override fun onCapabilitiesChanged(
+            network: android.net.Network,
+            networkCapabilities: android.net.NetworkCapabilities
+        ) {
+            val validated = networkCapabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                networkCapabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            runOnUiThread {
+                if (validated) {
+                    offlineSinceMs = 0L
+                    phantomNetSinceMs = 0L
+                } else if (networkCapabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                    if (phantomNetSinceMs == 0L) {
+                        phantomNetSinceMs = System.currentTimeMillis()
+                        mainHandler.removeCallbacks(scenarioDelayedCheckRunnable)
+                        mainHandler.postDelayed(scenarioDelayedCheckRunnable, 8_500L)
+                    }
+                }
+            }
+        }
+    }
+    private var scenarioAutoHideRunnable: Runnable? = null
     private var lastRawLeftInsetPx = 0
     private var lastRawRightInsetPx = 0
     private var lastTopInsetPx = 0
@@ -223,8 +285,8 @@ class MainActivity : AppCompatActivity() {
                 "Tắt sau $countdown"
             }
         } else {
-            binding.tvSleepTimerStatus.text = "Hẹn giờ tắt: Tắt"
-            binding.btnSheetSleepTimer.text = "Hẹn giờ"
+            binding.tvSleepTimerStatus.text = if (isEnglishUi()) "Sleep timer: Off" else "Hẹn giờ tắt: Tắt"
+            binding.btnSheetSleepTimer.text = getString(R.string.sheet_timer)
             binding.btnSheetSleepTimer.backgroundTintList =
                 ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_tonal_bg))
             val tonalText = ContextCompat.getColor(this, R.color.fm_tonal_text)
@@ -310,7 +372,11 @@ class MainActivity : AppCompatActivity() {
                     )
                     sendServiceCommand(RadioPlaybackService.CMD_SET_PODCAST_PRO)
                     syncSettingsControls()
-                    Toast.makeText(this, "Đã khôi phục toàn bộ cấu hình!", Toast.LENGTH_SHORT).show()
+                    if (repository.isSmartScenariosEnabled()) {
+                        triggerDiscreteScenario("S086")
+                    } else {
+                        Toast.makeText(this, "Đã khôi phục toàn bộ cấu hình!", Toast.LENGTH_SHORT).show()
+                    }
                 } else {
                     Toast.makeText(this, "File sao lưu không hợp lệ.", Toast.LENGTH_SHORT).show()
                 }
@@ -340,6 +406,7 @@ class MainActivity : AppCompatActivity() {
         musicRepository = LocalMusicRepository(this)
         podcastRepository = PodcastRepository(this)
         appShortcutRepo = AppShortcutRepository(this)
+        applySavedAppLanguage(repository.getAppLanguage())
         applySavedNightMode(repository.getUiTheme())
 
         installSplashScreen()
@@ -376,6 +443,8 @@ class MainActivity : AppCompatActivity() {
         setupHomeCategorySwitcher()
         setupSettingsHubNavigation()
         setupSettingsControls()
+        setupSettingsSearch()
+        setupSmartScenarioBanner()
         setupBackNavigation()
 
         binding.bottomAiGlow.setAiEdgeMode(true)
@@ -388,7 +457,22 @@ class MainActivity : AppCompatActivity() {
 
         ambientLightMonitor = AmbientLightMonitor(this) { isDark ->
             sensorDarkNow = isDark
-            runOnUiThread { applyNightDimmerUi() }
+            runOnUiThread {
+                applyNightDimmerUi()
+                if (isDark) evaluateLiveScenariosNow()
+            }
+        }
+        drivingSensorFusion = DrivingSensorFusion(this) { hw ->
+            runOnUiThread {
+                val snap = lastGpsSnapshot
+                val env = currentDeviceEnvironment(hw)
+                val brakeConfirmedByGps = hw.harshBrakingRecent &&
+                    (snap?.recentPeakSpeedKmh ?: 0) >= 35 &&
+                    (snap?.recentSpeedDropKmh ?: 0) >= 15
+                if (brakeConfirmedByGps || (hw.vehicleMovingByAccel && env.mode == DeviceRunMode.DIRECT_HEAD_UNIT)) {
+                    evaluateLiveScenariosNow()
+                }
+            }
         }
         speedMonitor = SpeedMonitorHelper(
             context = this,
@@ -590,26 +674,56 @@ class MainActivity : AppCompatActivity() {
         updateCarDockStatusHint()
     }
 
+    private fun currentDeviceEnvironment(hw: HardwareSensorSnapshot? = drivingSensorFusion?.snapshot()): DeviceEnvironmentSnapshot =
+        DeviceEnvironmentDetector.detect(
+            context = this,
+            hasRealBattery = hw?.hasRealBattery ?: true,
+            isAndroidAutoSessionConnected = RadioPlaybackService.isAndroidAutoConnected
+        )
+
     private fun updateCarDockStatusHint() {
         val density = resources.displayMetrics.density.coerceAtLeast(1f)
         val sysLeftDp = (lastRawLeftInsetPx / density).toInt()
         val sysRightDp = (lastRawRightInsetPx / density).toInt()
-        val envLabel = when {
-            isCarUiMode() -> "Màn hình xe ô tô"
-            isLandscapeWide() -> "Màn hình ngang / xe"
-            else -> "Điện thoại"
+        val env = currentDeviceEnvironment()
+        val en = isEnglishUi()
+        val envLabel = when (env.mode) {
+            DeviceRunMode.DIRECT_HEAD_UNIT -> if (en) "Android Car Head-Unit" else "Đầu Android ô tô"
+            DeviceRunMode.ANDROID_AUTO_PROJECTION -> when {
+                env.isAutoWifiLink -> if (en) "Phone · Auto Wi-Fi" else "Điện thoại · Auto Wi-Fi"
+                else -> if (en) "Phone · Auto USB" else "Điện thoại · Auto USB"
+            }
+            DeviceRunMode.STANDALONE_PHONE -> when {
+                isWideScreen() -> if (en) "Tablet / Foldable" else "Máy tính bảng / Màn gập"
+                else -> if (en) "Smartphone" else "Điện thoại"
+            }
         }
         val mode = repository.getCarDockSide()
-        binding.tvCarDockStatus.text = when (mode) {
-            "left" -> "$envLabel · Đang chừa mép trái (${(activeSafeLeftPx / density).toInt()}dp)"
-            "right" -> "$envLabel · Đang chừa mép phải (${(activeSafeRightPx / density).toInt()}dp)"
-            "off" -> "$envLabel · Không chừa mép thanh bên"
-            else -> when {
-                sysLeftDp > 0 -> "$envLabel · Tự tránh thanh trái hệ thống (${sysLeftDp}dp)"
-                sysRightDp > 0 -> "$envLabel · Tự tránh thanh phải hệ thống (${sysRightDp}dp)"
-                isCarUiMode() -> "$envLabel · Tự chừa thanh trái (${(activeSafeLeftPx / density).toInt()}dp)"
-                isLandscapeWide() -> "$envLabel · Nếu thanh bên che chữ, bấm chọn Trái/Phải"
-                else -> "$envLabel · Tự động theo hệ thống"
+        binding.tvCarDockStatus.text = if (en) {
+            when (mode) {
+                "left" -> "$envLabel · Left margin (${(activeSafeLeftPx / density).toInt()}dp)"
+                "right" -> "$envLabel · Right margin (${(activeSafeRightPx / density).toInt()}dp)"
+                "off" -> "$envLabel · No side-bar margin"
+                else -> when {
+                    sysLeftDp > 0 -> "$envLabel · Auto left inset (${sysLeftDp}dp)"
+                    sysRightDp > 0 -> "$envLabel · Auto right inset (${sysRightDp}dp)"
+                    isCarUiMode() -> "$envLabel · Auto left dock (${(activeSafeLeftPx / density).toInt()}dp)"
+                    env.mode == DeviceRunMode.DIRECT_HEAD_UNIT -> "$envLabel · Tap Left/Right if side bar overlaps"
+                    else -> "$envLabel · Automatic system insets"
+                }
+            }
+        } else {
+            when (mode) {
+                "left" -> "$envLabel · Đang chừa mép trái (${(activeSafeLeftPx / density).toInt()}dp)"
+                "right" -> "$envLabel · Đang chừa mép phải (${(activeSafeRightPx / density).toInt()}dp)"
+                "off" -> "$envLabel · Không chừa mép thanh bên"
+                else -> when {
+                    sysLeftDp > 0 -> "$envLabel · Tự tránh thanh trái hệ thống (${sysLeftDp}dp)"
+                    sysRightDp > 0 -> "$envLabel · Tự tránh thanh phải hệ thống (${sysRightDp}dp)"
+                    isCarUiMode() -> "$envLabel · Tự chừa thanh trái (${(activeSafeLeftPx / density).toInt()}dp)"
+                    env.mode == DeviceRunMode.DIRECT_HEAD_UNIT -> "$envLabel · Nếu thanh bên che chữ, bấm chọn Trái/Phải"
+                    else -> "$envLabel · Tự động theo hệ thống"
+                }
             }
         }
     }
@@ -1042,6 +1156,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.rvStationsIntl.adapter = intlStationAdapter
         intlStationAdapter.submitList(InternationalCatalog.stations)
+        attachIntlHorizontalBounceEffect()
 
         orderAdapter = OrderAdapter(allStations.toMutableList()) { newOrder ->
             repository.saveStationOrder(newOrder.map { it.id })
@@ -1236,6 +1351,7 @@ class MainActivity : AppCompatActivity() {
             }
             else -> {
                 updateGreetingBanner()
+                renderPodcastChannelGrid()
                 binding.pageHome
             }
         }
@@ -1299,6 +1415,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        val openPodManager = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.bottomNav.selectedItemId = R.id.nav_settings
+            showSettingsSubPage(SUB_PODCAST, animate = true)
+        }
+        binding.tvPhonePodCount.setOnClickListener(openPodManager)
+        binding.carHomeContainer.tvCarPodCount.setOnClickListener(openPodManager)
         renderPodcastChannelGrid()
         ioExecutor.execute {
             if (podcastRepository.refreshAllFeeds()) {
@@ -1330,6 +1453,23 @@ class MainActivity : AppCompatActivity() {
         container.removeAllViews()
         val rippleRes = resolveSelectableRipple()
         val carLand = isCarLandscape()
+        val visibleChannels = podcastRepository.getVisibleHomeChannels()
+        val totalActive = podcastRepository.channels.size
+        val countLabel = when {
+            visibleChannels.isEmpty() -> "Đang ẩn ($totalActive) · Nguồn ›"
+            visibleChannels.size < totalActive -> "${visibleChannels.size}/$totalActive kênh · Nguồn ›"
+            else -> "$totalActive kênh · Nguồn ›"
+        }
+        binding.tvPhonePodCount.text = countLabel
+        binding.carHomeContainer.tvCarPodCount.text = countLabel
+        binding.carHomeContainer.carPodcastCol.visibility =
+            if (visibleChannels.isEmpty()) View.GONE else View.VISIBLE
+        if (visibleChannels.isEmpty()) {
+            container.visibility = View.GONE
+            return
+        }
+        container.visibility = View.VISIBLE
+
         val activePodId = controller?.currentMediaItem?.mediaId
         val activeChId = podcastRepository.channels.firstOrNull { activePodId != null && activePodId.startsWith("pod_${it.id}_") }?.id
 
@@ -1452,7 +1592,7 @@ class MainActivity : AppCompatActivity() {
 
         if (carLand) {
             val targetCardH = if (carPodcastCardHeightPx > 0) carPodcastCardHeightPx else dp(84)
-            for (pair in podcastRepository.channels.chunked(2)) {
+            for (pair in visibleChannels.chunked(2)) {
                 val hRow = LinearLayout(this).apply {
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1475,7 +1615,7 @@ class MainActivity : AppCompatActivity() {
                 container.addView(hRow)
             }
         } else {
-            for (ch in podcastRepository.channels) {
+            for (ch in visibleChannels) {
                 val cardLp = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1908,7 +2048,14 @@ class MainActivity : AppCompatActivity() {
         syncBackCallbackState()
         mainHandler.removeCallbacks(seekUpdateRunnable)
         mainHandler.removeCallbacks(sleepTimerTickRunnable)
+        mainHandler.removeCallbacks(scenarioDelayedCheckRunnable)
+        if (uiNetCallbackRegistered) {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            try { cm?.unregisterNetworkCallback(uiNetworkCallback) } catch (_: Throwable) { }
+            uiNetCallbackRegistered = false
+        }
         ambientLightMonitor?.stop()
+        drivingSensorFusion?.stop()
         stopSpeedHud()
         setActiveVisualizersObserving(false)
         syncChromeVisibility()
@@ -2026,6 +2173,15 @@ class MainActivity : AppCompatActivity() {
         binding.btnVisWave.setOnClickListener { setVisualizerFromSettings("wave") }
         binding.btnVisBars.setOnClickListener { setVisualizerFromSettings("bars") }
         binding.btnVisPulse.setOnClickListener { setVisualizerFromSettings("pulse") }
+
+        binding.languageSettingsCard.btnLangSystem.setOnClickListener { selectAppLanguage("system") }
+        binding.languageSettingsCard.btnLangVi.setOnClickListener { selectAppLanguage("vi") }
+        binding.languageSettingsCard.btnLangEn.setOnClickListener { selectAppLanguage("en") }
+
+        binding.scenarioSettingsCard.switchSmartScenarios.setOnCheckedChangeListener { _, isChecked ->
+            repository.setSmartScenariosEnabled(isChecked)
+            if (!isChecked) hideSmartScenarioBanner()
+        }
 
         binding.btnPinWidgetFull.setOnClickListener { pinWidget(FMConnectWidgetProvider::class.java, "thanh 4×1") }
         binding.btnPinWidgetCompact.setOnClickListener { pinWidget(FMConnectCompactWidgetProvider::class.java, "ô nhỏ 2×1") }
@@ -2267,6 +2423,32 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Đã xóa cache Podcast offline", Toast.LENGTH_SHORT).show()
         }
 
+        val setPodLimit: (Int) -> Unit = { limit ->
+            podcastRepository.setHomeDisplayLimit(limit)
+            renderPodcastChannelGrid()
+            syncSettingsControls()
+        }
+        binding.podcastSourceSection.btnPodLimit0.setOnClickListener { setPodLimit(0) }
+        binding.podcastSourceSection.btnPodLimit2.setOnClickListener { setPodLimit(2) }
+        binding.podcastSourceSection.btnPodLimit4.setOnClickListener { setPodLimit(4) }
+        binding.podcastSourceSection.btnPodLimit6.setOnClickListener { setPodLimit(6) }
+        binding.podcastSourceSection.btnPodLimitAll.setOnClickListener { setPodLimit(-1) }
+        binding.podcastSourceSection.btnPodcastSourceGuide.setOnClickListener {
+            showPodcastSourceGuideDialog()
+        }
+        binding.podcastSourceSection.btnAnalyzePodcastSource.setOnClickListener {
+            val raw = binding.podcastSourceSection.etPodcastSourceInput.text?.toString().orEmpty()
+            runPodcastSourceAnalyze(raw)
+        }
+        binding.podcastSourceSection.btnRestoreDefaultPodcasts.setOnClickListener {
+            podcastRepository.restoreDefaultChannels()
+            renderPodcastChannelGrid()
+            renderPodcastCatalogManager()
+            syncSettingsControls()
+            sendServiceCommand(RadioPlaybackService.CMD_REFRESH_PODCASTS)
+            Toast.makeText(this, "Đã khôi phục 6 kênh Podcast mặc định", Toast.LENGTH_SHORT).show()
+        }
+
         // ---- v18: Car Bluetooth Auto-Play / Auto-Pause ----
         binding.switchBtAutoTrigger.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -2317,7 +2499,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.btnExportBackup.setOnClickListener {
-            exportBackupLauncher.launch("FMConnect_Backup_v26.json")
+            exportBackupLauncher.launch("FMConnect_Backup_v28.json")
         }
         binding.btnImportBackup.setOnClickListener {
             importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
@@ -2362,7 +2544,11 @@ class MainActivity : AppCompatActivity() {
                     rebuildStartupStationOptions()
                     syncSettingsControls()
                     sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
-                    Toast.makeText(this, "Đã khôi phục mặc định", Toast.LENGTH_SHORT).show()
+                    if (repository.isSmartScenariosEnabled()) {
+                        triggerDiscreteScenario("S088")
+                    } else {
+                        Toast.makeText(this, "Đã khôi phục mặc định", Toast.LENGTH_SHORT).show()
+                    }
                 }
                 .show()
         }
@@ -2427,13 +2613,20 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 when (result) {
-                    is GitHubUpdateChecker.CheckResult.UpdateAvailable ->
+                    is GitHubUpdateChecker.CheckResult.UpdateAvailable -> {
+                        latestUpdateAvailableNow = true
+                        evaluateLiveScenariosNow()
                         showUpdateAvailableDialog(result.release, verName, manual)
+                    }
                     GitHubUpdateChecker.CheckResult.UpToDate -> if (manual) {
                         Toast.makeText(this, "Bạn đang dùng bản mới nhất (v$verName)", Toast.LENGTH_SHORT).show()
                     }
                     GitHubUpdateChecker.CheckResult.Error -> if (manual) {
-                        Toast.makeText(this, "Chưa kiểm tra được bản mới trên GitHub", Toast.LENGTH_SHORT).show()
+                        if (!currentDeviceEnvironment().hasValidatedInternet) {
+                            triggerDiscreteScenario("S095")
+                        } else {
+                            Toast.makeText(this, "Chưa kiểm tra được bản mới trên GitHub", Toast.LENGTH_SHORT).show()
+                        }
                     }
                     GitHubUpdateChecker.CheckResult.SkippedOrThrottled -> Unit
                 }
@@ -2514,32 +2707,39 @@ class MainActivity : AppCompatActivity() {
         }
 
         val tName = when (repository.getUiTheme()) {
-            "light" -> "Sáng"
-            "system" -> "Tự động"
-            else -> "Tối"
+            "light" -> if (isEnglishUi()) "Light" else "Sáng"
+            "system" -> if (isEnglishUi()) "Auto" else "Tự động"
+            else -> if (isEnglishUi()) "Dark" else "Tối"
         }
         val wpName = when (repository.getWallpaperTheme()) {
-            "oled" -> "Đen"
-            "titanium" -> "Xám"
+            "oled" -> "OLED"
+            "titanium" -> if (isEnglishUi()) "Titanium" else "Xám"
             "crimson" -> "Ruby"
-            "custom" -> "Ảnh riêng"
-            else -> "Xanh"
+            "custom" -> if (isEnglishUi()) "Custom" else "Ảnh riêng"
+            else -> if (isEnglishUi()) "Midnight" else "Xanh"
         }
-        binding.tvHubThemeSummary.text = "$tName · $wpName"
+        val langTag = when (repository.getAppLanguage()) {
+            "en" -> "EN"
+            "vi" -> "VI"
+            else -> if (isEnglishUi()) "EN" else "VI"
+        }
+        binding.tvHubThemeSummary.text = "$tName · $wpName · $langTag"
 
-        val sortTag = if (repository.isSortAZEnabled()) "A–Z" else "Tùy chỉnh"
+        val sortTag = if (repository.isSortAZEnabled()) "A–Z" else (if (isEnglishUi()) "Custom" else "Tùy chỉnh")
         val defId = repository.getDefaultStartupStationId()
-        val defTag = if (defId == "last") "Gần nhất" else allStations.firstOrNull { it.id == defId }?.freq ?: "Gần nhất"
+        val defTag = if (defId == "last") (if (isEnglishUi()) "Last" else "Gần nhất") else allStations.firstOrNull { it.id == defId }?.freq ?: "Last"
         binding.tvHubOrderSummary.text = "$sortTag · $defTag"
 
         val bufTag = if (repository.isHighStabilityBuffer()) "60s" else "15s"
         val restMin = repository.getRestReminderMinutes()
-        val restTag = if (restMin > 0) (if (restMin == 90) "1,5h" else "${restMin / 60}h") else "Tắt nghỉ"
+        val restTag = if (restMin > 0) (if (restMin == 90) "1.5h" else "${restMin / 60}h") else (if (isEnglishUi()) "Off" else "Tắt nghỉ")
         binding.tvHubPlaybackSummary.text = "$bufTag · $restTag"
 
         val podSpd = formatSpeedLabel(repository.getPodcastSpeed())
         val cachedCnt = podcastRepository.getCachedCount()
-        binding.tvHubPodcastSummary.text = if (cachedCnt > 0) "$podSpd · $cachedCnt offline" else podSpd
+        val podCnt = podcastRepository.channels.size
+        val unitCh = if (isEnglishUi()) "ch" else "kênh"
+        binding.tvHubPodcastSummary.text = if (cachedCnt > 0) "$podCnt $unitCh · $podSpd · $cachedCnt offline" else "$podCnt $unitCh · $podSpd"
     }
 
     private fun formatSpeedLabel(speed: Float): String = when {
@@ -2614,6 +2814,9 @@ class MainActivity : AppCompatActivity() {
             if (snap.isHighwayCruise) append(" · Cao tốc")
         }
         binding.tvSheetTripChip.text = meta
+        if (snap.overLimit || snap.isHighwayCruise || snap.isSlowUrbanTraffic) {
+            evaluateLiveScenariosNow()
+        }
     }
 
     private fun updatePodcastCacheStatus() {
@@ -2817,6 +3020,19 @@ class MainActivity : AppCompatActivity() {
         binding.switchPodcastWifiCache.isChecked = repository.isPodcastWifiCacheEnabled()
         updatePodcastCacheStatus()
 
+        val podLimit = podcastRepository.getHomeDisplayLimit()
+        styleSegPillButton(binding.podcastSourceSection.btnPodLimit0, podLimit == 0)
+        styleSegPillButton(binding.podcastSourceSection.btnPodLimit2, podLimit == 2)
+        styleSegPillButton(binding.podcastSourceSection.btnPodLimit4, podLimit == 4)
+        styleSegPillButton(binding.podcastSourceSection.btnPodLimit6, podLimit == 6)
+        styleSegPillButton(binding.podcastSourceSection.btnPodLimitAll, podLimit < 0)
+        binding.podcastSourceSection.tvPodLimitLabel.text = when (podLimit) {
+            0 -> "Số kênh hiện ngoài màn hình chính: Đang ẩn cho gọn"
+            -1 -> "Số kênh hiện ngoài màn hình chính: Hiện tất cả"
+            else -> "Số kênh hiện ngoài màn hình chính: $podLimit kênh"
+        }
+        renderPodcastCatalogManager()
+
         binding.switchBtAutoTrigger.isChecked = repository.isBtAutoTriggerEnabled()
         binding.tvBtCarDeviceName.text = repository.getBtCarDeviceName() ?: "Chưa chọn"
 
@@ -2832,6 +3048,12 @@ class MainActivity : AppCompatActivity() {
         styleSegPillButton(binding.btnSpeed100, lim == 100)
         styleSegPillButton(binding.btnSpeed120, lim == 120)
         binding.switchHighwayAutoVoiceBoost.isChecked = repository.isHighwayAutoVoiceBoostEnabled()
+
+        val appLang = repository.getAppLanguage()
+        styleSegPillButton(binding.languageSettingsCard.btnLangSystem, appLang == "system")
+        styleSegPillButton(binding.languageSettingsCard.btnLangVi, appLang == "vi")
+        styleSegPillButton(binding.languageSettingsCard.btnLangEn, appLang == "en")
+        binding.scenarioSettingsCard.switchSmartScenarios.isChecked = repository.isSmartScenariosEnabled()
 
         updateHubSummaries()
     }
@@ -2904,8 +3126,17 @@ class MainActivity : AppCompatActivity() {
             mainHandler.post(sleepTimerTickRunnable)
         }
         ambientLightMonitor?.start()
+        drivingSensorFusion?.start()
+        if (!uiNetCallbackRegistered) {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            try {
+                cm?.registerDefaultNetworkCallback(uiNetworkCallback)
+                uiNetCallbackRegistered = true
+            } catch (_: Throwable) { }
+        }
         applyNightDimmerUi()
         startSpeedHudIfEnabled()
+        mainHandler.postDelayed(scenarioDelayedCheckRunnable, 21_000L)
         val token = SessionToken(this, ComponentName(this, RadioPlaybackService::class.java))
         controllerFuture = MediaController.Builder(this, token).buildAsync()
         controllerFuture?.addListener({
@@ -2928,7 +3159,14 @@ class MainActivity : AppCompatActivity() {
         }
         mainHandler.removeCallbacks(seekUpdateRunnable)
         mainHandler.removeCallbacks(sleepTimerTickRunnable)
+        mainHandler.removeCallbacks(scenarioDelayedCheckRunnable)
+        if (uiNetCallbackRegistered) {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            try { cm?.unregisterNetworkCallback(uiNetworkCallback) } catch (_: Throwable) { }
+            uiNetCallbackRegistered = false
+        }
         ambientLightMonitor?.stop()
+        drivingSensorFusion?.stop()
         stopSpeedHud()
         setActiveVisualizersObserving(false)
         controller?.removeListener(playerListener)
@@ -2944,7 +3182,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val playerListener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) { syncUi(player) }
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (player.isPlaying && streamErrorCount > 0) {
+                streamErrorCount = 0
+            }
+            syncUi(player)
+        }
+
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            streamErrorCount += 1
+            evaluateLiveScenariosNow()
+        }
     }
 
     private fun updateAmbientGlowHex(colorHex: String?) {
@@ -3015,14 +3263,9 @@ class MainActivity : AppCompatActivity() {
                 ?: repository.resolveStartupStationId(allStations)
             val lastRadio = allStations.firstOrNull { it.id == lastRadioId }
             val lastLabel = if (lastRadio != null) {
-                val unit = when (lastRadio.id) {
-                    "am610khz" -> "AM"
-                    "vovgthcm" -> "HCM"
-                    else -> "MHz"
-                }
-                "Về Radio · ${lastRadio.freq} $unit"
+                getString(R.string.sheet_back_radio, lastRadio.freq)
             } else {
-                "Về Radio gần nhất"
+                getString(R.string.sheet_back_radio_default)
             }
             binding.btnSheetJumpLastRadio.text = lastLabel
             binding.btnSheetJumpLastRadio.visibility = View.VISIBLE
@@ -3334,6 +3577,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchExternalApp(app: DriverAppEntry) {
+        if (currentDeviceEnvironment().mode == DeviceRunMode.ANDROID_AUTO_PROJECTION) {
+            triggerDiscreteScenario("S044")
+        }
         val launch = packageManager.getLaunchIntentForPackage(app.packageName)
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -3479,6 +3725,728 @@ class MainActivity : AppCompatActivity() {
                 refreshDriverAppsDock()
             }
             .show()
+    }
+
+    private fun showPodcastSourceGuideDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Cách tìm & thêm nguồn Podcast")
+            .setMessage(
+                "FM Connect tự động phân tích hầu hết định dạng bạn dán vào:\n\n" +
+                    "1. Nhanh nhất — Gõ thẳng tên kênh:\n" +
+                    "   Ví dụ: \"Vietcetera\", \"Hieu.TV\", \"Đắp Chăn Nằm Nghe\" → bấm Phân tích → app tự tìm kho Podcast công khai.\n\n" +
+                    "2. Dán link Apple Podcasts (podcasts.apple.com/...):\n" +
+                    "   App tự tách mã kênh & lấy nguồn RSS gốc.\n\n" +
+                    "3. Dán link RSS / XML (.rss, SoundCloud, Anchor, báo điện tử):\n" +
+                    "   Hoặc dán link website Podcast, app tự dò thẻ RSS audio bên trong.\n\n" +
+                    "Lưu ý link Spotify / YouTube: Đây là nền tảng đóng không cấp RSS công khai. App sẽ tự gợi ý tên để bạn tìm bản RSS công khai chỉ với 1 chạm."
+            )
+            .setPositiveButton("Đã hiểu", null)
+            .show()
+    }
+
+    private fun runPodcastSourceAnalyze(rawInput: String) {
+        val sec = binding.podcastSourceSection
+        sec.btnAnalyzePodcastSource.isEnabled = false
+        sec.tvPodcastAnalyzeStatus.visibility = View.VISIBLE
+        sec.tvPodcastAnalyzeStatus.setTextColor(ContextCompat.getColor(this, R.color.fm_accent_cyan))
+        sec.tvPodcastAnalyzeStatus.text = "Đang phân tích nguồn Podcast..."
+        sec.containerPodcastSearchResults.visibility = View.GONE
+        sec.containerPodcastSearchResults.removeAllViews()
+
+        ioExecutor.execute {
+            val res = podcastRepository.analyzeAndResolveInput(rawInput)
+            runOnUiThread {
+                sec.btnAnalyzePodcastSource.isEnabled = true
+                when (res) {
+                    is PodcastResolveResult.Ready -> {
+                        sec.tvPodcastAnalyzeStatus.text =
+                            "Sẵn sàng: \"${res.channel.title}\" (${res.previewEpisodesCount} tập audio mới nhất)"
+                        sec.containerPodcastSearchResults.visibility = View.VISIBLE
+                        val card = MaterialCardView(this).apply {
+                            radius = dp(12).toFloat()
+                            setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.fm_accent_soft_bg))
+                            strokeWidth = 0
+                            setOnClickListener {
+                                addPodcastChannelAndNotify(res.channel)
+                                sec.etPodcastSourceInput.setText("")
+                                sec.containerPodcastSearchResults.visibility = View.GONE
+                                sec.tvPodcastAnalyzeStatus.visibility = View.GONE
+                            }
+                        }
+                        val col = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(12), dp(10), dp(12), dp(10))
+                        }
+                        col.addView(TextView(this).apply {
+                            text = "+ Thêm \"${res.channel.title}\""
+                            textSize = 13f
+                            setTypeface(null, Typeface.BOLD)
+                            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_accent_soft_text))
+                        })
+                        col.addView(TextView(this).apply {
+                            text = "Tập mới nhất: ${res.latestEpisodeTitle}"
+                            textSize = 11.5f
+                            maxLines = 2
+                            ellipsize = TextUtils.TruncateAt.END
+                            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+                        })
+                        card.addView(col)
+                        sec.containerPodcastSearchResults.addView(card)
+                    }
+                    is PodcastResolveResult.SearchResults -> {
+                        sec.tvPodcastAnalyzeStatus.text =
+                            "Tìm thấy ${res.hits.size} kênh công khai — chạm để kiểm tra & thêm:"
+                        sec.containerPodcastSearchResults.visibility = View.VISIBLE
+                        res.hits.forEach { hit ->
+                            val row = MaterialCardView(this).apply {
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                ).apply { bottomMargin = dp(6) }
+                                radius = dp(11).toFloat()
+                                setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.fm_seg_track))
+                                strokeWidth = 0
+                                setOnClickListener {
+                                    verifyAndAddSearchHit(hit)
+                                }
+                            }
+                            val box = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(11), dp(8), dp(11), dp(8))
+                            }
+                            box.addView(TextView(this).apply {
+                                text = "+ ${hit.title}"
+                                textSize = 12.5f
+                                setTypeface(null, Typeface.BOLD)
+                                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_primary))
+                            })
+                            if (hit.author.isNotBlank()) {
+                                box.addView(TextView(this).apply {
+                                    text = hit.author
+                                    textSize = 11f
+                                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+                                })
+                            }
+                            row.addView(box)
+                            sec.containerPodcastSearchResults.addView(row)
+                        }
+                    }
+                    is PodcastResolveResult.Guidance -> {
+                        sec.tvPodcastAnalyzeStatus.setTextColor(Color.parseColor("#FBBF24"))
+                        sec.tvPodcastAnalyzeStatus.text = "${res.title}: ${res.message}"
+                        if (!res.suggestedSearchTerm.isNullOrBlank()) {
+                            sec.containerPodcastSearchResults.visibility = View.VISIBLE
+                            val btnFind = MaterialButton(this).apply {
+                                text = "Tìm bản RSS công khai: \"${res.suggestedSearchTerm}\""
+                                textSize = 11.5f
+                                cornerRadius = dp(10)
+                                setOnClickListener {
+                                    sec.etPodcastSourceInput.setText(res.suggestedSearchTerm)
+                                    runPodcastSourceAnalyze(res.suggestedSearchTerm)
+                                }
+                            }
+                            sec.containerPodcastSearchResults.addView(btnFind)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun verifyAndAddSearchHit(hit: PodcastSearchHit) {
+        val sec = binding.podcastSourceSection
+        sec.tvPodcastAnalyzeStatus.visibility = View.VISIBLE
+        sec.tvPodcastAnalyzeStatus.setTextColor(ContextCompat.getColor(this, R.color.fm_accent_cyan))
+        sec.tvPodcastAnalyzeStatus.text = "Đang kiểm tra luồng audio của \"${hit.title}\"..."
+        ioExecutor.execute {
+            val res = podcastRepository.verifyAndBuildChannelFromRss(hit.feedUrl, fallbackTitle = hit.title)
+            runOnUiThread {
+                when (res) {
+                    is PodcastResolveResult.Ready -> {
+                        addPodcastChannelAndNotify(res.channel)
+                        sec.etPodcastSourceInput.setText("")
+                        sec.containerPodcastSearchResults.visibility = View.GONE
+                        sec.tvPodcastAnalyzeStatus.visibility = View.GONE
+                    }
+                    is PodcastResolveResult.Guidance -> {
+                        sec.tvPodcastAnalyzeStatus.setTextColor(Color.parseColor("#FBBF24"))
+                        sec.tvPodcastAnalyzeStatus.text = "${res.title}: ${res.message}"
+                    }
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    private fun addPodcastChannelAndNotify(ch: PodcastChannel) {
+        podcastRepository.addOrUpdateCustomChannel(ch)
+        val curLimit = podcastRepository.getHomeDisplayLimit()
+        if (curLimit == 0 || (curLimit > 0 && podcastRepository.channels.size > curLimit)) {
+            podcastRepository.setHomeDisplayLimit(-1)
+        }
+        renderPodcastChannelGrid()
+        renderPodcastCatalogManager()
+        syncSettingsControls()
+        sendServiceCommand(RadioPlaybackService.CMD_REFRESH_PODCASTS)
+        Toast.makeText(this, "Đã thêm & hiện ngoài trang chủ: ${ch.title}", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun renderPodcastCatalogManager() {
+        val sec = binding.podcastSourceSection
+        val catalog = podcastRepository.getAllCatalogChannels()
+        val enabledCount = podcastRepository.channels.size
+        sec.tvPodcastCatalogHeader.text = "Danh sách nguồn kênh ($enabledCount/${catalog.size} đang bật)"
+        sec.containerPodcastCatalogList.removeAllViews()
+
+        for (ch in catalog) {
+            val isEnabled = podcastRepository.isChannelEnabled(ch.id)
+            val row = LinearLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(6) }
+                gravity = Gravity.CENTER_VERTICAL
+                orientation = LinearLayout.HORIZONTAL
+                background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_input_field)
+                setPadding(dp(10), dp(7), dp(8), dp(7))
+            }
+
+            val badge = TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+                gravity = Gravity.CENTER
+                text = ch.badge.take(3)
+                textSize = 10f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(try { Color.parseColor(ch.color) } catch (_: Exception) { Color.parseColor("#0284C7") })
+                    cornerRadius = dp(8).toFloat()
+                }
+            }
+
+            val col = LinearLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(10)
+                    marginEnd = dp(6)
+                }
+                orientation = LinearLayout.VERTICAL
+            }
+            col.addView(TextView(this).apply {
+                text = if (ch.isCustom) "${ch.title} · Tự thêm" else ch.title
+                textSize = 12.5f
+                setTypeface(null, Typeface.BOLD)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_primary))
+            })
+            col.addView(TextView(this).apply {
+                text = ch.rssUrl
+                textSize = 10f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+            })
+
+            row.addView(badge)
+            row.addView(col)
+
+            if (ch.isCustom) {
+                val delBtn = TextView(this).apply {
+                    text = "Xóa"
+                    textSize = 11.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#FF453A"))
+                    setPadding(dp(8), dp(6), dp(8), dp(6))
+                    setOnClickListener {
+                        podcastRepository.removeCustomChannel(ch.id)
+                        renderPodcastChannelGrid()
+                        renderPodcastCatalogManager()
+                        updateHubSummaries()
+                        sendServiceCommand(RadioPlaybackService.CMD_REFRESH_PODCASTS)
+                    }
+                }
+                row.addView(delBtn)
+            }
+
+            val toggle = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+                isChecked = isEnabled
+                setOnCheckedChangeListener { _, checked ->
+                    podcastRepository.setChannelEnabled(ch.id, checked)
+                    renderPodcastChannelGrid()
+                    sec.tvPodcastCatalogHeader.text =
+                        "Danh sách nguồn kênh (${podcastRepository.channels.size}/${catalog.size} đang bật)"
+                    updateHubSummaries()
+                    sendServiceCommand(RadioPlaybackService.CMD_REFRESH_PODCASTS)
+                }
+            }
+            row.addView(toggle)
+            sec.containerPodcastCatalogList.addView(row)
+        }
+    }
+
+    private fun isEnglishUi(): Boolean {
+        val pref = repository.getAppLanguage()
+        if (pref == "en") return true
+        if (pref == "vi") return false
+        return resources.configuration.locales[0].language.equals("en", ignoreCase = true)
+    }
+
+    private fun applySavedAppLanguage(lang: String) {
+        val desired = when (lang) {
+            "vi" -> LocaleListCompat.forLanguageTags("vi")
+            "en" -> LocaleListCompat.forLanguageTags("en")
+            else -> LocaleListCompat.getEmptyLocaleList()
+        }
+        val current = AppCompatDelegate.getApplicationLocales()
+        if (current.toLanguageTags() != desired.toLanguageTags()) {
+            AppCompatDelegate.setApplicationLocales(desired)
+        }
+    }
+
+    private fun selectAppLanguage(lang: String) {
+        repository.setAppLanguage(lang)
+        applySavedAppLanguage(lang)
+        syncSettingsControls()
+    }
+
+    private fun setupSettingsSearch() {
+        val bar = binding.settingsSearchBar
+        bar.btnClearSettingsSearch.setOnClickListener {
+            bar.etSettingsSearch.setText("")
+        }
+        bar.etSettingsSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val q = s?.toString().orEmpty()
+                bar.btnClearSettingsSearch.visibility = if (q.isBlank()) View.GONE else View.VISIBLE
+                renderSettingsSearchResults(q)
+            }
+        })
+    }
+
+    private fun renderSettingsSearchResults(rawQuery: String) {
+        val bar = binding.settingsSearchBar
+        val q = rawQuery.trim()
+        if (q.isEmpty()) {
+            bar.cardSettingsSearchResults.visibility = View.GONE
+            bar.containerSettingsSearchResults.removeAllViews()
+            return
+        }
+        val en = isEnglishUi()
+        val hits = SettingsSearchEngine.search(q, limit = 8)
+        bar.cardSettingsSearchResults.visibility = View.VISIBLE
+        bar.containerSettingsSearchResults.removeAllViews()
+        if (hits.isEmpty()) {
+            bar.containerSettingsSearchResults.addView(TextView(this).apply {
+                text = getString(R.string.settings_search_empty)
+                textSize = 12f
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+            })
+            return
+        }
+        val rippleRes = resolveSelectableRipple()
+        hits.forEachIndexed { idx, res ->
+            val item = res.item
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                isFocusable = true
+                foreground = ContextCompat.getDrawable(this@MainActivity, rippleRes)
+                setPadding(dp(12), dp(9), dp(10), dp(9))
+                setOnClickListener { jumpToSettingsSearchResult(item) }
+            }
+            val textCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            textCol.addView(TextView(this).apply {
+                text = if (en) item.titleEn else item.titleVi
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_primary))
+            })
+            textCol.addView(TextView(this).apply {
+                text = if (en) item.descEn else item.descVi
+                textSize = 11f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+            })
+            val chev = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(15), dp(15))
+                setImageResource(R.drawable.ic_chevron_right)
+                imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.fm_accent_cyan))
+            }
+            row.addView(textCol)
+            row.addView(chev)
+            bar.containerSettingsSearchResults.addView(row)
+            if (idx < hits.lastIndex) {
+                bar.containerSettingsSearchResults.addView(View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
+                        marginStart = dp(12)
+                    }
+                    setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.fm_row_sep))
+                })
+            }
+        }
+    }
+
+    private fun jumpToSettingsSearchResult(item: SettingsSearchItem) {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(binding.settingsSearchBar.etSettingsSearch.windowToken, 0)
+
+        if (item.subPage != SettingsSearchEngine.SUB_HUB) {
+            showSettingsSubPage(item.subPage, animate = true)
+        } else {
+            showSettingsSubPage(SUB_HUB, animate = false)
+        }
+
+        val scrollView: ScrollView? = when (item.subPage) {
+            SettingsSearchEngine.SUB_VOICE -> binding.subSettingsVoice
+            SettingsSearchEngine.SUB_THEME -> binding.subSettingsTheme
+            SettingsSearchEngine.SUB_ORDER -> binding.subSettingsOrder
+            SettingsSearchEngine.SUB_PODCAST -> binding.subSettingsPodcast
+            SettingsSearchEngine.SUB_PLAYBACK -> binding.subSettingsPlayback
+            SettingsSearchEngine.SUB_GUIDE -> binding.subSettingsGuide
+            else -> binding.settingsHub
+        }
+
+        mainHandler.postDelayed({
+            @SuppressLint("DiscouragedApi")
+            val viewId = resources.getIdentifier(item.targetViewKey, "id", packageName)
+            val targetView = if (viewId != 0) findViewById<View>(viewId) else null
+            if (scrollView != null && targetView != null && scrollView.childCount > 0) {
+                val rootChild = scrollView.getChildAt(0)
+                var y = 0
+                var cur: View? = targetView
+                while (cur != null && cur !== rootChild) {
+                    y += cur.top
+                    cur = cur.parent as? View
+                }
+                scrollView.smoothScrollTo(0, (y - dp(32)).coerceAtLeast(0))
+                targetView.animate().alpha(0.35f).setDuration(140).withEndAction {
+                    targetView.animate().alpha(1f).setDuration(240).withEndAction {
+                        targetView.animate().alpha(0.45f).setDuration(140).withEndAction {
+                            targetView.animate().alpha(1f).setDuration(240).start()
+                        }.start()
+                    }.start()
+                }.start()
+            }
+        }, 210L)
+    }
+
+    private fun setupSmartScenarioBanner() {
+        binding.smartScenarioBanner.btnScenarioDismiss.setOnClickListener {
+            hideSmartScenarioBanner()
+        }
+    }
+
+    private fun isScenarioOutOfCooldown(sc: SmartScenario, now: Long): Boolean {
+        val lastThis = maxOf(scenarioCooldownMap[sc.id] ?: 0L, repository.getScenarioLastFiredMs(sc.id))
+        if (now - lastThis < sc.cooldownMs) return false
+        if (sc.priority < 90) {
+            val lastAny = repository.getLastAnyScenarioBannerMs()
+            if (lastAny > 0L && now - lastAny < 60_000L) return false
+        }
+        return true
+    }
+
+    private fun triggerDiscreteScenario(scenarioId: String) {
+        if (!repository.isSmartScenariosEnabled()) return
+        val hwSnap = drivingSensorFusion?.snapshot()
+        val env = currentDeviceEnvironment(hwSnap)
+        val snap = lastGpsSnapshot
+        val hasLocPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val gpsRoadActive = hasLocPerm && repository.isSpeedHudEnabled() &&
+            ((snap?.kmh ?: 0) >= 10 || (snap?.isSlowUrbanTraffic == true))
+        val inVehicleMoving = gpsRoadActive || (env.mode == DeviceRunMode.DIRECT_HEAD_UNIT && hwSnap?.vehicleMovingByAccel == true)
+        val now = System.currentTimeMillis()
+        val chosen = SmartScenarioEngine.evaluateDiscreteEvent(
+            scenarioId = scenarioId,
+            deviceMode = env.mode,
+            inVehicleMoving = inVehicleMoving
+        ) { sc -> isScenarioOutOfCooldown(sc, now) } ?: return
+        scenarioCooldownMap[chosen.id] = now
+        repository.setScenarioLastFiredMs(chosen.id, now)
+        showSmartScenarioBanner(chosen, autoHideMs = 5_500L, urgentHaptic = false)
+    }
+
+    private fun evaluateLiveScenariosNow() {
+        if (!repository.isSmartScenariosEnabled()) return
+        val now = System.currentTimeMillis()
+        val hwSnap = drivingSensorFusion?.snapshot()
+        val env = currentDeviceEnvironment(hwSnap)
+
+        val isOnline = if (repository.isValidateRealInternetEnabled()) {
+            env.hasValidatedInternet
+        } else {
+            env.hasRawNetworkTransport
+        }
+
+        if (isOnline) {
+            offlineSinceMs = 0L
+            phantomNetSinceMs = 0L
+        } else {
+            if (offlineSinceMs == 0L) {
+                offlineSinceMs = now
+                mainHandler.removeCallbacks(scenarioDelayedCheckRunnable)
+                mainHandler.postDelayed(scenarioDelayedCheckRunnable, 6_500L)
+            }
+            if (env.isPhantomNetwork) {
+                if (phantomNetSinceMs == 0L) {
+                    phantomNetSinceMs = now
+                    mainHandler.removeCallbacks(scenarioDelayedCheckRunnable)
+                    mainHandler.postDelayed(scenarioDelayedCheckRunnable, 8_500L)
+                }
+            } else {
+                phantomNetSinceMs = 0L
+            }
+        }
+
+        val offlineSecs = if (isOnline || offlineSinceMs == 0L) 0 else ((now - offlineSinceMs) / 1000L).toInt()
+        val phantomSecs = if (!env.isPhantomNetwork || phantomNetSinceMs == 0L) 0 else ((now - phantomNetSinceMs) / 1000L).toInt()
+
+        val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val info = VietnamCalendar.buildTodayInfo(repository.getUserName())
+        val activeId = controller?.currentMediaItem?.mediaId.orEmpty()
+        val snap = lastGpsSnapshot
+        val remMin = ((repository.getRemainingSleepTimerMs() + 59_999L) / 60_000L).toInt()
+        val hasLocPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val gpsMoving = hasLocPerm && repository.isSpeedHudEnabled() && (snap?.kmh ?: 0) >= 15
+        val movingFast = gpsMoving || (env.mode == DeviceRunMode.DIRECT_HEAD_UNIT && hwSnap?.vehicleMovingByAccel == true)
+        val uptimeSec = ((now - appLaunchMs) / 1000L).coerceAtLeast(0L)
+        val missingBtPerm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        val isMediaLocal = activeId.startsWith("local_")
+        val isMediaPodcast = PodcastRepository.isPodcastId(activeId)
+        val ctrlPlaying = controller?.isPlaying == true
+
+        val ctx = LiveScenarioContext(
+            deviceMode = env.mode,
+            isAutoWifiLink = env.isAutoWifiLink,
+            isOnline = isOnline,
+            hasRawNetworkTransport = env.hasRawNetworkTransport,
+            isPhantomNetwork = env.isPhantomNetwork,
+            isUnmeteredWifi = env.isTrueUnmeteredWifi,
+            offlineSeconds = offlineSecs,
+            phantomNetworkSeconds = phantomSecs,
+            streamErrorCount = streamErrorCount,
+            speedKmh = snap?.kmh ?: 0,
+            speedLimitKmh = repository.getSpeedAlertLimitKmh(),
+            isOverSpeedLimit = snap?.overLimit == true,
+            isHighway = snap?.isHighwayCruise == true,
+            recentPeakSpeedKmh = snap?.recentPeakSpeedKmh ?: 0,
+            recentSpeedDropKmh = snap?.recentSpeedDropKmh ?: 0,
+            slowTrafficSustained = snap?.isSlowUrbanTraffic == true,
+            continuousDriveMinutes = RadioPlaybackService.liveContinuousDriveMinutes,
+            restLimitMinutes = repository.getRestReminderMinutes(),
+            isDarkAmbient = sensorDarkNow || StationRepository.isNightClockNow(cal),
+            isNightDimEnabled = repository.getNightDimMode() != "off",
+            hourOfDay = cal.get(java.util.Calendar.HOUR_OF_DAY),
+            isRushHourNow = VietnamCalendar.isRushHourNow(),
+            rushHour910AutoEnabled = repository.isRushHourAuto910Enabled(),
+            isTetWindow = info.isTetWindow,
+            isNewYearsEve = info.isLunarEve,
+            isTetFirst3Days = info.lunarMonth == 1 && info.lunarDay in 1..3,
+            isHolidayNow = info.holidayKey != null,
+            isCarLandscape = isCarLandscape(),
+            isWideScreen = isWideScreen(),
+            isNativeCarUiMode = env.isNativeCarUiMode,
+            carDockMode = repository.getCarDockSide(),
+            batteryPercent = hwSnap?.batteryPercent ?: 80,
+            batteryTempC = hwSnap?.batteryTempC ?: 32f,
+            hasRealBattery = hwSnap?.hasRealBattery ?: true,
+            isCharging = hwSnap?.isCharging ?: isDeviceChargingNow(),
+            sensorVehicleMoving = hwSnap?.vehicleMovingByAccel == true,
+            harshBrakingRecent = hwSnap?.harshBrakingRecent == true,
+            appUptimeSeconds = uptimeSec,
+            hasMusicPermission = musicRepository.hasAudioPermission(),
+            localTracksCount = allTracks.size,
+            hasLocationPermission = hasLocPerm,
+            speedHudEnabled = repository.isSpeedHudEnabled(),
+            highwayBoostEnabled = repository.isHighwayAutoVoiceBoostEnabled(),
+            offlineFallbackEnabled = repository.isOfflineMusicFallbackEnabled(),
+            switchedToOfflineByRescue = RadioPlaybackService.liveSwitchedToOfflineByRescue,
+            radioBackMode = repository.getRadioBackMode(),
+            bluetoothEnabled = repository.isBtAutoTriggerEnabled(),
+            hasBluetoothDevice = !repository.getBtCarDeviceAddress().isNullOrBlank(),
+            missingBluetoothConnectPermission = missingBtPerm,
+            voicePromptsEnabled = repository.isVoiceAnnounceEnabled(),
+            voiceVolumePercent = repository.getVoiceVolumePercent(),
+            sleepTimerRemainingMin = remMin,
+            podcastDisplayLimit = podcastRepository.getHomeDisplayLimit(),
+            podcastChannelsCount = podcastRepository.channels.size,
+            podcastCachedCount = podcastRepository.getCachedCount(),
+            podcastCacheBytes = podcastRepository.getTotalCacheSizeBytes(),
+            podcastWifiAutoCacheEnabled = repository.isPodcastWifiCacheEnabled(),
+            hasUpdateAvailable = latestUpdateAvailableNow,
+            isOnMusicTab = activeTabId == R.id.nav_music,
+            wantsOnlinePlayback = RadioPlaybackService.liveUserWantsPlayback && !isMediaLocal,
+            activeMediaIsPodcast = isMediaPodcast,
+            isPlayingRadio = ctrlPlaying && !isMediaLocal && !isMediaPodcast,
+            isPlayingLocalMusic = ctrlPlaying && isMediaLocal,
+            isPlayingPodcast = ctrlPlaying && isMediaPodcast,
+            currentStationId = activeId
+        )
+
+        val chosen = SmartScenarioEngine.evaluateLiveContext(ctx) { sc ->
+            isScenarioOutOfCooldown(sc, now)
+        } ?: return
+
+        scenarioCooldownMap[chosen.id] = now
+        repository.setScenarioLastFiredMs(chosen.id, now)
+        val displayDuration = if (movingFast) 4_200L else 6_000L
+        showSmartScenarioBanner(chosen, autoHideMs = displayDuration, urgentHaptic = movingFast && chosen.priority >= 90)
+    }
+
+    private fun showSmartScenarioBanner(
+        sc: SmartScenario,
+        autoHideMs: Long = 5_500L,
+        urgentHaptic: Boolean = false
+    ) {
+        val banner = binding.smartScenarioBanner
+        val en = isEnglishUi()
+        banner.tvScenarioBannerTitle.text = if (en) sc.titleEn else sc.titleVi
+        banner.tvScenarioBannerBody.text = if (en) sc.messageEn else sc.messageVi
+
+        val actLabel = if (en) sc.actionLabelEn else sc.actionLabelVi
+        if (sc.action != ScenarioAction.NONE && !actLabel.isNullOrBlank()) {
+            banner.btnScenarioAction.visibility = View.VISIBLE
+            banner.btnScenarioAction.text = actLabel
+            banner.btnScenarioAction.setOnClickListener {
+                hideSmartScenarioBanner()
+                executeScenarioAction(sc.action)
+            }
+        } else {
+            banner.btnScenarioAction.visibility = View.GONE
+        }
+
+        banner.cardScenarioAlert.visibility = View.VISIBLE
+        banner.cardScenarioAlert.alpha = 0f
+        banner.cardScenarioAlert.animate().alpha(1f).setDuration(180L).start()
+        if (urgentHaptic) {
+            banner.cardScenarioAlert.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        }
+
+        scenarioAutoHideRunnable?.let { mainHandler.removeCallbacks(it) }
+        val hideTask = Runnable { hideSmartScenarioBanner() }
+        scenarioAutoHideRunnable = hideTask
+        mainHandler.postDelayed(hideTask, autoHideMs)
+    }
+
+    private fun hideSmartScenarioBanner() {
+        scenarioAutoHideRunnable?.let { mainHandler.removeCallbacks(it) }
+        binding.smartScenarioBanner.cardScenarioAlert.visibility = View.GONE
+    }
+
+    private fun executeScenarioAction(action: ScenarioAction) {
+        when (action) {
+            ScenarioAction.OPEN_MUSIC_PERMISSION -> {
+                binding.bottomNav.selectedItemId = R.id.nav_music
+                if (!musicRepository.hasAudioPermission()) {
+                    audioPermissionLauncher.launch(musicRepository.requiredPermission())
+                }
+            }
+            ScenarioAction.OPEN_GPS_SETTINGS,
+            ScenarioAction.OPEN_BLUETOOTH_SETTINGS,
+            ScenarioAction.OPEN_PLAYBACK_SETTINGS -> {
+                binding.bottomNav.selectedItemId = R.id.nav_settings
+                showSettingsSubPage(SUB_PLAYBACK, animate = true)
+            }
+            ScenarioAction.OPEN_PODCAST_SETTINGS -> {
+                binding.bottomNav.selectedItemId = R.id.nav_settings
+                showSettingsSubPage(SUB_PODCAST, animate = true)
+            }
+            ScenarioAction.OPEN_THEME_SETTINGS -> {
+                binding.bottomNav.selectedItemId = R.id.nav_settings
+                showSettingsSubPage(SUB_THEME, animate = true)
+            }
+            ScenarioAction.SWITCH_TO_910 -> {
+                sendServiceCommand(RadioPlaybackService.CMD_PLAY_STATION_ID, Bundle().apply {
+                    putString(RadioPlaybackService.EXTRA_STATION_ID, "vovgthcm")
+                })
+            }
+            ScenarioAction.SWITCH_TO_MUSIC -> binding.bottomNav.selectedItemId = R.id.nav_music
+            ScenarioAction.SWITCH_TO_RADIO -> sendServiceCommand(RadioPlaybackService.CMD_JUMP_LAST_RADIO)
+            ScenarioAction.TRIGGER_RECONNECT -> sendServiceCommand(RadioPlaybackService.CMD_RECONNECT)
+            ScenarioAction.OPEN_UPDATE_CHECK -> checkAppUpdates(manual = true)
+            ScenarioAction.NONE -> Unit
+        }
+    }
+
+    /** Subtle iOS-style elastic edge bounce + haptic tick + cyan edge glow when scrolling past International channels */
+    private fun attachIntlHorizontalBounceEffect() {
+        val rv = binding.rvStationsIntl
+        val cyanColor = ContextCompat.getColor(this, R.color.fm_accent_cyan)
+        rv.edgeEffectFactory = object : androidx.recyclerview.widget.RecyclerView.EdgeEffectFactory() {
+            override fun createEdgeEffect(view: androidx.recyclerview.widget.RecyclerView, direction: Int): android.widget.EdgeEffect {
+                return object : android.widget.EdgeEffect(view.context) {
+                    private var hapticFired = false
+
+                    init {
+                        color = cyanColor
+                    }
+
+                    override fun onPull(deltaDistance: Float) {
+                        super.onPull(deltaDistance)
+                        applyElasticShift(deltaDistance)
+                    }
+
+                    override fun onPull(deltaDistance: Float, displacement: Float) {
+                        super.onPull(deltaDistance, displacement)
+                        applyElasticShift(deltaDistance)
+                    }
+
+                    override fun onAbsorb(velocity: Int) {
+                        super.onAbsorb(velocity)
+                        if (direction != DIRECTION_LEFT && direction != DIRECTION_RIGHT) return
+                        val sign = if (direction == DIRECTION_RIGHT) -1f else 1f
+                        val kick = (sign * (velocity / 90f).coerceIn(6f, 20f))
+                        rv.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        rv.animate().cancel()
+                        rv.animate()
+                            .translationX(kick * resources.displayMetrics.density)
+                            .setDuration(110L)
+                            .setInterpolator(DecelerateInterpolator())
+                            .withEndAction {
+                                rv.animate()
+                                    .translationX(0f)
+                                    .setDuration(260L)
+                                    .setInterpolator(OvershootInterpolator(1.6f))
+                                    .start()
+                            }
+                            .start()
+                    }
+
+                    override fun onRelease() {
+                        super.onRelease()
+                        hapticFired = false
+                        if (rv.translationX != 0f) {
+                            rv.animate()
+                                .translationX(0f)
+                                .setDuration(260L)
+                                .setInterpolator(OvershootInterpolator(1.4f))
+                                .start()
+                        }
+                    }
+
+                    private fun applyElasticShift(delta: Float) {
+                        if (direction != DIRECTION_LEFT && direction != DIRECTION_RIGHT) return
+                        val sign = if (direction == DIRECTION_RIGHT) -1f else 1f
+                        val maxShift = dp(26).toFloat()
+                        val next = (rv.translationX + sign * delta * dp(54)).coerceIn(-maxShift, maxShift)
+                        rv.translationX = next
+                        if (!hapticFired && kotlin.math.abs(next) >= dp(10)) {
+                            hapticFired = true
+                            rv.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     companion object {
