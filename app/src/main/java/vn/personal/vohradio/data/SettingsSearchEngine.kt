@@ -336,8 +336,8 @@ object SettingsSearchEngine {
         SettingsSearchItem(
             "emergency_rescue", SUB_HUB, "btnResetDefaults",
             "Cứu hộ & Tọa độ GPS (100% Offline)", "Rescue & GPS Coordinates (Offline)",
-            "113/114/115, Cục CSGT, VETC/ePass, cao tốc & gửi SMS tọa độ", "113/114/115, ETC, expressway hotlines & GPS copy/SMS",
-            "cuu ho khan cap 113 114 115 csgt vetc epass cao toc toa do gps bao hiem garage emergency"
+            "113/114/115, Cục CSGT, VETC/ePass & gửi SMS tọa độ", "113/114/115, Traffic Police, VETC/ePass & GPS copy/SMS",
+            "cuu ho khan cap 113 114 115 csgt vetc epass toa do gps bao hiem garage emergency"
         ),
         SettingsSearchItem(
             "maps_home_work", SUB_HUB, "btnResetDefaults",

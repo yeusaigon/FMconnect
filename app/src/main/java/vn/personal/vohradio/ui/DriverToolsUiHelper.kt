@@ -15,10 +15,12 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -82,6 +84,48 @@ object DriverToolsUiHelper {
         } catch (_: Exception) {
             Toast.makeText(context, "Thiết bị không hỗ trợ gọi điện: $clean", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    fun makeQuietIconButton(
+        context: Context,
+        active: Boolean,
+        english: Boolean,
+        sizeDp: Int = 32,
+        onToggle: () -> Unit
+    ): ImageButton {
+        val explain = if (english) {
+            "Quiet Sleep: 50% volume, EQ Night, mute voice prompts & warm screen dim"
+        } else {
+            "Im lặng để ngủ: Hạ 50% âm lượng, bật EQ đêm, tắt giọng đọc & dịu mắt"
+        }
+        return ImageButton(context).apply {
+            val px = dp(context, sizeDp)
+            layoutParams = LinearLayout.LayoutParams(px, px)
+            setImageResource(R.drawable.ic_quiet_moon)
+            val pad = dp(context, if (sizeDp <= 32) 7 else 8)
+            setPadding(pad, pad, pad, pad)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            contentDescription = explain
+            TooltipCompat.setTooltipText(this, explain)
+            styleQuietIconButton(context, this, active, sizeDp)
+            setOnClickListener { onToggle() }
+            setOnLongClickListener {
+                Toast.makeText(context, explain, Toast.LENGTH_LONG).show()
+                true
+            }
+        }
+    }
+
+    fun styleQuietIconButton(context: Context, btn: ImageButton, active: Boolean, sizeDp: Int = 32) {
+        val bgHex = if (active) "#4C1D95" else "#1E293B"
+        val strokeHex = if (active) "#C084FC" else "#475569"
+        val tintHex = if (active) "#F3E8FF" else "#CBD5E1"
+        btn.background = GradientDrawable().apply {
+            setColor(Color.parseColor(bgHex))
+            setStroke(dp(context, 1), Color.parseColor(strokeHex))
+            cornerRadius = dp(context, sizeDp).toFloat()
+        }
+        btn.setColorFilter(Color.parseColor(tintHex))
     }
 
     fun makeActionPill(

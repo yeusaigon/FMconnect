@@ -149,8 +149,8 @@ class MainActivity : AppCompatActivity() {
     private var lastRoadSpeedEstimate: RoadSpeedEstimate? = null
     private var pendingNotifCallback: (() -> Unit)? = null
     private var quietModeSwitchInHub: com.google.android.material.materialswitch.MaterialSwitch? = null
-    private var quietModePillSheet: TextView? = null
-    private var quietModePillStudio: TextView? = null
+    private var quietModeBtnSheet: android.widget.ImageButton? = null
+    private var quietModeBtnStudio: android.widget.ImageButton? = null
     private var vehicleCareSummaryTv: TextView? = null
     private var rescueSummaryTv: TextView? = null
     private var mapsShortcutSummaryTv: TextView? = null
@@ -1162,9 +1162,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         val stage = binding.foldableStage
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(
+            stage.btnStudioExpand,
+            if (isEnglishUi()) "Open Full Screen Player" else "Mở trình phát toàn màn hình"
+        )
         stage.btnStudioExpand.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             openNowPlayingSheet()
+        }
+        stage.btnStudioExpand.setOnLongClickListener {
+            Toast.makeText(
+                this,
+                if (isEnglishUi()) "Open Full Screen Player" else "Mở trình phát toàn màn hình",
+                Toast.LENGTH_SHORT
+            ).show()
+            true
         }
         stage.ivStudioArt.setOnClickListener { openNowPlayingSheet() }
 
@@ -3411,7 +3423,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.btnExportBackup.setOnClickListener {
-            exportBackupLauncher.launch("FMConnect_Backup_v32.json")
+            exportBackupLauncher.launch("FMConnect_Backup_v33.json")
         }
         binding.btnImportBackup.setOnClickListener {
             importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
@@ -3516,11 +3528,11 @@ class MainActivity : AppCompatActivity() {
                 packageManager.getPackageInfo(packageName, 0)
             }
         } catch (_: Exception) { null }
-        val verName = pkgInfo?.versionName ?: "32.0"
+        val verName = pkgInfo?.versionName ?: "33.0"
         val verCode = if (pkgInfo != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode
             else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
-        } else 32L
+        } else 33L
 
         ioExecutor.execute {
             val result = GitHubUpdateChecker.checkLatestRelease(this, verName, verCode, manual)
@@ -3755,8 +3767,12 @@ class MainActivity : AppCompatActivity() {
             repository.setVoiceAnnounceEnabled(false)
             Toast.makeText(
                 this,
-                if (isEnglishUi()) "Quiet Sleep Mode ON (50% vol · No voice · Dimmed)" else "Đã bật Im lặng để ngủ (50% âm lượng · Tắt giọng đọc · Dịu mắt)",
-                Toast.LENGTH_SHORT
+                if (isEnglishUi()) {
+                    "Quiet Sleep ON: 50% volume, EQ Night, voice prompts muted & warm screen dim"
+                } else {
+                    "Im lặng để ngủ (BẬT): Hạ 50% âm lượng, bật EQ đêm, tắt giọng đọc & dịu mắt"
+                },
+                Toast.LENGTH_LONG
             ).show()
         } else if (!targetState && snap.active) {
             driverToolsRepo.setQuietCabinState(snap.copy(active = false))
@@ -3765,7 +3781,11 @@ class MainActivity : AppCompatActivity() {
             repository.setVoiceAnnounceEnabled(snap.prevVoiceAnnounce)
             Toast.makeText(
                 this,
-                if (isEnglishUi()) "Quiet Sleep Mode OFF — previous settings restored" else "Đã tắt Im lặng để ngủ — đã khôi phục cài đặt trước đó",
+                if (isEnglishUi()) {
+                    "Quiet Sleep OFF: Restored previous audio & screen settings"
+                } else {
+                    "Im lặng để ngủ (TẮT): Đã khôi phục âm lượng & cài đặt trước đó"
+                },
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -3782,23 +3802,29 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateQuietModeButtonsUi() {
         val active = ::driverToolsRepo.isInitialized && driverToolsRepo.isQuietCabinActive()
-        val label = if (active) {
-            if (isEnglishUi()) "Silent ON" else "Đang im lặng"
-        } else {
-            if (isEnglishUi()) "Quiet Sleep" else "Im lặng để ngủ"
-        }
         quietModeSwitchInHub?.let { sw ->
             if (sw.isChecked != active) sw.isChecked = active
         }
-        listOf(quietModePillSheet, quietModePillStudio).forEach { pill ->
-            pill?.text = label
-            pill?.background = GradientDrawable().apply {
-                setColor(Color.parseColor(if (active) "#4C1D95" else "#1E293B"))
-                setStroke(dp(1), Color.parseColor(if (active) "#C084FC" else "#475569"))
-                cornerRadius = dp(999).toFloat()
-            }
-            pill?.setTextColor(Color.parseColor(if (active) "#F3E8FF" else "#E2E8F0"))
+        listOf(quietModeBtnSheet, quietModeBtnStudio).forEach { btn ->
+            if (btn != null) DriverToolsUiHelper.styleQuietIconButton(this, btn, active, 32)
         }
+    }
+
+    private fun styleStudioBadgeDefault(badge: TextView) {
+        badge.setBackgroundResource(R.drawable.bg_status_badge)
+        badge.setTextColor(ContextCompat.getColor(this, R.color.fm_accent_cyan))
+    }
+
+    private fun styleStudioBadgeLiveRadio(badge: TextView, isLivePlaying: Boolean) {
+        val fill = if (isLivePlaying) Color.parseColor("#33EF4444") else Color.parseColor("#2294A3B8")
+        val stroke = if (isLivePlaying) Color.parseColor("#88EF4444") else Color.parseColor("#4494A3B8")
+        val fg = if (isLivePlaying) Color.parseColor("#FF453A") else ContextCompat.getColor(this, R.color.fm_text_secondary)
+        badge.background = GradientDrawable().apply {
+            setColor(fill)
+            setStroke(dp(1), stroke)
+            cornerRadius = dp(999).toFloat()
+        }
+        badge.setTextColor(fg)
     }
 
     private fun refreshDriverToolsSummaries() {
@@ -3814,9 +3840,9 @@ class MainActivity : AppCompatActivity() {
         }
         val customCount = listOf(driverToolsRepo.getCustomGaragePhone(), driverToolsRepo.getCustomInsurancePhone()).count { it.isNotBlank() }
         rescueSummaryTv?.text = if (en) {
-            "113/114/115, ETC, expressways + GPS coords" + if (customCount > 0) " ($customCount saved)" else ""
+            "113/114/115, Traffic Police, VETC/ePass + GPS coords" + if (customCount > 0) " ($customCount saved)" else ""
         } else {
-            "113/114/115, VETC/ePass, cao tốc + Tọa độ GPS" + if (customCount > 0) " ($customCount số riêng)" else ""
+            "113/114/115, Cục CSGT, VETC/ePass + Tọa độ GPS" + if (customCount > 0) " ($customCount số riêng)" else ""
         }
         val hasHome = driverToolsRepo.getHomeDestination().isNotBlank()
         val hasWork = driverToolsRepo.getWorkDestination().isNotBlank()
@@ -3834,18 +3860,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupDriverToolsUi() {
-        // 1. Add compact "Im lặng để ngủ" 1-tap pill in Full Player header & Foldable Studio Player top bar
+        // 1. Add crisp moon icon button ("Im lặng để ngủ") in Full Player header & Foldable Studio Player top bar
         val sheetHeaderParent = binding.sheetHeader
-        val quietSheetPill = DriverToolsUiHelper.makeActionPill(
+        val quietSheetBtn = DriverToolsUiHelper.makeQuietIconButton(
             context = this,
-            label = if (isEnglishUi()) "Quiet Sleep" else "Im lặng để ngủ",
             active = driverToolsRepo.isQuietCabinActive(),
-            compact = true
+            english = isEnglishUi(),
+            sizeDp = 32
         ) { toggleQuietCabin() }.apply {
             id = View.generateViewId()
             layoutParams = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                dp(32),
+                dp(32)
             ).apply {
                 endToStart = R.id.btnSheetWaveMode
                 topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
@@ -3853,25 +3879,22 @@ class MainActivity : AppCompatActivity() {
                 marginEnd = dp(6)
             }
         }
-        sheetHeaderParent.addView(quietSheetPill)
-        quietModePillSheet = quietSheetPill
+        sheetHeaderParent.addView(quietSheetBtn)
+        quietModeBtnSheet = quietSheetBtn
 
         val studioTopRow = binding.foldableStage.tvStudioLiveBadge.parent as? LinearLayout
         if (studioTopRow != null) {
-            val quietStudioPill = DriverToolsUiHelper.makeActionPill(
+            val quietStudioBtn = DriverToolsUiHelper.makeQuietIconButton(
                 context = this,
-                label = if (isEnglishUi()) "Quiet Sleep" else "Im lặng để ngủ",
                 active = driverToolsRepo.isQuietCabinActive(),
-                compact = true
+                english = isEnglishUi(),
+                sizeDp = 30
             ) { toggleQuietCabin() }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = dp(4) }
+                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(4) }
             }
             val expandIdx = studioTopRow.indexOfChild(binding.foldableStage.btnStudioExpand).coerceAtLeast(1)
-            studioTopRow.addView(quietStudioPill, expandIdx)
-            quietModePillStudio = quietStudioPill
+            studioTopRow.addView(quietStudioBtn, expandIdx)
+            quietModeBtnStudio = quietStudioBtn
         }
 
         // 2. Insert sleek "Tiện ích Tài xế" card inside Settings Hub (zero new XML IDs in activity_main.xml!)
@@ -4032,8 +4055,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         card.addView(box)
-        val resetIdx = hubInner.indexOfChild(binding.btnResetDefaults)
-        if (resetIdx > 0) hubInner.addView(card, resetIdx) else hubInner.addView(card)
+        // Group Driver Utilities right below the main Settings rows and push Author & Update cleanly to bottom!
+        val authorCard = binding.btnCallAuthor.parent?.parent?.parent as? View
+        val authorIdx = if (authorCard != null) hubInner.indexOfChild(authorCard) else -1
+        val insertIdx = when {
+            authorIdx > 1 -> authorIdx - 1 // right before the weight=1 spacer above Author & Update card
+            authorIdx > 0 -> authorIdx
+            else -> hubInner.indexOfChild(binding.btnResetDefaults).coerceAtLeast(1)
+        }
+        hubInner.addView(card, insertIdx)
         refreshDriverToolsSummaries()
     }
 
@@ -4644,6 +4674,7 @@ class MainActivity : AppCompatActivity() {
             updateCarMiniDisplay(title, subText, player)
             binding.tvSheetTitle.text = title
             binding.tvSheetSub.text = sheetSub
+            styleStudioBadgeDefault(stage.tvStudioLiveBadge)
             stage.tvStudioLiveBadge.text = if (isEnglishUi()) "OFFLINE MUSIC" else "NHẠC OFFLINE"
             stage.tvStudioTitle.text = title
             stage.tvStudioSubtitle.text = sheetSub
@@ -4759,6 +4790,7 @@ class MainActivity : AppCompatActivity() {
             val lastRadioId = repository.getLastStationId()?.takeIf { id -> allStations.any { it.id == id } }
                 ?: repository.resolveStartupStationId(allStations)
             val lastRadio = allStations.firstOrNull { it.id == lastRadioId }
+            styleStudioBadgeDefault(stage.tvStudioLiveBadge)
             stage.tvStudioLiveBadge.text = "PODCAST · ${formatSpeedLabel(repository.getPodcastSpeed())}"
             stage.tvStudioTitle.text = title
             stage.tvStudioSubtitle.text = podSheetSub
@@ -4876,11 +4908,8 @@ class MainActivity : AppCompatActivity() {
         updateCarMiniDisplay(liveTitle, subText, player)
         binding.tvSheetTitle.text = liveTitle
         binding.tvSheetSub.text = sheetSub
-        stage.tvStudioLiveBadge.text = if (player.isPlaying) {
-            if (isEnglishUi()) "LIVE RADIO" else "ĐANG PHÁT TRỰC TIẾP"
-        } else {
-            getString(R.string.sheet_now_playing)
-        }
+        styleStudioBadgeLiveRadio(stage.tvStudioLiveBadge, player.isPlaying)
+        stage.tvStudioLiveBadge.text = if (player.isPlaying) "● LIVE" else "LIVE"
         stage.tvStudioTitle.text = liveTitle
         stage.tvStudioSubtitle.text = sheetSub
         stage.tvFlexTitle.text = liveTitle
@@ -4948,22 +4977,15 @@ class MainActivity : AppCompatActivity() {
         val iconMargin = dp(if (compact) 4 else 8)
         if (::driverToolsRepo.isInitialized) {
             if (!compact) {
-                val quietPill = DriverToolsUiHelper.makeActionPill(
+                val quietBtn = DriverToolsUiHelper.makeQuietIconButton(
                     context = this,
-                    label = if (driverToolsRepo.isQuietCabinActive()) {
-                        if (isEnglishUi()) "Silent ON" else "Đang im lặng"
-                    } else {
-                        if (isEnglishUi()) "Quiet Sleep" else "Im lặng để ngủ"
-                    },
                     active = driverToolsRepo.isQuietCabinActive(),
-                    compact = false
+                    english = isEnglishUi(),
+                    sizeDp = 32
                 ) { toggleQuietCabin() }.apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { marginEnd = dp(6) }
+                    layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(6) }
                 }
-                container.addView(quietPill)
+                container.addView(quietBtn)
             }
             val homeDest = driverToolsRepo.getHomeDestination()
             if (homeDest.isNotBlank()) {

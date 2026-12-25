@@ -62,11 +62,7 @@ object DriverEmergencyCatalog {
         EmergencyContact("Khẩn cấp quốc gia", "National Emergency", "Cấp cứu y tế", "Ambulance", "115", true),
         EmergencyContact("Khẩn cấp quốc gia", "National Emergency", "Cục CSGT (sự cố cao tốc)", "Traffic Police Hotline", "19008099", true),
         EmergencyContact("Thu phí không dừng ETC", "ETC Toll Support", "Tổng đài VETC (phím 1 cứu hộ)", "VETC Hotline (press 1)", "19006010"),
-        EmergencyContact("Thu phí không dừng ETC", "ETC Toll Support", "Tổng đài ePass", "ePass Hotline", "19009080"),
-        EmergencyContact("Điều hành tuyến cao tốc", "Expressway Operations", "TP.HCM – Long Thành – Dầu Giây", "HCMC – Long Thanh – Dau Giay", "02862529191"),
-        EmergencyContact("Điều hành tuyến cao tốc", "Expressway Operations", "Hà Nội – Hải Phòng (QL5B)", "Hanoi – Hai Phong (VIDIFI)", "19006989"),
-        EmergencyContact("Điều hành tuyến cao tốc", "Expressway Operations", "Cầu Giẽ – Ninh Bình (VEC)", "Cau Gie – Ninh Binh (VEC)", "19001838"),
-        EmergencyContact("Điều hành tuyến cao tốc", "Expressway Operations", "Nội Bài – Lào Cai (VEC)", "Noi Bai – Lao Cai (VEC)", "1900545592")
+        EmergencyContact("Thu phí không dừng ETC", "ETC Toll Support", "Tổng đài ePass", "ePass Hotline", "19009080")
     )
 
     val weatherCities: List<WeatherCityPreset> = listOf(

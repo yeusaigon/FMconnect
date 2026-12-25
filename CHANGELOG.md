@@ -1,5 +1,12 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v33.0` (`Build 33` · 2026-12-25)
+- **Tinh chỉnh Giao diện & Dữ liệu theo phản hồi thực tế:**
+  - **Nhãn `● LIVE` màu đỏ trên màn hình ngang:** Thay dòng chữ *"Đang phát trực tiếp"* ở Studio Player bằng huy hiệu `● LIVE` màu đỏ nổi bật.
+  - **Dùng biểu tượng gọn + giải thích khi chạm/giữ:** Thay nút chữ *Toàn màn hình* & *Im lặng để ngủ* bằng 2 icon vector gọn gàng; chạm icon trăng khuyết bật/tắt kèm thông báo giải thích chức năng, nhấn giữ hiện chú thích cho cả 2 nút.
+  - **Sắp xếp lại Hub Cài đặt:** Nhóm **Tiện ích Tài xế** gọn ngay phía trên trong khu vực Cài đặt, đưa thẻ *Phiên bản & Cập nhật* xuống đáy ngay trên *Khôi phục mặc định*.
+  - **Làm sạch Danh bạ Cứu hộ Offline:** Loại bỏ các số điều hành cao tốc thiếu đồng nhất, chỉ giữ 6 đầu số quốc gia/ETC chuẩn xác (`113`, `114`, `115`, `1900 8099`, `1900 6010`, `1900 9080`) cùng 2 ô lưu số Garage & Bảo hiểm riêng của người dùng.
+
 ## `v32.0` (`Build 32` · 2026-12-25)
 - **Bộ 6 Tiện ích Tài xế mới (giữ nguyên màn hình nghe đài gọn sạch):**
   1. **Nút `Im lặng để ngủ` (1 chạm):** Hạ âm lượng phát xuống 50%, bật EQ Night dịu tiếng, tắt tạm mọi giọng đọc thông báo & bật giảm chói ấm; bấm lại tự khôi phục đúng cài đặt trước đó.

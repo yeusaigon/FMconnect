@@ -37,8 +37,10 @@ class DriverToolsTest {
         assertTrue(phones.contains("113"))
         assertTrue(phones.contains("114"))
         assertTrue(phones.contains("115"))
+        assertTrue(phones.contains("19008099"))
         assertTrue(phones.contains("19006010"))
         assertTrue(phones.contains("19009080"))
+        assertEquals(6, phones.size)
         assertEquals("02862529191", DriverEmergencyCatalog.sanitizePhoneForDial("028 6252-9191"))
         assertEquals("hcm", DriverEmergencyCatalog.findCity("unknown").key)
     }

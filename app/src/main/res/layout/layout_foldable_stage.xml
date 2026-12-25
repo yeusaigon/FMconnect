@@ -81,19 +81,16 @@
                             android:layout_height="1dp"
                             android:layout_weight="1" />
 
-                        <com.google.android.material.button.MaterialButton
+                        <ImageButton
                             android:id="@+id/btnStudioExpand"
-                            style="@style/Widget.Material3.Button.TextButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="30dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:paddingHorizontal="10dp"
-                            android:text="@string/studio_expand_full"
-                            android:textColor="@color/fm_text_secondary"
-                            android:textSize="11sp"
-                            app:cornerRadius="15dp" />
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/studio_expand_full"
+                            android:padding="6dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_expand_full"
+                            app:tint="@color/fm_text_secondary" />
                     </LinearLayout>
 
                     <Space
