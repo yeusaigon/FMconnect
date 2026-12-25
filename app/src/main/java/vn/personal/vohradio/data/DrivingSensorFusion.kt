@@ -32,7 +32,7 @@ class DrivingSensorFusion(
     private val appContext = context.applicationContext
     private val sensorManager = appContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val linearAccel: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
-    private val rawAccel: Sensor? = if (linearAccel == null) sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) else null
+    private val rawAccel: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val gravitySensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
     private val gyroSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
 
@@ -54,10 +54,14 @@ class DrivingSensorFusion(
 
     fun start() {
         if (registered || sensorManager == null) return
-        val accelTarget = linearAccel ?: rawAccel ?: return
-        var anyOk = sensorManager.registerListener(this, accelTarget, SensorManager.SENSOR_DELAY_NORMAL)
-        gravitySensor?.let {
-            anyOk = sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) || anyOk
+        val primaryAccel = linearAccel ?: rawAccel ?: return
+        var anyOk = sensorManager.registerListener(this, primaryAccel, SensorManager.SENSOR_DELAY_NORMAL)
+        if (gravitySensor != null) {
+            anyOk = sensorManager.registerListener(this, gravitySensor, SensorManager.SENSOR_DELAY_NORMAL) || anyOk
+        } else if (linearAccel != null && rawAccel != null) {
+            // Even when TYPE_LINEAR_ACCELERATION exists without TYPE_GRAVITY, register raw accelerometer
+            // solely to track gravity tilt/rotation lockout accurately on budget devices.
+            anyOk = sensorManager.registerListener(this, rawAccel, SensorManager.SENSOR_DELAY_NORMAL) || anyOk
         }
         gyroSensor?.let {
             anyOk = sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) || anyOk
@@ -71,6 +75,13 @@ class DrivingSensorFusion(
             sensorManager.unregisterListener(this)
         } catch (_: Throwable) { }
         registered = false
+        movingNow = false
+        motionSinceMs = 0L
+        stillSinceMs = 0L
+        brakeStreakCount = 0
+        brakeStreakStartMs = 0L
+        hasEstGravity = false
+        hasStableGravity = false
     }
 
     fun snapshot(): HardwareSensorSnapshot {
@@ -86,7 +97,7 @@ class DrivingSensorFusion(
         val tempTenths = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 320) ?: 320
         val tempC = tempTenths / 10f
         val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-        val hasRealBattery = present && level >= 0 && tempTenths > 50
+        val hasRealBattery = present && level >= 0 && tempTenths in 50..800
         val now = System.currentTimeMillis()
         val recentHarsh = harshBrakeAtMs > 0L && (now - harshBrakeAtMs) <= 20_000L
 
@@ -173,6 +184,8 @@ class DrivingSensorFusion(
             if (gravitySensor == null) {
                 trackGravityShift(estGravity[0], estGravity[1], estGravity[2], now)
             }
+            // If TYPE_LINEAR_ACCELERATION is also active, only use rawAccel for gravity tilt tracking
+            if (linearAccel != null) return
             linX = v[0] - estGravity[0]
             linY = v[1] - estGravity[1]
             linZ = v[2] - estGravity[2]

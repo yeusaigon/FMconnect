@@ -360,9 +360,13 @@ class MainActivity : AppCompatActivity() {
                     orderAdapter.replaceItems(allStations)
                     ArtworkGenerator.clearCache()
                     applySavedNightMode(repository.getUiTheme())
+                    applySavedAppLanguage(repository.getAppLanguage())
                     applyWallpaperTheme()
                     applyVisualizerStyle(repository.getVisualizerStyle())
                     applyNightDimmerUi()
+                    renderPodcastChannelGrid()
+                    renderPodcastCatalogManager()
+                    rebuildStartupStationOptions()
                     refreshDriverAppsDock()
                     applyResponsiveLayout()
                     sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
@@ -420,8 +424,15 @@ class MainActivity : AppCompatActivity() {
         applySystemBarInsets()
 
         allStations = repository.loadConfig().stations
-        // Keep phones portrait-locked as requested, allow rotation on tablets/foldables (sw600dp+)
-        if (resources.configuration.smallestScreenWidthDp >= 600) {
+        // Keep handheld phones portrait-locked; unlock rotation on tablets/foldables (sw600dp+),
+        // car head-units (including 1024x600/1280x720 sw400dp-480dp), and wide landscape AI boxes
+        val initialEnv = currentDeviceEnvironment(null)
+        val allowFullOrientation = resources.configuration.smallestScreenWidthDp >= 600 ||
+            isCarUiMode() ||
+            initialEnv.mode == DeviceRunMode.DIRECT_HEAD_UNIT ||
+            (resources.configuration.screenWidthDp > resources.configuration.screenHeightDp &&
+                resources.configuration.screenWidthDp >= 600)
+        if (allowFullOrientation) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         }
         greetingPlayedThisLaunch = savedInstanceState?.getBoolean(STATE_GREETING_DONE, false) ?: false
@@ -479,7 +490,16 @@ class MainActivity : AppCompatActivity() {
             onTelemetry = { snap -> runOnUiThread { renderGpsTelemetry(snap) } },
             onOverLimitAlert = { kmh, limit ->
                 runOnUiThread {
-                    Toast.makeText(this, "⚠️ Đang chạy $kmh km/h (vượt ngưỡng $limit km/h)", Toast.LENGTH_SHORT).show()
+                    val env = currentDeviceEnvironment()
+                    if (env.mode == DeviceRunMode.ANDROID_AUTO_PROJECTION) return@runOnUiThread
+                    if (!repository.isSmartScenariosEnabled()) {
+                        val msg = if (isEnglishUi()) {
+                            "Speed $kmh km/h exceeded $limit km/h limit"
+                        } else {
+                            "⚠️ Đang chạy $kmh km/h (vượt ngưỡng $limit km/h)"
+                        }
+                        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                    }
                 }
             },
             onHighwayModeChanged = { isHighway ->
@@ -669,6 +689,13 @@ class MainActivity : AppCompatActivity() {
             carBarLp.marginEnd = safeRight + dp(10)
             carBarLp.bottomMargin = lastBottomInsetPx + dp(6)
             binding.carUnifiedBar.root.layoutParams = carBarLp
+        }
+        val scenarioLp = binding.smartScenarioBanner.root.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+        if (scenarioLp != null) {
+            scenarioLp.topMargin = lastTopInsetPx + dp(8)
+            scenarioLp.marginStart = safeLeft + dp(12)
+            scenarioLp.marginEnd = safeRight + dp(12)
+            binding.smartScenarioBanner.root.layoutParams = scenarioLp
         }
         binding.bottomNav.setPadding(safeLeft, 0, safeRight, lastBottomInsetPx)
         updateCarDockStatusHint()
@@ -918,16 +945,16 @@ class MainActivity : AppCompatActivity() {
             if (w <= 0 || h <= 0) return@post
 
             if (isCarLandscape()) {
-                val availH = (h - lastTopInsetPx - lastBottomInsetPx).coerceAtLeast(dp(320))
-                val vnCoverH = (availH * 0.17f).toInt().coerceIn(dp(80), dp(110))
+                val availH = (h - lastTopInsetPx - lastBottomInsetPx).coerceAtLeast(dp(300))
+                val vnCoverH = (availH * 0.17f).toInt().coerceIn(dp(66), dp(110))
                 val carHomeH = binding.carHomeContainer.root.height
-                    .takeIf { it > dp(200) }
+                    .takeIf { it > dp(180) }
                     ?: (availH - dp(114))
                 val lowerAvail = carHomeH - dp(30) - (vnCoverH + dp(7)) - dp(14)
-                val bodyH = (lowerAvail - dp(38)).coerceAtLeast(dp(198))
+                val bodyH = (lowerAvail - dp(38)).coerceAtLeast(dp(166))
                 val syncedBody = minOf(bodyH, dp(312))
-                val intlCardH = ((syncedBody - dp(12)) / 2).coerceIn(dp(92), dp(150))
-                val podCardH = ((intlCardH * 2 + dp(12) - dp(18)) / 3).coerceIn(dp(64), dp(98))
+                val intlCardH = ((syncedBody - dp(12)) / 2).coerceIn(dp(76), dp(150))
+                val podCardH = ((intlCardH * 2 + dp(12) - dp(18)) / 3).coerceIn(dp(52), dp(98))
                 stationAdapter.setCoverHeightPx(vnCoverH)
                 intlStationAdapter.setCarLandscapeMode(true, intlCardH)
                 if (podCardH != carPodcastCardHeightPx) {
@@ -1347,6 +1374,9 @@ class MainActivity : AppCompatActivity() {
                 if (allTracks.isEmpty() && musicRepository.hasAudioPermission()) {
                     rescanMusicAndNotify(silent = true)
                 }
+                mainHandler.postDelayed({
+                    if (activeTabId == R.id.nav_music) evaluateLiveScenariosNow()
+                }, 1_200L)
                 binding.pageMusic
             }
             else -> {
@@ -2795,12 +2825,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopSpeedHud() {
         speedMonitor?.stop()
+        RadioPlaybackService.liveVehicleGpsMoving = false
         binding.tvHomeGpsChip.visibility = View.GONE
         binding.sheetGpsRow.visibility = View.GONE
     }
 
     private fun renderGpsTelemetry(snap: GpsTelemetrySnapshot) {
         lastGpsSnapshot = snap
+        RadioPlaybackService.liveVehicleGpsMoving = snap.kmh >= 12 || snap.isSlowUrbanTraffic
         val speedTxt = "${snap.kmh} km/h"
         val colorRes = if (snap.overLimit) Color.parseColor("#FF453A") else ContextCompat.getColor(this, R.color.fm_accent_cyan)
         binding.tvHomeGpsChip.text = speedTxt
@@ -3187,6 +3219,10 @@ class MainActivity : AppCompatActivity() {
                 streamErrorCount = 0
             }
             syncUi(player)
+        }
+
+        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+            streamErrorCount = 0
         }
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -4268,6 +4304,7 @@ class MainActivity : AppCompatActivity() {
             hasLocationPermission = hasLocPerm,
             speedHudEnabled = repository.isSpeedHudEnabled(),
             highwayBoostEnabled = repository.isHighwayAutoVoiceBoostEnabled(),
+            isEqManualOff = repository.getAudioEqPreset() == AudioEnhancerManager.PRESET_OFF,
             offlineFallbackEnabled = repository.isOfflineMusicFallbackEnabled(),
             switchedToOfflineByRescue = RadioPlaybackService.liveSwitchedToOfflineByRescue,
             radioBackMode = repository.getRadioBackMode(),
@@ -4363,6 +4400,10 @@ class MainActivity : AppCompatActivity() {
             ScenarioAction.OPEN_THEME_SETTINGS -> {
                 binding.bottomNav.selectedItemId = R.id.nav_settings
                 showSettingsSubPage(SUB_THEME, animate = true)
+            }
+            ScenarioAction.OPEN_VOICE_SETTINGS -> {
+                binding.bottomNav.selectedItemId = R.id.nav_settings
+                showSettingsSubPage(SUB_VOICE, animate = true)
             }
             ScenarioAction.SWITCH_TO_910 -> {
                 sendServiceCommand(RadioPlaybackService.CMD_PLAY_STATION_ID, Bundle().apply {

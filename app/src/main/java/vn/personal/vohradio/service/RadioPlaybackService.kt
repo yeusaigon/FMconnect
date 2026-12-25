@@ -6,12 +6,17 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -50,6 +55,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import vn.personal.vohradio.R
 import vn.personal.vohradio.data.DeviceEnvironmentDetector
+import vn.personal.vohradio.data.DeviceRunMode
 import vn.personal.vohradio.data.InternationalCatalog
 import vn.personal.vohradio.data.LocalMusicRepository
 import vn.personal.vohradio.data.LocalTrack
@@ -263,7 +269,9 @@ class RadioPlaybackService : MediaLibraryService() {
                     nextRestPromptMs = thresholdMin * 60_000L
                 }
                 if (thresholdMin > 0 && continuousDriveMs >= nextRestPromptMs) {
-                    voicePlayer.playRestReminder(repository.getVoiceId(), thresholdMin)
+                    if (isRealDrivingContextForVoiceRest()) {
+                        voicePlayer.playRestReminder(repository.getVoiceId(), thresholdMin)
+                    }
                     // Gentle follow-up every 30 minutes if still driving non-stop
                     nextRestPromptMs = continuousDriveMs + 30 * 60_000L
                 }
@@ -565,6 +573,25 @@ class RadioPlaybackService : MediaLibraryService() {
         }
     }
 
+    private fun isRealDrivingContextForVoiceRest(): Boolean {
+        if (isAndroidAutoConnected || liveBtCarConnected || liveVehicleGpsMoving) return true
+        val battIntent = try {
+            applicationContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        } catch (_: Throwable) {
+            null
+        }
+        val present = battIntent?.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true) ?: true
+        val level = battIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val tempTenths = battIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 320) ?: 320
+        val hasRealBattery = present && level >= 0 && tempTenths in 50..800
+        val env = DeviceEnvironmentDetector.detect(
+            context = this,
+            hasRealBattery = hasRealBattery,
+            isAndroidAutoSessionConnected = isAndroidAutoConnected
+        )
+        return env.mode != DeviceRunMode.STANDALONE_PHONE
+    }
+
     private fun ensureWidgetForegroundNotification() {
         val channelId = "default_channel_id"
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -594,13 +621,19 @@ class RadioPlaybackService : MediaLibraryService() {
             .setSilent(true)
             .build()
         try {
-            startForeground(1001, notif)
+            val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            } else {
+                0
+            }
+            ServiceCompat.startForeground(this, 1001, notif, fgType)
         } catch (_: Exception) { }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val act = intent?.action
         if (act == ACTION_BT_CAR_CONNECTED) {
+            liveBtCarConnected = true
             ensureWidgetForegroundNotification()
             val target = repository.resolveStartupStationId(stations) ?: resolveLastRadioStationId()
             if (target != null) switchToRadioQueue(target)
@@ -608,6 +641,7 @@ class RadioPlaybackService : MediaLibraryService() {
             return super.onStartCommand(intent, flags, startId)
         }
         if (act == ACTION_BT_CAR_DISCONNECTED) {
+            liveBtCarConnected = false
             persistCurrentMediaPosition()
             userWantsPlayback = false
             if (::player.isInitialized && player.isPlaying) {
@@ -2100,6 +2134,8 @@ class RadioPlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         isAndroidAutoConnected = false
+        liveBtCarConnected = false
+        liveVehicleGpsMoving = false
         liveContinuousDriveMinutes = 0
         liveSwitchedToOfflineByRescue = false
         liveUserWantsPlayback = false
@@ -2123,6 +2159,10 @@ class RadioPlaybackService : MediaLibraryService() {
     companion object {
         @Volatile
         var isAndroidAutoConnected: Boolean = false
+        @Volatile
+        var liveBtCarConnected: Boolean = false
+        @Volatile
+        var liveVehicleGpsMoving: Boolean = false
         @Volatile
         var liveContinuousDriveMinutes: Int = 0
         @Volatile

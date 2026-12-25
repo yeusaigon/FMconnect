@@ -20,6 +20,7 @@ enum class ScenarioAction {
     OPEN_BLUETOOTH_SETTINGS,
     OPEN_PODCAST_SETTINGS,
     OPEN_THEME_SETTINGS,
+    OPEN_VOICE_SETTINGS,
     OPEN_PLAYBACK_SETTINGS,
     SWITCH_TO_910,
     SWITCH_TO_MUSIC,
@@ -126,6 +127,7 @@ data class LiveScenarioContext(
     val hasLocationPermission: Boolean = true,
     val speedHudEnabled: Boolean = false,
     val highwayBoostEnabled: Boolean = true,
+    val isEqManualOff: Boolean = true,
     val offlineFallbackEnabled: Boolean = true,
     val switchedToOfflineByRescue: Boolean = false,
     val radioBackMode: String = "voice",
@@ -466,7 +468,7 @@ object SmartScenarioEngine {
         SmartScenario("S059", ScenarioCategory.BLUETOOTH_AUDIO, "Âm lượng đọc tên kênh đang để rất thấp", "Voice Announcer Volume Very Low",
             "Giọng đọc đang bật nhưng âm lượng ≤ 15% — tăng lên 50% để nghe rõ trên xe.",
             "Voice prompts are on at <= 15% volume — consider 50% for cabin clarity.",
-            ScenarioAction.OPEN_PLAYBACK_SETTINGS, "Chỉnh âm", "Adjust", 60, 7 * DAY,
+            ScenarioAction.OPEN_VOICE_SETTINGS, "Chỉnh âm", "Adjust", 60, 7 * DAY,
             ScenarioTriggerKind.LIVE_CONTEXT, SmartScenario.MODE_HEAD_UNIT_ONLY, allowWhileMoving = false),
         SmartScenario("S060", ScenarioCategory.BLUETOOTH_AUDIO, "Tự dừng khi có cuộc gọi đến & phát lại", "Phone Call Audio Interruption Guard",
             "Cuộc gọi đến tự động nhường âm thanh hoàn toàn và phát tiếp sau khi cúp máy.",
@@ -774,7 +776,7 @@ object SmartScenarioEngine {
                 ctx.deviceMode != DeviceRunMode.ANDROID_AUTO_PROJECTION
             ) {
                 triggeredIds.add("S002")
-            } else if (ctx.offlineSeconds >= 6) {
+            } else if (ctx.offlineSeconds >= 6 && !ctx.isPhantomNetwork) {
                 when {
                     ctx.switchedToOfflineByRescue && ctx.isPlayingLocalMusic -> {
                         if (ctx.deviceMode != DeviceRunMode.ANDROID_AUTO_PROJECTION) {
@@ -829,7 +831,7 @@ object SmartScenarioEngine {
 
         // --- B. VERIFIED IN-MOTION DRIVING ASSISTS ---
         if (gpsRoadActive && ctx.deviceMode != DeviceRunMode.ANDROID_AUTO_PROJECTION) {
-            if (gpsCruising && ctx.isHighway && ctx.speedKmh >= 75 && ctx.highwayBoostEnabled) {
+            if (gpsCruising && ctx.isHighway && ctx.speedKmh >= 75 && ctx.highwayBoostEnabled && ctx.isEqManualOff) {
                 triggeredIds.add("S012")
             }
             if (gpsCruising && ctx.isDarkAmbient && !ctx.isNightDimEnabled) {

@@ -26,7 +26,7 @@ object ConfigBackupHelper {
 
         val prefsObj = JSONObject()
         for ((k, v) in radioPrefs.all) {
-            if (k == "sleep_timer_min" || k == "sleep_timer_end_at_ms" || k == "last_greeted_date") continue
+            if (isTransientPrefKey(k)) continue
             when (v) {
                 is Boolean -> prefsObj.put(k, JSONObject().put("t", "b").put("v", v))
                 is Int -> prefsObj.put(k, JSONObject().put("t", "i").put("v", v))
@@ -61,6 +61,7 @@ object ConfigBackupHelper {
             val keys = prefsObj.keys()
             while (keys.hasNext()) {
                 val k = keys.next()
+                if (isTransientPrefKey(k)) continue
                 val entry = prefsObj.optJSONObject(k) ?: continue
                 when (entry.optString("t")) {
                     "b" -> editor.putBoolean(k, entry.optBoolean("v"))
@@ -100,4 +101,16 @@ object ConfigBackupHelper {
             false
         }
     }
+
+    private fun isTransientPrefKey(key: String): Boolean =
+        key == "sleep_timer_min" ||
+            key == "sleep_timer_end_at_ms" ||
+            key == "last_greeted_date" ||
+            key == "last_sync_time" ||
+            key == "sc_last_any_ms" ||
+            key == "last_local_track_id" ||
+            key == "last_local_pos_ms" ||
+            key.startsWith("sc_last_ms_") ||
+            key.startsWith("stream_url_") ||
+            key.startsWith("program_")
 }

@@ -6,11 +6,11 @@
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="12dp"
     android:layout_marginTop="8dp"
-    android:elevation="16dp"
+    android:elevation="28dp"
     android:visibility="gone"
     app:cardBackgroundColor="@color/fm_mini_bg"
     app:cardCornerRadius="16dp"
-    app:cardElevation="6dp"
+    app:cardElevation="28dp"
     app:strokeColor="@color/fm_accent_cyan"
     app:strokeWidth="1.2dp">
 

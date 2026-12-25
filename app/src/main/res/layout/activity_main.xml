@@ -39,16 +39,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- Context-Aware Smart Scenario Notification Banner (non-blocking, auto-dismiss) -->
-    <include
-        android:id="@+id/smartScenarioBanner"
-        layout="@layout/layout_smart_scenario_banner"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
     <!-- PAGE 1: RADIO (Ultra-clean Home) -->
     <LinearLayout
         android:id="@+id/pageHome"
@@ -4476,6 +4466,16 @@
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>
+
+    <!-- Context-Aware Smart Scenario Notification Banner (floats cleanly above all tabs & Full Player) -->
+    <include
+        android:id="@+id/smartScenarioBanner"
+        layout="@layout/layout_smart_scenario_banner"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
     <!-- BRANDED SPLASH OVERLAY -->
     <FrameLayout

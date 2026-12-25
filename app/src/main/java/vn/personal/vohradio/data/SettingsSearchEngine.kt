@@ -132,7 +132,7 @@ object SettingsSearchEngine {
 
         // Channels & Smart Routines
         SettingsSearchItem(
-            "startup_station", SUB_ORDER, "spinnerStartupStation",
+            "startup_station", SUB_ORDER, "chipGroupStartup",
             "Kênh phát mặc định khi mở app", "Default Startup Station",
             "Phát lại kênh gần nhất hoặc chọn 1 đài cố định", "Resume last station or pin a startup channel",
             "kenh mac dinh khoi dong mo app startup station default channel"

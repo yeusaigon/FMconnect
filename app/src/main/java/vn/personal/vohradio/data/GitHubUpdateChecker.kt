@@ -15,11 +15,18 @@ data class GitHubReleaseInfo(
     val apkDownloadUrl: String?
 )
 
+/**
+ * 2-tier GitHub Releases update checker built for Vietnam 4G mobile CGNAT resilience:
+ * - Tier 1: GitHub REST API (`releases/latest`) for rich release notes + asset download URL.
+ * - Tier 2 Fallback: GitHub Web Redirect (`github.com/.../releases/latest` -> `/tag/<tag>` + `expanded_assets/<tag>`)
+ *   which bypasses the 60 req/hr unauthenticated REST API rate limit on shared carrier IPs!
+ */
 object GitHubUpdateChecker {
 
     const val REPO_URL = "https://github.com/yeusaigon/FMconnect"
     const val RELEASES_URL = "$REPO_URL/releases/latest"
     private const val API_LATEST_URL = "https://api.github.com/repos/yeusaigon/FMconnect/releases/latest"
+    private const val EXPANDED_ASSETS_PREFIX = "$REPO_URL/releases/expanded_assets/"
     private const val PREFS_NAME = "fm_connect_updates"
     private const val KEY_LAST_CHECK_MS = "last_check_ms"
     private const val KEY_SKIPPED_TAG = "skipped_tag"
@@ -46,34 +53,92 @@ object GitHubUpdateChecker {
         }
         if (!isNetworkAvailable(context)) return CheckResult.Error
 
+        val release = fetchViaRestApi(currentVersionName)
+            ?: fetchViaWebRedirectFallback(currentVersionName)
+            ?: return CheckResult.Error
+
+        prefs.edit().putLong(KEY_LAST_CHECK_MS, now).apply()
+
+        if (!isNewerVersion(release.tagName, currentVersionName, currentVersionCode)) {
+            return CheckResult.UpToDate
+        }
+        if (!manual && prefs.getString(KEY_SKIPPED_TAG, null) == release.tagName) {
+            return CheckResult.SkippedOrThrottled
+        }
+        return CheckResult.UpdateAvailable(release)
+    }
+
+    private fun fetchViaRestApi(currentVersionName: String): GitHubReleaseInfo? {
+        var conn: HttpURLConnection? = null
         return try {
-            val conn = (URL(API_LATEST_URL).openConnection() as HttpURLConnection).apply {
+            conn = (URL(API_LATEST_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 5_000
-                readTimeout = 5_000
+                connectTimeout = 8_000
+                readTimeout = 8_000
+                useCaches = false
                 setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("User-Agent", "FMConnectAuto/$currentVersionName (Android)")
+            }
+            if (conn.responseCode !in 200..299) return null
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            parseReleaseJson(body)
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun fetchViaWebRedirectFallback(currentVersionName: String): GitHubReleaseInfo? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(RELEASES_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = false
+                connectTimeout = 8_000
+                readTimeout = 8_000
+                useCaches = false
                 setRequestProperty("User-Agent", "FMConnectAuto/$currentVersionName (Android)")
             }
             val code = conn.responseCode
-            if (code !in 200..299) {
-                conn.disconnect()
-                return CheckResult.Error
-            }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
+            val location = conn.getHeaderField("Location").orEmpty()
+            val tag = extractTagFromRedirectUrl(location)
+                ?: if (code in 200..299) extractTagFromRedirectUrl(conn.url?.toString().orEmpty()) else null
+            if (tag.isNullOrBlank()) return null
 
-            prefs.edit().putLong(KEY_LAST_CHECK_MS, now).apply()
-            val release = parseReleaseJson(body) ?: return CheckResult.Error
-
-            if (!isNewerVersion(release.tagName, currentVersionName, currentVersionCode)) {
-                return CheckResult.UpToDate
-            }
-            if (!manual && prefs.getString(KEY_SKIPPED_TAG, null) == release.tagName) {
-                return CheckResult.SkippedOrThrottled
-            }
-            CheckResult.UpdateAvailable(release)
+            val apkUrl = fetchApkUrlFromExpandedAssets(tag, currentVersionName)
+            GitHubReleaseInfo(
+                tagName = tag,
+                title = "FM Connect $tag",
+                notes = "Bản phát hành mới $tag đã sẵn sàng trên GitHub Releases.",
+                htmlUrl = "$REPO_URL/releases/tag/$tag",
+                apkDownloadUrl = apkUrl
+            )
         } catch (_: Exception) {
-            CheckResult.Error
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun fetchApkUrlFromExpandedAssets(tag: String, currentVersionName: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL("$EXPANDED_ASSETS_PREFIX$tag").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8_000
+                readTimeout = 8_000
+                useCaches = false
+                setRequestProperty("User-Agent", "FMConnectAuto/$currentVersionName (Android)")
+            }
+            if (conn.responseCode !in 200..299) return null
+            val html = conn.inputStream.bufferedReader().use { it.readText() }
+            extractApkDownloadUrlFromAssetsHtml(html)
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
         }
     }
 
@@ -82,6 +147,18 @@ object GitHubUpdateChecker {
             .edit()
             .putString(KEY_SKIPPED_TAG, tagName)
             .apply()
+    }
+
+    internal fun extractTagFromRedirectUrl(url: String): String? {
+        val m = Regex("""/releases/tag/([^/?#\s]+)""").find(url) ?: return null
+        return m.groupValues[1].trim().takeIf { it.isNotEmpty() }
+    }
+
+    internal fun extractApkDownloadUrlFromAssetsHtml(html: String): String? {
+        val m = Regex("""href="([^"]+/releases/download/[^"]+\.apk)"""", RegexOption.IGNORE_CASE).find(html)
+            ?: return null
+        val path = m.groupValues[1].trim()
+        return if (path.startsWith("http", ignoreCase = true)) path else "https://github.com$path"
     }
 
     internal fun parseReleaseJson(jsonText: String): GitHubReleaseInfo? {

@@ -1,6 +1,8 @@
 package vn.personal.vohradio.data
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -8,18 +10,38 @@ class GitHubUpdateCheckerTest {
 
     @Test
     fun isNewerVersion_handlesSemverAndBuildTags() {
-        assertTrue(GitHubUpdateChecker.isNewerVersion("v1.26.0", "1.25.0", 26L))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("v1.27.0", "1.25.0", 26L))
         assertTrue(GitHubUpdateChecker.isNewerVersion("1.25.1", "1.25.0", 26L))
-        assertFalse(GitHubUpdateChecker.isNewerVersion("v1.25.0", "1.25.0", 26L))
+        assertFalse(GitHubUpdateChecker.isNewerVersion("v1.27.0", "1.27.0", 28L))
         assertFalse(GitHubUpdateChecker.isNewerVersion("v1.24.0", "1.25.0", 26L))
-        assertTrue(GitHubUpdateChecker.isNewerVersion("v27", "1.25.0", 26L))
-        assertFalse(GitHubUpdateChecker.isNewerVersion("v26", "1.25.0", 26L))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("v29", "1.27.0", 28L))
+        assertFalse(GitHubUpdateChecker.isNewerVersion("v28", "1.27.0", 28L))
     }
 
     @Test
     fun isNewerVersion_handlesSuffixAndInvalidTags() {
-        assertTrue(GitHubUpdateChecker.isNewerVersion("v1.26.0-hotfix", "1.25.0", 26L))
-        assertFalse(GitHubUpdateChecker.isNewerVersion("", "1.25.0", 26L))
-        assertFalse(GitHubUpdateChecker.isNewerVersion("release-latest", "1.25.0", 26L))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("v1.27.1-hotfix", "1.27.0", 28L))
+        assertFalse(GitHubUpdateChecker.isNewerVersion("", "1.27.0", 28L))
+        assertFalse(GitHubUpdateChecker.isNewerVersion("release-latest", "1.27.0", 28L))
+    }
+
+    @Test
+    fun webRedirectFallback_extractsTagAndApkDownloadUrlCleanly() {
+        assertEquals(
+            "v1.27.0",
+            GitHubUpdateChecker.extractTagFromRedirectUrl("https://github.com/yeusaigon/FMconnect/releases/tag/v1.27.0")
+        )
+        assertNull(GitHubUpdateChecker.extractTagFromRedirectUrl("https://github.com/yeusaigon/FMconnect/releases"))
+
+        val sampleAssetsHtml = """
+            <ul>
+              <li><a href="/yeusaigon/FMconnect/releases/download/v1.27.0/FM-Connect_2026-12-24_v28_release.apk">APK</a></li>
+            </ul>
+        """.trimIndent()
+        assertEquals(
+            "https://github.com/yeusaigon/FMconnect/releases/download/v1.27.0/FM-Connect_2026-12-24_v28_release.apk",
+            GitHubUpdateChecker.extractApkDownloadUrlFromAssetsHtml(sampleAssetsHtml)
+        )
+        assertNull(GitHubUpdateChecker.extractApkDownloadUrlFromAssetsHtml("<a href=\"/source.tar.gz\">src</a>"))
     }
 }
