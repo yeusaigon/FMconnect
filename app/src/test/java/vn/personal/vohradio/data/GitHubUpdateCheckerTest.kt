@@ -19,6 +19,16 @@ class GitHubUpdateCheckerTest {
     }
 
     @Test
+    fun isNewerVersion_handlesUnifiedV30MigrationCleanly() {
+        assertTrue(GitHubUpdateChecker.isNewerVersion("v30.0", "1.27.1", 29L))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("v30.0", "1.25.0", 26L))
+        assertFalse(GitHubUpdateChecker.isNewerVersion("v30.0", "30.0", 30L))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("v30.1", "30.0", 30L))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("v31.0", "30.0", 30L))
+        assertFalse(GitHubUpdateChecker.isNewerVersion("v1.27.1", "30.0", 30L))
+    }
+
+    @Test
     fun isNewerVersion_handlesSuffixAndInvalidTags() {
         assertTrue(GitHubUpdateChecker.isNewerVersion("v1.27.1-hotfix", "1.27.0", 28L))
         assertFalse(GitHubUpdateChecker.isNewerVersion("", "1.27.0", 28L))

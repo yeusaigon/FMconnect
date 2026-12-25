@@ -1,5 +1,14 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v30.0` (`Build 30` · 2026-12-25)
+- **Thống nhất đánh số phiên bản:** Từ bản này, số hiển thị khớp trực tiếp số bản dựng (`v30.0 · Build 30`) để người dùng dễ theo dõi cập nhật.
+- **Giao diện Màn hình Gập & Máy tính bảng (Jetpack WindowManager):**
+  - **Mở bung 2 khung (Dual-Pane):** Thanh điều hướng dọc bên trái (`Navigation Rail`), danh sách đài/nhạc bên trái, **Live Studio Player** luôn hiện bên phải kèm sóng âm cạnh đáy và tự chừa rãnh an toàn tránh nếp gấp bản lề dọc.
+  - **Cài đặt 2 cột Master-Detail:** Khi mở bung màn hình ở tab *Cài đặt*, danh mục + thanh tìm kiếm giữ cố định bên trái, toàn bộ tùy chỉnh hiển thị trực tiếp bên phải.
+  - **Chế độ Gập chữ L (Flex Tabletop Mode):** Tự kích hoạt khi gập nửa góc ngang trên Z Fold / Z Flip — nửa trên hiện bìa lớn, tốc độ GPS & sóng âm; nửa dưới là bảng cảm ứng phẳng có 6 nút đài VN 1 chạm và cụm điều khiển lớn.
+- **Chế độ Điện thoại Xoay ngang (Car Vent Mount):** Cho phép xoay ngang mượt không ngắt nhạc (`configChanges`) với thanh điều hướng gọn bên trái và trình phát mini bên phải; có sẵn 3 công tắc bật/tắt độc lập trong *Giao diện* và bổ sung vào từ điển tìm kiếm cài đặt (`46` mục) + *Hướng dẫn sử dụng*.
+- **Bảo toàn 100% đầu Android ô tô & Vá lỗi đóng Player lớn:** Cô lập hoàn toàn chế độ Cockpit 18 kênh của đầu Android ô tô khỏi logic màn hình gập; khắc phục lỗi cảm biến/hẹn giờ vô tình dừng khi thu gọn Player toàn màn hình.
+
 ## `v1.27.1` (`versionCode 29` · 2026-12-25)
 - **Kiểm toán ổn định & Chính xác 100 kịch bản theo 3 môi trường:**
   - Nâng cấp banner thông báo nổi rõ trên cả **Player toàn màn hình** (`elevation="28dp"`) và tự chừa vùng an toàn tai thỏ + thanh dock đầu xe.

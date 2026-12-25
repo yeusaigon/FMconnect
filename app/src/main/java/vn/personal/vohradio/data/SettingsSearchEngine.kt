@@ -129,6 +129,24 @@ object SettingsSearchEngine {
             "Tự động chừa lề cho thanh điều hướng trái/phải xe", "Safe padding for car launcher left or right dock",
             "dau xe auto dock le mep trai phai che giao dien head unit margin"
         ),
+        SettingsSearchItem(
+            "foldable_dual_pane", SUB_THEME, "switchFoldableDualPane",
+            "Màn hình Gập 2 khung (Dual-Pane)", "Foldable & Tablet Dual-Pane Layout",
+            "Tránh nếp gập giữa, chọn kênh trái & phát nhạc phải tức thì", "Hinge-aware split screen with channel list left & live studio player right",
+            "man hinh gap z fold pixel fold dual pane 2 khung nep gap tablet"
+        ),
+        SettingsSearchItem(
+            "foldable_flex_mode", SUB_THEME, "switchFoldableFlexMode",
+            "Chế độ Gập chữ L đặt bàn (Flex Mode)", "Foldable L-Shape Flex Tabletop Mode",
+            "Nửa trên hiện bìa lớn + GPS, nửa dưới bàn bấm 6 đài nhanh", "Top half display stage with bottom flat tactile preset console",
+            "gap chu l flex tabletop dat ban tap lo half opened ban le ngang"
+        ),
+        SettingsSearchItem(
+            "phone_landscape", SUB_THEME, "switchPhoneLandscape",
+            "Cho phép xoay ngang điện thoại", "Allow Phone Landscape Rotation",
+            "Tự chuyển Navigation Rail & bố cục CarPlay mini khi xoay ngang", "Use side Navigation Rail & compact cockpit when phone is mounted horizontally",
+            "xoay ngang dien thoai landscape kep cua gio car mount rotate"
+        ),
 
         // Channels & Smart Routines
         SettingsSearchItem(

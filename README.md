@@ -1,9 +1,9 @@
 # FM Connect
 
-**Ứng dụng nghe Radio Việt Nam, Radio Quốc tế 24/7, Podcast Tiếng Việt và Nhạc Offline** tối ưu chuyên biệt cho **Điện thoại Android**, **Android Auto (Wi-Fi / USB)** và **Màn hình ngang đầu Android ô tô**.
+**Ứng dụng nghe Radio Việt Nam, Radio Quốc tế 24/7, Podcast Tiếng Việt và Nhạc Offline** tối ưu chuyên biệt cho **Điện thoại Android**, **Điện thoại Màn hình Gập (Z Fold / Z Flip / Pixel Fold)**, **Điện thoại xoay ngang**, **Android Auto (Wi-Fi / USB)** và **Màn hình ngang đầu Android ô tô**.
 
 🌐 **Ngôn ngữ / Language:** **Tiếng Việt** | [English](README.en.md)  
-📦 **Phiên bản mới nhất:** `v1.27.1` (`versionCode 29`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
+📦 **Phiên bản mới nhất:** `v30.0` (`Build 30`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
 ⬇️ **Tải bản cài đặt APK:** [GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest) · 📜 [Lịch sử phiên bản](CHANGELOG.md)
 
 ---
@@ -32,10 +32,12 @@
 
 ## 2. Tính năng nổi bật
 
-- **Giao diện thích ứng 3 môi trường:**
-  - **Điện thoại dọc:** Lưới `3×2` đài VN, dải vuốt ngang Quốc tế, danh sách Podcast kiểu Spotify, Player lớn với bìa lớn & hiệu ứng **Cực quang AI / Cột phổ / Vòng hạt** ở cạnh đáy.
-  - **Đầu Android ô tô (màn hình ngang):** Tự động chuyển sang bố cục Cockpit hiển thị trọn **18/18 kênh trên 1 màn hình** (`6×1` VN + `3×2` Quốc tế + `2×3` Podcast), gộp thanh điều hướng & Mini Player, cụm **shortcut ứng dụng lái xe** (Maps, Spotify...) ngay trên header và tự chừa mép thanh dock hệ thống.
-  - **Android Auto (Wi-Fi / USB):** Hỗ trợ chuẩn `MediaLibraryService` với cây thư mục Radio VN, Quốc tế, Podcast và Nhạc Offline.
+- **Giao diện thích ứng 5 tư thế màn hình (Jetpack WindowManager):**
+  - **Điện thoại gập mở bung (Dual-Pane & Tablet):** Thanh điều hướng dọc bên trái (`Navigation Rail`), danh sách đài/nhạc bên trái và **Live Studio Player** luôn mở bên phải, tự chừa rãnh an toàn tránh nếp gấp vật lý. Ở tab *Cài đặt*, tách **2 cột Master-Detail** (Danh mục trái · Tùy chỉnh phải).
+  - **Gập chữ L đặt bàn / táp-lô (Flex Tabletop Mode):** Tự nhận diện khi gập nửa góc ngang trên Z Fold / Z Flip — nửa trên hiển thị bìa kênh lớn, tốc độ GPS và sóng âm cực quang; nửa dưới là bảng điều khiển cảm ứng phẳng với 6 nút chọn đài VN 1 chạm và cụm điều khiển lớn.
+  - **Điện thoại xoay ngang (kẹp cửa gió / táp-lô):** Tự động xoay mượt không đứt tiếng, chia bố cục 2 khung gọn có thanh điều hướng trái và trình phát mini trực quan bên phải.
+  - **Điện thoại dọc / Màn hình ngoài Cover Screen:** Lưới `3×2` đài VN, dải vuốt ngang Quốc tế, danh sách Podcast kiểu Spotify, Player lớn với bìa lớn & hiệu ứng **Cực quang AI / Cột phổ / Vòng hạt** ở cạnh đáy.
+  - **Đầu Android ô tô (màn hình ngang) & Android Auto (Wi-Fi / USB):** Giữ trọn vẹn bố cục Cockpit hiển thị **18/18 kênh trên 1 màn hình** (`6×1` VN + `3×2` Quốc tế + `2×3` Podcast), gộp thanh điều hướng & Mini Player, cụm shortcut ứng dụng lái xe trên header và chuẩn `MediaLibraryService` cho Android Auto.
 - **Quản lý Nguồn Podcast mở rộng:** Dán link RSS, Apple Podcasts, trang web hoặc gõ tên kênh để tự tìm & ghim nguồn Podcast yêu thích lên trang chủ; tùy chọn số lượng kênh hiển thị (`Ẩn / 2 / 4 / 6 / Tất cả`).
 - **Nghe Nhạc Offline thông minh:** Tự quét nhạc `≥ 3 phút` trên máy, nhớ vị trí nghe dở (*Smart Resume*), tự chuyển sang nhạc máy khi mất mạng và báo khi có sóng Radio trở lại.
 - **Hỗ trợ lái xe an toàn & 100 Kịch bản Thông minh:**

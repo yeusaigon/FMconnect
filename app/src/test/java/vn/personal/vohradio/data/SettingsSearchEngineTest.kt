@@ -30,4 +30,15 @@ class SettingsSearchEngineTest {
         val typoLanguage = SettingsSearchEngine.search("langage")
         assertEquals("language", typoLanguage.firstOrNull()?.item?.id)
     }
+
+    @Test
+    fun findsFoldableFlexAndLandscapeSettingsInBothLanguages() {
+        assertEquals("foldable_dual_pane", SettingsSearchEngine.search("màn hình gập").firstOrNull()?.item?.id)
+        assertEquals("foldable_dual_pane", SettingsSearchEngine.search("man hinh gap").firstOrNull()?.item?.id)
+        assertEquals("foldable_dual_pane", SettingsSearchEngine.search("z fold").firstOrNull()?.item?.id)
+        assertEquals("foldable_flex_mode", SettingsSearchEngine.search("flex mode").firstOrNull()?.item?.id)
+        assertEquals("foldable_flex_mode", SettingsSearchEngine.search("gap chu l").firstOrNull()?.item?.id)
+        assertEquals("phone_landscape", SettingsSearchEngine.search("xoay ngang").firstOrNull()?.item?.id)
+        assertEquals("phone_landscape", SettingsSearchEngine.search("landscape").firstOrNull()?.item?.id)
+    }
 }

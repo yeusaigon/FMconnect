@@ -1,0 +1,688 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/foldableStageRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:visibility="gone">
+
+    <!-- A. DUAL-PANE / PHONE LANDSCAPE RIGHT PANEL (strictly right of hinge safe gutter) -->
+    <FrameLayout
+        android:id="@+id/foldableRightContainer"
+        android:layout_width="360dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:paddingTop="8dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="12dp"
+        android:visibility="gone">
+
+        <!-- A1. Persistent Live Studio Player Card (Radio & Music tabs) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/foldableStudioCard"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:cardBackgroundColor="@color/fm_card_bg"
+            app:cardCornerRadius="22dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/fm_card_stroke"
+            app:strokeWidth="1dp">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <View
+                    android:id="@+id/foldableAmbientGlow"
+                    android:layout_width="match_parent"
+                    android:layout_height="220dp"
+                    android:layout_gravity="top" />
+
+                <!-- Bottom AI Edge Visualizer safely below content padding -->
+                <vn.personal.vohradio.ui.AudioVisualizerView
+                    android:id="@+id/studioAiGlow"
+                    android:layout_width="match_parent"
+                    android:layout_height="68dp"
+                    android:layout_gravity="bottom"
+                    android:clickable="false"
+                    android:focusable="false" />
+
+                <LinearLayout
+                    android:id="@+id/studioContentBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="14dp"
+                    android:paddingBottom="44dp">
+
+                    <!-- Top Bar: Live status pill + Expand Full Screen -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvStudioLiveBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_status_badge"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="@string/sheet_now_playing"
+                            android:textColor="@color/fm_accent_cyan"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+
+                        <Space
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnStudioExpand"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="30dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="10dp"
+                            android:text="@string/studio_expand_full"
+                            android:textColor="@color/fm_text_secondary"
+                            android:textSize="11sp"
+                            app:cornerRadius="15dp" />
+                    </LinearLayout>
+
+                    <Space
+                        android:layout_width="1dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="0.5" />
+
+                    <!-- Adaptive Art + Track Meta (vertical on Z Fold, horizontal on Phone Landscape) -->
+                    <LinearLayout
+                        android:id="@+id/studioArtMetaBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <com.google.android.material.imageview.ShapeableImageView
+                            android:id="@+id/ivStudioArt"
+                            android:layout_width="184dp"
+                            android:layout_height="184dp"
+                            android:contentDescription="@string/app_name"
+                            android:scaleType="centerCrop"
+                            app:shapeAppearanceOverlay="@style/RoundedCoverShape" />
+
+                        <LinearLayout
+                            android:id="@+id/studioTextStack"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvStudioTitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:gravity="center"
+                                android:maxLines="2"
+                                android:text="VOV Giao thông HCM"
+                                android:textColor="@color/fm_text_primary"
+                                android:textSize="18sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvStudioSubtitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:ellipsize="end"
+                                android:gravity="center"
+                                android:maxLines="1"
+                                android:text="@string/status_ready"
+                                android:textColor="@color/fm_text_secondary"
+                                android:textSize="12.5sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Seekbar Row (shown only for Local Music & Podcast) -->
+                    <LinearLayout
+                        android:id="@+id/studioSeekRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/tvStudioElapsed"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0:00"
+                            android:textColor="@color/fm_text_secondary"
+                            android:textSize="10.5sp" />
+
+                        <SeekBar
+                            android:id="@+id/seekStudio"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="6dp"
+                            android:layout_weight="1"
+                            android:max="1000"
+                            android:progressTint="@color/fm_accent_cyan"
+                            android:thumbTint="@color/fm_accent_cyan" />
+
+                        <TextView
+                            android:id="@+id/tvStudioDuration"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0:00"
+                            android:textColor="@color/fm_text_secondary"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <Space
+                        android:layout_width="1dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="0.5" />
+
+                    <!-- Transport Capsule -->
+                    <LinearLayout
+                        android:id="@+id/studioTransportDeck"
+                        android:layout_width="match_parent"
+                        android:layout_height="64dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_transport_deck"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="18dp">
+
+                        <ImageButton
+                            android:id="@+id/btnStudioPrev"
+                            android:layout_width="42dp"
+                            android:layout_height="42dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Prev"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_prev"
+                            app:tint="@color/fm_text_primary" />
+
+                        <Space
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+
+                        <ImageButton
+                            android:id="@+id/btnStudioPlay"
+                            android:layout_width="50dp"
+                            android:layout_height="50dp"
+                            android:background="@drawable/bg_widget_play_btn"
+                            android:backgroundTint="@color/fm_play_fab_bg"
+                            android:contentDescription="Play"
+                            android:padding="12dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_play"
+                            app:tint="@color/fm_play_fab_tint" />
+
+                        <Space
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+
+                        <ImageButton
+                            android:id="@+id/btnStudioNext"
+                            android:layout_width="42dp"
+                            android:layout_height="42dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Next"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_next"
+                            app:tint="@color/fm_text_primary" />
+                    </LinearLayout>
+
+                    <!-- Balanced 50/50 Quick Radio & Sleep Timer Pills -->
+                    <LinearLayout
+                        android:id="@+id/studioActionRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnStudioQuickRadio"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:paddingHorizontal="8dp"
+                            android:text="91.0 HCM"
+                            android:textColor="@color/fm_accent_soft_text"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/fm_accent_soft_bg"
+                            app:cornerRadius="19dp"
+                            app:icon="@drawable/ic_tab_radio"
+                            app:iconGravity="textStart"
+                            app:iconPadding="5dp"
+                            app:iconSize="15dp"
+                            app:iconTint="@color/fm_accent_soft_text"
+                            app:strokeColor="@color/fm_accent_cyan"
+                            app:strokeWidth="1dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnStudioTimer"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/sheet_timer"
+                            android:textColor="@color/fm_tonal_text"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/fm_tonal_bg"
+                            app:cornerRadius="19dp"
+                            app:icon="@drawable/ic_setting_timer"
+                            app:iconGravity="textStart"
+                            app:iconPadding="5dp"
+                            app:iconSize="15dp"
+                            app:iconTint="@color/fm_tonal_text"
+                            app:strokeColor="@color/fm_card_stroke"
+                            app:strokeWidth="1dp" />
+                    </LinearLayout>
+
+                    <!-- Compact Driver Shortcuts Strip (visible on Z Fold Dual-Pane) -->
+                    <LinearLayout
+                        android:id="@+id/studioDriverDock"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_seg_track"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="10dp"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </FrameLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- A2. Master-Detail Settings Right Pane Slot (visible on Settings tab in Z Fold Dual-Pane) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/foldableSettingsDetailCard"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/fm_card_bg"
+            app:cardCornerRadius="22dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/fm_card_stroke"
+            app:strokeWidth="1dp">
+
+            <FrameLayout
+                android:id="@+id/foldableSettingsDetailSlot"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="14dp" />
+        </com.google.android.material.card.MaterialCardView>
+    </FrameLayout>
+
+    <!-- B. HALF-OPENED HORIZONTAL L-SHAPE FLEX TABLETOP MODE -->
+    <LinearLayout
+        android:id="@+id/flexTabletopHost"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/fm_bg"
+        android:clickable="true"
+        android:focusable="true"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <!-- Upper Angled Display Stage (height dynamically matched to foldTopPx) -->
+        <FrameLayout
+            android:id="@+id/flexTopDisplay"
+            android:layout_width="match_parent"
+            android:layout_height="320dp">
+
+            <View
+                android:id="@+id/flexAmbientGlow"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <vn.personal.vohradio.ui.AudioVisualizerView
+                android:id="@+id/flexAiGlow"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_gravity="bottom"
+                android:clickable="false"
+                android:focusable="false" />
+
+            <LinearLayout
+                android:id="@+id/flexTopInner"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="24dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="44dp">
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/ivFlexArt"
+                    android:layout_width="176dp"
+                    android:layout_height="176dp"
+                    android:contentDescription="@string/app_name"
+                    android:scaleType="centerCrop"
+                    app:shapeAppearanceOverlay="@style/RoundedCoverShape" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="24dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvFlexBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_status_badge"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="@string/flex_badge"
+                            android:textColor="@color/fm_accent_cyan"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvFlexGpsChip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_seg_track"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="0 km/h"
+                            android:textColor="@color/fm_accent_cyan"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvFlexTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="VOV Giao thông HCM"
+                        android:textColor="@color/fm_text_primary"
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvFlexSubtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/status_ready"
+                        android:textColor="@color/fm_text_secondary"
+                        android:textSize="13.5sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Touch-Free Horizontal Hinge Safe Gutter -->
+        <View
+            android:id="@+id/flexHingeGap"
+            android:layout_width="match_parent"
+            android:layout_height="22dp"
+            android:background="@color/fm_card_stroke" />
+
+        <!-- Lower Flat Ergonomic Touch Control Console -->
+        <LinearLayout
+            android:id="@+id/flexBottomDeck"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@color/fm_nav_bg"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.06"
+                android:text="@string/flex_presets_title"
+                android:textColor="@color/fm_text_secondary"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <!-- 6 One-Tap Colored VN Station Preset Tiles -->
+            <LinearLayout
+                android:id="@+id/flexPresetsRow"
+                android:layout_width="match_parent"
+                android:layout_height="68dp"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+
+            <Space
+                android:layout_width="1dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <!-- Bottom Giant Transport Capsule + 2x2 Quick Mode Pad -->
+            <LinearLayout
+                android:id="@+id/flexControlsRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/flexTransportCapsule"
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_marginEnd="14dp"
+                    android:layout_weight="1.15"
+                    android:background="@drawable/bg_transport_deck"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="20dp">
+
+                    <ImageButton
+                        android:id="@+id/btnFlexPrev"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="Prev"
+                        android:padding="10dp"
+                        android:src="@drawable/ic_prev"
+                        app:tint="@color/fm_text_primary" />
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <ImageButton
+                        android:id="@+id/btnFlexPlay"
+                        android:layout_width="60dp"
+                        android:layout_height="60dp"
+                        android:background="@drawable/bg_widget_play_btn"
+                        android:backgroundTint="@color/fm_play_fab_bg"
+                        android:contentDescription="Play"
+                        android:padding="14dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_play"
+                        app:tint="@color/fm_play_fab_tint" />
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <ImageButton
+                        android:id="@+id/btnFlexNext"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="Next"
+                        android:padding="10dp"
+                        android:src="@drawable/ic_next"
+                        app:tint="@color/fm_text_primary" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/flexQuickPad"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnFlexMusic"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/flex_quick_music"
+                            android:textColor="@color/fm_tonal_text"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/fm_tonal_bg"
+                            app:cornerRadius="14dp"
+                            app:icon="@drawable/ic_tab_music"
+                            app:iconGravity="textStart"
+                            app:iconPadding="5dp"
+                            app:iconSize="15dp"
+                            app:iconTint="@color/fm_tonal_text"
+                            app:strokeColor="@color/fm_card_stroke"
+                            app:strokeWidth="1dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnFlexTimer"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/sheet_timer"
+                            android:textColor="@color/fm_tonal_text"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/fm_tonal_bg"
+                            app:cornerRadius="14dp"
+                            app:icon="@drawable/ic_setting_timer"
+                            app:iconGravity="textStart"
+                            app:iconPadding="5dp"
+                            app:iconSize="15dp"
+                            app:iconTint="@color/fm_tonal_text"
+                            app:strokeColor="@color/fm_card_stroke"
+                            app:strokeWidth="1dp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnFlexIntl"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/flex_quick_intl"
+                            android:textColor="@color/fm_tonal_text"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/fm_tonal_bg"
+                            app:cornerRadius="14dp"
+                            app:icon="@drawable/ic_globe"
+                            app:iconGravity="textStart"
+                            app:iconPadding="5dp"
+                            app:iconSize="15dp"
+                            app:iconTint="@color/fm_tonal_text"
+                            app:strokeColor="@color/fm_card_stroke"
+                            app:strokeWidth="1dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnFlexPodcast"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/flex_quick_podcast"
+                            android:textColor="@color/fm_tonal_text"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/fm_tonal_bg"
+                            app:cornerRadius="14dp"
+                            app:icon="@drawable/ic_podcast"
+                            app:iconGravity="textStart"
+                            app:iconPadding="5dp"
+                            app:iconSize="15dp"
+                            app:iconTint="@color/fm_tonal_text"
+                            app:strokeColor="@color/fm_card_stroke"
+                            app:strokeWidth="1dp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

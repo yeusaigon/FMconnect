@@ -58,6 +58,9 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
@@ -65,11 +68,14 @@ import androidx.media3.session.SessionToken
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.launch
 import vn.personal.vohradio.R
 import vn.personal.vohradio.data.AmbientLightMonitor
 import vn.personal.vohradio.data.AppShortcutRepository
@@ -79,6 +85,7 @@ import vn.personal.vohradio.data.DeviceEnvironmentSnapshot
 import vn.personal.vohradio.data.DeviceRunMode
 import vn.personal.vohradio.data.DriverAppEntry
 import vn.personal.vohradio.data.DrivingSensorFusion
+import vn.personal.vohradio.data.FoldablePostureClassifier
 import vn.personal.vohradio.data.GitHubReleaseInfo
 import vn.personal.vohradio.data.GitHubUpdateChecker
 import vn.personal.vohradio.data.GpsTelemetrySnapshot
@@ -90,6 +97,7 @@ import vn.personal.vohradio.data.PodcastChannel
 import vn.personal.vohradio.data.PodcastRepository
 import vn.personal.vohradio.data.PodcastResolveResult
 import vn.personal.vohradio.data.PodcastSearchHit
+import vn.personal.vohradio.data.PostureLayoutSpec
 import vn.personal.vohradio.data.RadioStation
 import vn.personal.vohradio.data.LiveScenarioContext
 import vn.personal.vohradio.data.ScenarioAction
@@ -100,7 +108,9 @@ import vn.personal.vohradio.data.SmartScenario
 import vn.personal.vohradio.data.SmartScenarioEngine
 import vn.personal.vohradio.data.SpeedMonitorHelper
 import vn.personal.vohradio.data.StationRepository
+import vn.personal.vohradio.data.UiPostureMode
 import vn.personal.vohradio.data.VietnamCalendar
+import vn.personal.vohradio.data.WindowPostureInput
 import vn.personal.vohradio.databinding.ActivityMainBinding
 import vn.personal.vohradio.service.ArtworkGenerator
 import vn.personal.vohradio.service.AudioEnhancerManager
@@ -198,6 +208,14 @@ class MainActivity : AppCompatActivity() {
     private var activeSafeRightPx = 0
     private var lastCarLandscapeApplied: Boolean? = null
     private var carPodcastCardHeightPx: Int = 0
+    private var latestFoldingFeature: FoldingFeature? = null
+    private var currentPostureSpec: PostureLayoutSpec = PostureLayoutSpec(UiPostureMode.PHONE_PORTRAIT)
+    private var lastPostureModeApplied: UiPostureMode? = null
+    private var lastRootMeasuredW = 0
+    private var lastRootMeasuredH = 0
+    private var isActivityStarted = false
+    private var lastFlexPresetActiveId: String? = null
+    private var lastFlexPresetPlaying: Boolean = false
     private lateinit var backCallback: OnBackPressedCallback
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -210,15 +228,24 @@ class MainActivity : AppCompatActivity() {
         override fun run() {
             val ctrl = controller ?: return
             val isLocalOrPod = ctrl.currentMediaItem?.mediaId?.let { it.startsWith("local_") || PodcastRepository.isPodcastId(it) } == true
-            if (isSheetOpen && isLocalOrPod && !isUserSeeking) {
+            val needsSeekTick = isSheetOpen || isPersistentStudioVisible()
+            if (needsSeekTick && isLocalOrPod && !isUserSeeking) {
                 val dur = ctrl.duration.takeIf { it > 0L }
                     ?: allTracks.firstOrNull { it.id == ctrl.currentMediaItem?.mediaId }?.durationMs
                     ?: 0L
+                val safeDur = dur.coerceAtLeast(1000L)
                 val pos = ctrl.currentPosition.coerceAtLeast(0L)
-                binding.sheetSeekBar.max = dur.coerceAtLeast(1000L).toInt()
-                binding.sheetSeekBar.progress = pos.coerceAtMost(dur.coerceAtLeast(1000L)).toInt()
-                binding.tvSheetPos.text = LocalTrack.formatDuration(pos)
-                binding.tvSheetDur.text = LocalTrack.formatDuration(dur)
+                val clampedPos = pos.coerceAtMost(safeDur).toInt()
+                val elapsedText = LocalTrack.formatDuration(pos)
+                val durText = LocalTrack.formatDuration(dur)
+                binding.sheetSeekBar.max = safeDur.toInt()
+                binding.sheetSeekBar.progress = clampedPos
+                binding.tvSheetPos.text = elapsedText
+                binding.tvSheetDur.text = durText
+                binding.foldableStage.seekStudio.max = safeDur.toInt()
+                binding.foldableStage.seekStudio.progress = clampedPos
+                binding.foldableStage.tvStudioElapsed.text = elapsedText
+                binding.foldableStage.tvStudioDuration.text = durText
                 mainHandler.postDelayed(this, 500L)
             }
         }
@@ -272,26 +299,32 @@ class MainActivity : AppCompatActivity() {
 
         if (active) {
             val countdown = StationRepository.formatSleepTimerCountdown(remMs)
-            binding.tvSleepTimerStatus.text = "Đang đếm ngược: $countdown"
-            binding.btnSheetSleepTimer.text = countdown
-            binding.btnSheetSleepTimer.backgroundTintList =
-                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_accent_soft_bg))
+            val softBg = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_accent_soft_bg))
             val softText = ContextCompat.getColor(this, R.color.fm_accent_soft_text)
-            binding.btnSheetSleepTimer.setTextColor(softText)
-            binding.btnSheetSleepTimer.iconTint = ColorStateList.valueOf(softText)
+            val softIcon = ColorStateList.valueOf(softText)
+            binding.tvSleepTimerStatus.text = if (isEnglishUi()) "Counting down: $countdown" else "Đang đếm ngược: $countdown"
+            listOf(binding.btnSheetSleepTimer, binding.foldableStage.btnStudioTimer, binding.foldableStage.btnFlexTimer).forEach { btn ->
+                btn.text = countdown
+                btn.backgroundTintList = softBg
+                btn.setTextColor(softText)
+                btn.iconTint = softIcon
+            }
             binding.tvSheetSub.text = if (currentSheetBaseSub.isNotBlank()) {
                 "$currentSheetBaseSub · Tắt $countdown"
             } else {
                 "Tắt sau $countdown"
             }
         } else {
-            binding.tvSleepTimerStatus.text = if (isEnglishUi()) "Sleep timer: Off" else "Hẹn giờ tắt: Tắt"
-            binding.btnSheetSleepTimer.text = getString(R.string.sheet_timer)
-            binding.btnSheetSleepTimer.backgroundTintList =
-                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_tonal_bg))
+            val tonalBg = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_tonal_bg))
             val tonalText = ContextCompat.getColor(this, R.color.fm_tonal_text)
-            binding.btnSheetSleepTimer.setTextColor(tonalText)
-            binding.btnSheetSleepTimer.iconTint = ColorStateList.valueOf(tonalText)
+            val tonalIcon = ColorStateList.valueOf(tonalText)
+            binding.tvSleepTimerStatus.text = if (isEnglishUi()) "Sleep timer: Off" else "Hẹn giờ tắt: Tắt"
+            listOf(binding.btnSheetSleepTimer, binding.foldableStage.btnStudioTimer, binding.foldableStage.btnFlexTimer).forEach { btn ->
+                btn.text = getString(R.string.sheet_timer)
+                btn.backgroundTintList = tonalBg
+                btn.setTextColor(tonalText)
+                btn.iconTint = tonalIcon
+            }
             if (currentSheetBaseSub.isNotBlank() || player != null) {
                 binding.tvSheetSub.text = currentSheetBaseSub
             }
@@ -368,6 +401,7 @@ class MainActivity : AppCompatActivity() {
                     renderPodcastCatalogManager()
                     rebuildStartupStationOptions()
                     refreshDriverAppsDock()
+                    applyAdaptiveOrientationPolicy()
                     applyResponsiveLayout()
                     sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
                     sendServiceCommand(
@@ -424,17 +458,7 @@ class MainActivity : AppCompatActivity() {
         applySystemBarInsets()
 
         allStations = repository.loadConfig().stations
-        // Keep handheld phones portrait-locked; unlock rotation on tablets/foldables (sw600dp+),
-        // car head-units (including 1024x600/1280x720 sw400dp-480dp), and wide landscape AI boxes
-        val initialEnv = currentDeviceEnvironment(null)
-        val allowFullOrientation = resources.configuration.smallestScreenWidthDp >= 600 ||
-            isCarUiMode() ||
-            initialEnv.mode == DeviceRunMode.DIRECT_HEAD_UNIT ||
-            (resources.configuration.screenWidthDp > resources.configuration.screenHeightDp &&
-                resources.configuration.screenWidthDp >= 600)
-        if (allowFullOrientation) {
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
-        }
+        applyAdaptiveOrientationPolicy()
         greetingPlayedThisLaunch = savedInstanceState?.getBoolean(STATE_GREETING_DONE, false) ?: false
         activeTabId = savedInstanceState?.getInt(STATE_ACTIVE_TAB, R.id.nav_home) ?: R.id.nav_home
         currentSettingsSub = savedInstanceState?.getString(STATE_SETTINGS_SUB, SUB_HUB) ?: SUB_HUB
@@ -451,6 +475,7 @@ class MainActivity : AppCompatActivity() {
         setupMusicPage()
         setupBottomNavigation()
         setupMiniAndSheetPlayer()
+        setupFoldableControls()
         setupHomeCategorySwitcher()
         setupSettingsHubNavigation()
         setupSettingsControls()
@@ -459,12 +484,42 @@ class MainActivity : AppCompatActivity() {
         setupBackNavigation()
 
         binding.bottomAiGlow.setAiEdgeMode(true)
+        binding.foldableStage.studioAiGlow.setAiEdgeMode(true)
+        binding.foldableStage.flexAiGlow.setAiEdgeMode(true)
         applyWallpaperTheme()
         updateGreetingBanner()
         updateAmbientGlow(allStations.firstOrNull())
         applyVisualizerStyle(repository.getVisualizerStyle())
         applyResponsiveLayout()
         refreshDriverAppsDock()
+
+        // Observe Jetpack WindowManager FoldingFeature live (unfold, fold, Flex half-open tabletop)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                WindowInfoTracker.getOrCreate(this@MainActivity)
+                    .windowLayoutInfo(this@MainActivity)
+                    .collect { layoutInfo ->
+                        val feature = layoutInfo.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
+                        if (feature != latestFoldingFeature) {
+                            latestFoldingFeature = feature
+                            applyAdaptiveOrientationPolicy()
+                            applyResponsiveLayout()
+                            syncSettingsControls()
+                        }
+                    }
+            }
+        }
+
+        // Re-align Dual-Pane / Flex hinge bounds whenever window width/height genuinely changes
+        binding.rootContainer.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            val newW = right - left
+            val newH = bottom - top
+            if (newW > 0 && newH > 0 && (newW != lastRootMeasuredW || newH != lastRootMeasuredH)) {
+                lastRootMeasuredW = newW
+                lastRootMeasuredH = newH
+                binding.rootContainer.post { applyResponsiveLayout() }
+            }
+        }
 
         ambientLightMonitor = AmbientLightMonitor(this) { isDark ->
             sensorDarkNow = isDark
@@ -666,10 +721,8 @@ class MainActivity : AppCompatActivity() {
         }
         activeSafeLeftPx = safeLeft
         activeSafeRightPx = safeRight
+        applyPageInsetsForCurrentPosture()
 
-        binding.pageHome.setPadding(safeLeft + dp(14), lastTopInsetPx + dp(8), safeRight + dp(14), 0)
-        binding.pageMusic.setPadding(safeLeft + dp(14), lastTopInsetPx + dp(8), safeRight + dp(14), 0)
-        binding.pageSettings.setPadding(safeLeft + dp(16), lastTopInsetPx + dp(8), safeRight + dp(16), 0)
         // Keep wallpaper & sheetAmbientGlow 100% edge-to-edge behind translucent car docks; pad content safely
         binding.sheetInnerContainer.setPadding(
             safeLeft + dp(20),
@@ -699,6 +752,58 @@ class MainActivity : AppCompatActivity() {
         }
         binding.bottomNav.setPadding(safeLeft, 0, safeRight, lastBottomInsetPx)
         updateCarDockStatusHint()
+    }
+
+    private fun applyPageInsetsForCurrentPosture() {
+        val dualOrPhoneLand = isDualPaneOrPhoneLandscape()
+        val flexMode = currentPostureSpec.mode == UiPostureMode.FOLDABLE_FLEX_TABLETOP
+
+        val railLp = binding.adaptiveRail.root.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+        if (railLp != null) {
+            val targetW = if (currentPostureSpec.mode == UiPostureMode.PHONE_LANDSCAPE) dp(56) else dp(64)
+            if (railLp.width != targetW || railLp.marginStart != activeSafeLeftPx) {
+                railLp.width = targetW
+                railLp.marginStart = activeSafeLeftPx
+                binding.adaptiveRail.root.layoutParams = railLp
+            }
+        }
+        binding.adaptiveRail.root.setPadding(dp(6), lastTopInsetPx + dp(10), dp(6), lastBottomInsetPx + dp(12))
+
+        if (dualOrPhoneLand) {
+            binding.pageHome.setPadding(dp(12), lastTopInsetPx + dp(8), dp(8), lastBottomInsetPx + dp(8))
+            binding.pageMusic.setPadding(dp(12), lastTopInsetPx + dp(8), dp(8), lastBottomInsetPx + dp(8))
+            binding.pageSettings.setPadding(dp(12), lastTopInsetPx + dp(8), dp(8), lastBottomInsetPx + dp(8))
+            val rightLp = binding.foldableStage.foldableRightContainer.layoutParams as? FrameLayout.LayoutParams
+            if (rightLp != null && rightLp.marginEnd != activeSafeRightPx) {
+                rightLp.marginEnd = activeSafeRightPx
+                binding.foldableStage.foldableRightContainer.layoutParams = rightLp
+            }
+            binding.foldableStage.foldableRightContainer.setPadding(
+                0,
+                lastTopInsetPx + dp(8),
+                dp(12),
+                lastBottomInsetPx + dp(10)
+            )
+        } else {
+            binding.pageHome.setPadding(activeSafeLeftPx + dp(14), lastTopInsetPx + dp(8), activeSafeRightPx + dp(14), 0)
+            binding.pageMusic.setPadding(activeSafeLeftPx + dp(14), lastTopInsetPx + dp(8), activeSafeRightPx + dp(14), 0)
+            binding.pageSettings.setPadding(activeSafeLeftPx + dp(16), lastTopInsetPx + dp(8), activeSafeRightPx + dp(16), 0)
+        }
+
+        if (flexMode) {
+            binding.foldableStage.flexTopInner.setPadding(
+                activeSafeLeftPx + dp(20),
+                lastTopInsetPx + dp(10),
+                activeSafeRightPx + dp(20),
+                dp(42)
+            )
+            binding.foldableStage.flexBottomDeck.setPadding(
+                activeSafeLeftPx + dp(18),
+                dp(12),
+                activeSafeRightPx + dp(18),
+                lastBottomInsetPx + dp(14)
+            )
+        }
     }
 
     private fun currentDeviceEnvironment(hw: HardwareSensorSnapshot? = drivingSensorFusion?.snapshot()): DeviceEnvironmentSnapshot =
@@ -758,8 +863,71 @@ class MainActivity : AppCompatActivity() {
     private fun isWideScreen(): Boolean = resources.configuration.screenWidthDp >= 600
 
     private fun isCarLandscape(): Boolean =
-        (resources.configuration.screenWidthDp >= 600 || isCarUiMode()) &&
-            resources.configuration.screenWidthDp > resources.configuration.screenHeightDp
+        currentPostureSpec.mode == UiPostureMode.CAR_HEAD_UNIT_COCKPIT
+
+    private fun isDualPaneOrPhoneLandscape(): Boolean =
+        currentPostureSpec.mode == UiPostureMode.FOLDABLE_DUAL_PANE ||
+            currentPostureSpec.mode == UiPostureMode.PHONE_LANDSCAPE
+
+    private fun isSettingsMasterDetailActive(): Boolean =
+        currentPostureSpec.mode == UiPostureMode.FOLDABLE_DUAL_PANE &&
+            activeTabId == R.id.nav_settings
+
+    private fun isPersistentStudioVisible(): Boolean =
+        isDualPaneOrPhoneLandscape() && !isSettingsMasterDetailActive()
+
+    private fun applyAdaptiveOrientationPolicy() {
+        val env = currentDeviceEnvironment(null)
+        val allowFullOrientation = repository.isPhoneLandscapeRotationEnabled() ||
+            resources.configuration.smallestScreenWidthDp >= 600 ||
+            latestFoldingFeature != null ||
+            isCarUiMode() ||
+            env.mode == DeviceRunMode.DIRECT_HEAD_UNIT ||
+            (resources.configuration.screenWidthDp > resources.configuration.screenHeightDp &&
+                resources.configuration.screenWidthDp >= 600)
+        val desired = if (allowFullOrientation) {
+            ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        if (requestedOrientation != desired) {
+            requestedOrientation = desired
+        }
+    }
+
+    private fun computeCurrentPostureSpec(): PostureLayoutSpec {
+        val cfg = resources.configuration
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val rawRootW = binding.rootContainer.width.takeIf { it > 0 } ?: (cfg.screenWidthDp * density).toInt()
+        val rawRootH = binding.rootContainer.height.takeIf { it > 0 } ?: (cfg.screenHeightDp * density).toInt()
+        val availW = (rawRootW - activeSafeLeftPx - activeSafeRightPx).coerceAtLeast(dp(300))
+        val feature = latestFoldingFeature
+        val hasVerticalFold = feature != null &&
+            feature.orientation == FoldingFeature.Orientation.VERTICAL
+        val hasHorizontalHalfOpen = feature != null &&
+            feature.orientation == FoldingFeature.Orientation.HORIZONTAL &&
+            feature.state == FoldingFeature.State.HALF_OPENED
+        val bounds = feature?.bounds
+        val input = WindowPostureInput(
+            deviceMode = currentDeviceEnvironment(null).mode,
+            isCarUiMode = isCarUiMode(),
+            screenWidthDp = cfg.screenWidthDp,
+            screenHeightDp = cfg.screenHeightDp,
+            smallestScreenWidthDp = cfg.smallestScreenWidthDp,
+            rootWidthPx = availW,
+            rootHeightPx = rawRootH,
+            hasVerticalFold = hasVerticalFold,
+            hasHorizontalHalfOpenFold = hasHorizontalHalfOpen,
+            foldLeftPx = ((bounds?.left ?: 0) - activeSafeLeftPx).coerceAtLeast(0),
+            foldTopPx = bounds?.top ?: 0,
+            foldWidthPx = bounds?.width() ?: 0,
+            foldHeightPx = bounds?.height() ?: 0,
+            dualPaneEnabled = repository.isFoldableDualPaneEnabled(),
+            flexTabletopEnabled = repository.isFoldableFlexTabletopEnabled(),
+            phoneLandscapeEnabled = repository.isPhoneLandscapeRotationEnabled()
+        )
+        return FoldablePostureClassifier.classify(input, density)
+    }
 
     private fun moveViewToSlot(view: View, slot: ViewGroup, lp: ViewGroup.LayoutParams? = null) {
         if (view.parent !== slot) {
@@ -770,29 +938,430 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun anchorPageAbove(page: View, anchorId: Int) {
+    private fun applyPagePaneConstraints(
+        page: View,
+        dualMode: Boolean,
+        leftWidthPx: Int,
+        bottomAnchorId: Int
+    ) {
         val lp = page.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams ?: return
-        if (lp.bottomToTop != anchorId) {
-            lp.bottomToTop = anchorId
+        val unset = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+        val parent = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        val targetStartToStart = if (dualMode) unset else parent
+        val targetStartToEnd = if (dualMode) R.id.adaptiveRail else unset
+        val targetEndToEnd = if (dualMode) unset else parent
+        val targetBottomToTop = if (dualMode) unset else bottomAnchorId
+        val targetBottomToBottom = if (dualMode) parent else unset
+        val targetWidth = if (dualMode) leftWidthPx.coerceAtLeast(dp(220)) else 0
+
+        if (lp.startToStart != targetStartToStart ||
+            lp.startToEnd != targetStartToEnd ||
+            lp.endToEnd != targetEndToEnd ||
+            lp.bottomToTop != targetBottomToTop ||
+            lp.bottomToBottom != targetBottomToBottom ||
+            lp.width != targetWidth
+        ) {
+            lp.startToStart = targetStartToStart
+            lp.startToEnd = targetStartToEnd
+            lp.endToEnd = targetEndToEnd
+            lp.bottomToTop = targetBottomToTop
+            lp.bottomToBottom = targetBottomToBottom
+            lp.width = targetWidth
+            lp.height = 0
             page.layoutParams = lp
         }
     }
 
+    private fun restoreSettingsSubPagesToParent() {
+        val subPages = listOf(
+            binding.subSettingsVoice,
+            binding.subSettingsTheme,
+            binding.subSettingsOrder,
+            binding.subSettingsPodcast,
+            binding.subSettingsPlayback,
+            binding.subSettingsGuide
+        )
+        val lp = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        subPages.forEach { sub ->
+            if (sub.parent !== binding.pageSettings) {
+                moveViewToSlot(sub, binding.pageSettings, lp)
+            }
+        }
+        highlightActiveSettingsHubRow(null)
+    }
+
+    private fun highlightActiveSettingsHubRow(activeSub: String?) {
+        val activeBg = ContextCompat.getColor(this, R.color.fm_accent_soft_bg)
+        val rows = mapOf(
+            SUB_VOICE to binding.rowHubVoice,
+            SUB_THEME to binding.rowHubTheme,
+            SUB_ORDER to binding.rowHubOrder,
+            SUB_PODCAST to binding.rowHubPodcast,
+            SUB_PLAYBACK to binding.rowHubPlayback,
+            SUB_GUIDE to binding.rowHubGuide
+        )
+        rows.forEach { (key, row) ->
+            if (activeSub != null && key == activeSub) {
+                row.setBackgroundColor(activeBg)
+            } else {
+                row.setBackgroundResource(resolveSelectableRipple())
+            }
+        }
+    }
+
+    private fun syncFoldableSettingsPane() {
+        val stage = binding.foldableStage
+        val dualOrPhoneLand = isDualPaneOrPhoneLandscape()
+        if (!dualOrPhoneLand) {
+            restoreSettingsSubPagesToParent()
+            return
+        }
+        if (isSettingsMasterDetailActive()) {
+            stage.foldableStudioCard.visibility = View.GONE
+            stage.foldableSettingsDetailCard.visibility = View.VISIBLE
+            binding.settingsHub.visibility = View.VISIBLE
+            binding.settingsHub.alpha = 1f
+            binding.settingsHub.translationX = 0f
+
+            val detailKey = if (currentSettingsSub == SUB_HUB) SUB_THEME else currentSettingsSub
+            currentSettingsSub = detailKey
+            val detailMap = mapOf(
+                SUB_VOICE to binding.subSettingsVoice,
+                SUB_THEME to binding.subSettingsTheme,
+                SUB_ORDER to binding.subSettingsOrder,
+                SUB_PODCAST to binding.subSettingsPodcast,
+                SUB_PLAYBACK to binding.subSettingsPlayback,
+                SUB_GUIDE to binding.subSettingsGuide
+            )
+            val slotLp = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            detailMap.forEach { (key, sub) ->
+                if (key == detailKey) {
+                    moveViewToSlot(sub, stage.foldableSettingsDetailSlot, slotLp)
+                    sub.visibility = View.VISIBLE
+                    sub.alpha = 1f
+                    sub.translationX = 0f
+                } else {
+                    if (sub.parent !== binding.pageSettings) {
+                        moveViewToSlot(sub, binding.pageSettings, slotLp)
+                    }
+                    sub.visibility = View.GONE
+                }
+            }
+            highlightActiveSettingsHubRow(detailKey)
+        } else {
+            restoreSettingsSubPagesToParent()
+            stage.foldableSettingsDetailCard.visibility = View.GONE
+            stage.foldableStudioCard.visibility = View.VISIBLE
+            if (activeTabId == R.id.nav_settings) {
+                showSettingsSubPage(currentSettingsSub, animate = false)
+            }
+        }
+        syncVisualizerObservation()
+    }
+
+    private fun syncAdaptiveRailTabs(itemId: Int) {
+        val activeColor = ContextCompat.getColor(this, R.color.fm_nav_selected)
+        val idleColor = ContextCompat.getColor(this, R.color.fm_nav_unselected)
+        val rail = binding.adaptiveRail
+        val tabs = listOf(
+            Triple(R.id.nav_home, rail.btnRailRadio, rail.ivRailRadio to rail.tvRailRadio),
+            Triple(R.id.nav_music, rail.btnRailMusic, rail.ivRailMusic to rail.tvRailMusic),
+            Triple(R.id.nav_settings, rail.btnRailSettings, rail.ivRailSettings to rail.tvRailSettings)
+        )
+        for ((id, container, pair) in tabs) {
+            val active = id == itemId
+            container.setBackgroundResource(if (active) R.drawable.bg_car_tab_active else 0)
+            val tint = if (active) activeColor else idleColor
+            pair.first.imageTintList = ColorStateList.valueOf(tint)
+            pair.second.setTextColor(tint)
+        }
+    }
+
+    private fun setupFoldableControls() {
+        val rail = binding.adaptiveRail
+        rail.btnRailRadio.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.bottomNav.selectedItemId = R.id.nav_home
+        }
+        rail.btnRailMusic.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.bottomNav.selectedItemId = R.id.nav_music
+        }
+        rail.btnRailSettings.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.bottomNav.selectedItemId = R.id.nav_settings
+        }
+        rail.tvRailAvatar.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.bottomNav.selectedItemId = R.id.nav_settings
+            showSettingsSubPage(SUB_VOICE, animate = true)
+        }
+
+        val stage = binding.foldableStage
+        stage.btnStudioExpand.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            openNowPlayingSheet()
+        }
+        stage.ivStudioArt.setOnClickListener { openNowPlayingSheet() }
+
+        val togglePlay = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.btnSheetPlayPause.performClick()
+        }
+        val goPrev = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            controller?.seekToPreviousMediaItem()
+        }
+        val goNext = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            controller?.seekToNextMediaItem()
+        }
+        stage.btnStudioPlay.setOnClickListener(togglePlay)
+        stage.btnStudioPrev.setOnClickListener(goPrev)
+        stage.btnStudioNext.setOnClickListener(goNext)
+        stage.btnFlexPlay.setOnClickListener(togglePlay)
+        stage.btnFlexPrev.setOnClickListener(goPrev)
+        stage.btnFlexNext.setOnClickListener(goNext)
+
+        stage.btnStudioQuickRadio.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val curId = controller?.currentMediaItem?.mediaId
+            if (curId?.startsWith("local_") == true || PodcastRepository.isPodcastId(curId)) {
+                sendServiceCommand(RadioPlaybackService.CMD_JUMP_LAST_RADIO)
+            } else {
+                val targetId = if (curId == "vovgthcm") "fm999mhz" else "vovgthcm"
+                sendServiceCommand(
+                    RadioPlaybackService.CMD_PLAY_STATION_ID,
+                    Bundle().apply { putString(RadioPlaybackService.EXTRA_STATION_ID, targetId) }
+                )
+            }
+        }
+        val cycleTimer = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.btnSheetSleepTimer.performClick()
+        }
+        stage.btnStudioTimer.setOnClickListener(cycleTimer)
+        stage.btnFlexTimer.setOnClickListener(cycleTimer)
+
+        stage.seekStudio.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) stage.tvStudioElapsed.text = LocalTrack.formatDuration(progress.toLong())
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isUserSeeking = true
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                isUserSeeking = false
+                controller?.seekTo(seekBar?.progress?.toLong() ?: 0L)
+            }
+        })
+
+        stage.btnFlexMusic.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            if (allTracks.isNotEmpty()) {
+                val targetId = repository.getLastLocalTrackId()
+                    ?.takeIf { id -> allTracks.any { it.id == id } }
+                    ?: allTracks.first().id
+                val pos = if (targetId == repository.getLastLocalTrackId()) repository.getLastLocalPositionMs() else 0L
+                sendServiceCommand(
+                    RadioPlaybackService.CMD_PLAY_LOCAL_TRACK,
+                    Bundle().apply {
+                        putString(RadioPlaybackService.EXTRA_TRACK_ID, targetId)
+                        putBoolean(RadioPlaybackService.EXTRA_SHUFFLE, repository.isMusicShuffleEnabled())
+                        putLong(RadioPlaybackService.EXTRA_RESUME_MS, pos)
+                    }
+                )
+            } else {
+                sendServiceCommand(RadioPlaybackService.CMD_TOGGLE_RADIO_MUSIC)
+                if (!musicRepository.hasAudioPermission()) {
+                    Toast.makeText(
+                        this,
+                        if (isEnglishUi()) "Grant music permission in Music tab first" else "Mở tab Music để cấp quyền đọc nhạc offline",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+        stage.btnFlexIntl.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val intl = InternationalCatalog.stations
+            if (intl.isEmpty()) return@setOnClickListener
+            val curId = controller?.currentMediaItem?.mediaId
+            val curIdx = intl.indexOfFirst { it.id == curId }
+            val nextStation = intl[(curIdx + 1) % intl.size]
+            sendServiceCommand(
+                RadioPlaybackService.CMD_PLAY_STATION_ID,
+                Bundle().apply { putString(RadioPlaybackService.EXTRA_STATION_ID, nextStation.id) }
+            )
+        }
+        stage.btnFlexPodcast.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val channels = podcastRepository.channels
+            if (channels.isEmpty()) {
+                Toast.makeText(this, "Chưa có kênh Podcast đang bật", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val curId = controller?.currentMediaItem?.mediaId
+            val curChIdx = channels.indexOfFirst { curId != null && curId.startsWith("pod_${it.id}_") }
+            val nextCh = channels[(curChIdx + 1) % channels.size]
+            val firstEp = podcastRepository.getCachedEpisodes(nextCh.id).firstOrNull()
+            sendServiceCommand(
+                RadioPlaybackService.CMD_PLAY_PODCAST,
+                Bundle().apply {
+                    putString(RadioPlaybackService.EXTRA_CHANNEL_ID, nextCh.id)
+                    if (firstEp != null) putString(RadioPlaybackService.EXTRA_EPISODE_ID, firstEp.id)
+                }
+            )
+        }
+
+        // Foldable & Landscape Settings toggles inside Theme sub-page
+        val fCard = binding.foldableSettingsCard
+        fCard.switchFoldableDualPane.setOnCheckedChangeListener { _, isChecked ->
+            if (repository.isFoldableDualPaneEnabled() != isChecked) {
+                repository.setFoldableDualPaneEnabled(isChecked)
+                applyResponsiveLayout()
+                syncSettingsControls()
+            }
+        }
+        fCard.switchFoldableFlexMode.setOnCheckedChangeListener { _, isChecked ->
+            if (repository.isFoldableFlexTabletopEnabled() != isChecked) {
+                repository.setFoldableFlexTabletopEnabled(isChecked)
+                applyResponsiveLayout()
+                syncSettingsControls()
+            }
+        }
+        fCard.switchPhoneLandscape.setOnCheckedChangeListener { _, isChecked ->
+            if (repository.isPhoneLandscapeRotationEnabled() != isChecked) {
+                repository.setPhoneLandscapeRotationEnabled(isChecked)
+                applyAdaptiveOrientationPolicy()
+                applyResponsiveLayout()
+                syncSettingsControls()
+            }
+        }
+
+        listOf(
+            stage.btnStudioPrev, stage.btnStudioPlay, stage.btnStudioNext,
+            stage.btnStudioQuickRadio, stage.btnStudioTimer,
+            stage.btnFlexPrev, stage.btnFlexPlay, stage.btnFlexNext,
+            stage.btnFlexMusic, stage.btnFlexTimer, stage.btnFlexIntl, stage.btnFlexPodcast
+        ).forEach { attachPressFeedback(it, 0.92f) }
+    }
+
+    private fun renderFlexPresetsRow(activeId: String?, isPlaying: Boolean) {
+        val row = binding.foldableStage.flexPresetsRow
+        row.removeAllViews()
+        val stations = allStations.take(6)
+        if (stations.isEmpty()) return
+        val compact = resources.configuration.screenWidthDp < 560
+        val rippleRes = resolveSelectableRipple()
+        stations.forEachIndexed { idx, st ->
+            val selected = st.id == activeId
+            val accentColor = try { Color.parseColor(st.color) } catch (_: Exception) { Color.parseColor("#0284C7") }
+            val darkAccent = Color.argb(
+                if (selected) 235 else 155,
+                Color.red(accentColor),
+                Color.green(accentColor),
+                Color.blue(accentColor)
+            )
+            val tile = MaterialCardView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                    if (idx > 0) marginStart = dp(if (compact) 5 else 8)
+                }
+                radius = dp(14).toFloat()
+                isClickable = true
+                isFocusable = true
+                foreground = ContextCompat.getDrawable(this@MainActivity, rippleRes)
+                setCardBackgroundColor(darkAccent)
+                strokeColor = if (selected) ContextCompat.getColor(this@MainActivity, R.color.fm_accent_cyan) else Color.argb(55, 255, 255, 255)
+                strokeWidth = if (selected) dp(2) else dp(1)
+                contentDescription = st.title
+                attachPressFeedback(this, 0.94f)
+                setOnClickListener { v ->
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    sendServiceCommand(
+                        RadioPlaybackService.CMD_PLAY_STATION_ID,
+                        Bundle().apply { putString(RadioPlaybackService.EXTRA_STATION_ID, st.id) }
+                    )
+                }
+            }
+            val box = LinearLayout(this).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+            }
+            box.addView(TextView(this).apply {
+                text = if (selected && isPlaying) "● ${st.freq}" else st.freq
+                textSize = if (compact) 12.5f else 15.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                maxLines = 1
+                gravity = Gravity.CENTER
+            })
+            if (!compact) {
+                box.addView(TextView(this).apply {
+                    text = if (st.id == "vovgthcm") "HCM" else st.unit
+                    textSize = 10f
+                    setTextColor(Color.argb(210, 255, 255, 255))
+                    maxLines = 1
+                    gravity = Gravity.CENTER
+                })
+            }
+            tile.addView(box)
+            row.addView(tile)
+        }
+    }
+
     private fun syncChromeVisibility() {
-        val carLand = isCarLandscape()
+        val mode = currentPostureSpec.mode
         when {
             isSheetOpen -> {
                 binding.miniPlayerCard.visibility = View.GONE
                 binding.bottomNav.visibility = View.GONE
                 binding.carUnifiedBar.root.visibility = View.GONE
+                binding.adaptiveRail.root.visibility = View.GONE
+                binding.foldableStage.root.visibility = View.GONE
             }
-            carLand -> {
+            mode == UiPostureMode.CAR_HEAD_UNIT_COCKPIT -> {
                 binding.miniPlayerCard.visibility = View.GONE
                 binding.bottomNav.visibility = View.GONE
+                binding.adaptiveRail.root.visibility = View.GONE
+                binding.foldableStage.root.visibility = View.GONE
                 binding.carUnifiedBar.root.visibility = View.VISIBLE
+            }
+            mode == UiPostureMode.FOLDABLE_DUAL_PANE || mode == UiPostureMode.PHONE_LANDSCAPE -> {
+                binding.miniPlayerCard.visibility = View.GONE
+                binding.bottomNav.visibility = View.GONE
+                binding.carUnifiedBar.root.visibility = View.GONE
+                binding.adaptiveRail.root.visibility = View.VISIBLE
+                binding.foldableStage.root.visibility = View.VISIBLE
+                binding.foldableStage.foldableRightContainer.visibility = View.VISIBLE
+                binding.foldableStage.flexTabletopHost.visibility = View.GONE
+            }
+            mode == UiPostureMode.FOLDABLE_FLEX_TABLETOP -> {
+                binding.miniPlayerCard.visibility = View.GONE
+                binding.bottomNav.visibility = View.GONE
+                binding.carUnifiedBar.root.visibility = View.GONE
+                binding.adaptiveRail.root.visibility = View.GONE
+                binding.foldableStage.root.visibility = View.VISIBLE
+                binding.foldableStage.foldableRightContainer.visibility = View.GONE
+                binding.foldableStage.flexTabletopHost.visibility = View.VISIBLE
             }
             else -> {
                 binding.carUnifiedBar.root.visibility = View.GONE
+                binding.adaptiveRail.root.visibility = View.GONE
+                binding.foldableStage.root.visibility = View.GONE
                 binding.miniPlayerCard.visibility = View.VISIBLE
                 binding.bottomNav.visibility = View.VISIBLE
             }
@@ -817,25 +1386,148 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyResponsiveLayout() {
+        val spec = computeCurrentPostureSpec()
+        currentPostureSpec = spec
+        val mode = spec.mode
         val wide = isWideScreen()
-        val carLand = isCarLandscape()
-        val modeChanged = lastCarLandscapeApplied != carLand
+        val carLand = mode == UiPostureMode.CAR_HEAD_UNIT_COCKPIT
+        val dualOrPhoneLand = isDualPaneOrPhoneLandscape()
+        val flexMode = mode == UiPostureMode.FOLDABLE_FLEX_TABLETOP
+        val modeChanged = lastCarLandscapeApplied != carLand || lastPostureModeApplied != mode
         lastCarLandscapeApplied = carLand
+        lastPostureModeApplied = mode
 
         val showDock = appShortcutRepo.isDriverDockEnabled()
-        binding.driverAppsDockHome.visibility = if (showDock && !carLand) View.VISIBLE else View.GONE
+        binding.driverAppsDockHome.visibility = if (showDock && !carLand && !dualOrPhoneLand && !flexMode) View.VISIBLE else View.GONE
         binding.headerAppsDock.visibility = if (showDock && carLand) View.VISIBLE else View.GONE
         binding.driverAppsDockSheet.visibility = if (showDock && wide) View.VISIBLE else View.GONE
 
-        // 1. Re-anchor all 3 pages above unified bar on car landscape (+140dp height!) or mini-player on phone
+        // 1. Anchor all 3 pages cleanly for current posture (Car Cockpit / Dual-Pane / Portrait)
         val bottomAnchor = if (carLand) R.id.carUnifiedBar else R.id.miniPlayerCard
-        anchorPageAbove(binding.pageHome, bottomAnchor)
-        anchorPageAbove(binding.pageMusic, bottomAnchor)
-        anchorPageAbove(binding.pageSettings, bottomAnchor)
+        applyPagePaneConstraints(binding.pageHome, dualOrPhoneLand, spec.leftPaneWidthPx, bottomAnchor)
+        applyPagePaneConstraints(binding.pageMusic, dualOrPhoneLand, spec.leftPaneWidthPx, bottomAnchor)
+        applyPagePaneConstraints(binding.pageSettings, dualOrPhoneLand, spec.leftPaneWidthPx, bottomAnchor)
+        applyPageInsetsForCurrentPosture()
         syncChromeVisibility()
         syncCarTabIndicators(activeTabId)
+        syncAdaptiveRailTabs(activeTabId)
 
-        // 2. Adaptive Home layout: Car Landscape Cockpit (6x1 VN + 2-col Intl 3x2 | Podcast) vs exact Phone Portrait
+        // 1b. Configure Foldable / Phone Landscape Right Panel & Flex Tabletop Dimensions
+        val stage = binding.foldableStage
+        val cfg = resources.configuration
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val rawRootW = binding.rootContainer.width.takeIf { it > 0 } ?: (cfg.screenWidthDp * density).toInt()
+        val availRootW = (rawRootW - activeSafeLeftPx - activeSafeRightPx).coerceAtLeast(dp(300))
+
+        if (dualOrPhoneLand) {
+            val railW = if (mode == UiPostureMode.PHONE_LANDSCAPE) dp(56) else dp(64)
+            val rightW = (availRootW - railW - spec.leftPaneWidthPx - spec.hingeGutterWidthPx).coerceAtLeast(dp(220))
+            val rightLp = stage.foldableRightContainer.layoutParams as? FrameLayout.LayoutParams
+            if (rightLp != null && rightLp.width != rightW) {
+                rightLp.width = rightW
+                stage.foldableRightContainer.layoutParams = rightLp
+            }
+
+            val isPhoneLand = mode == UiPostureMode.PHONE_LANDSCAPE
+            val artLp = stage.ivStudioArt.layoutParams as LinearLayout.LayoutParams
+            val stackLp = stage.studioTextStack.layoutParams as LinearLayout.LayoutParams
+            val deckLp = stage.studioTransportDeck.layoutParams as LinearLayout.LayoutParams
+            val aiLp = stage.studioAiGlow.layoutParams
+
+            if (isPhoneLand) {
+                stage.studioContentBox.setPadding(dp(12), dp(10), dp(12), dp(28))
+                stage.studioArtMetaBox.orientation = LinearLayout.HORIZONTAL
+                stage.studioArtMetaBox.gravity = Gravity.CENTER_VERTICAL
+                artLp.width = dp(72)
+                artLp.height = dp(72)
+                stackLp.width = 0
+                stackLp.weight = 1f
+                stackLp.topMargin = 0
+                stackLp.marginStart = dp(12)
+                stage.studioTextStack.gravity = Gravity.START
+                stage.tvStudioTitle.gravity = Gravity.START
+                stage.tvStudioTitle.textSize = 15.5f
+                stage.tvStudioSubtitle.gravity = Gravity.START
+                stage.tvStudioSubtitle.textSize = 11.5f
+                deckLp.height = dp(54)
+                aiLp.height = dp(44)
+                stage.studioDriverDock.visibility = View.GONE
+            } else {
+                val tallEnough = cfg.screenHeightDp >= 640
+                val artSize = dp(if (tallEnough) 176 else 140)
+                stage.studioContentBox.setPadding(dp(16), dp(14), dp(16), dp(46))
+                stage.studioArtMetaBox.orientation = LinearLayout.VERTICAL
+                stage.studioArtMetaBox.gravity = Gravity.CENTER_HORIZONTAL
+                artLp.width = artSize
+                artLp.height = artSize
+                stackLp.width = LinearLayout.LayoutParams.MATCH_PARENT
+                stackLp.weight = 0f
+                stackLp.topMargin = dp(12)
+                stackLp.marginStart = 0
+                stage.studioTextStack.gravity = Gravity.CENTER_HORIZONTAL
+                stage.tvStudioTitle.gravity = Gravity.CENTER
+                stage.tvStudioTitle.textSize = 18f
+                stage.tvStudioSubtitle.gravity = Gravity.CENTER
+                stage.tvStudioSubtitle.textSize = 12.5f
+                deckLp.height = dp(64)
+                aiLp.height = dp(68)
+                stage.studioDriverDock.visibility = if (showDock && tallEnough) View.VISIBLE else View.GONE
+            }
+            stage.ivStudioArt.layoutParams = artLp
+            stage.studioTextStack.layoutParams = stackLp
+            stage.studioTransportDeck.layoutParams = deckLp
+            stage.studioAiGlow.layoutParams = aiLp
+            syncFoldableSettingsPane()
+        } else {
+            restoreSettingsSubPagesToParent()
+        }
+
+        if (flexMode) {
+            val topLp = stage.flexTopDisplay.layoutParams as LinearLayout.LayoutParams
+            if (spec.flexTopHeightPx > 0 && topLp.height != spec.flexTopHeightPx) {
+                topLp.height = spec.flexTopHeightPx
+                stage.flexTopDisplay.layoutParams = topLp
+            }
+            val hingeLp = stage.flexHingeGap.layoutParams as LinearLayout.LayoutParams
+            if (spec.flexHingeHeightPx > 0 && hingeLp.height != spec.flexHingeHeightPx) {
+                hingeLp.height = spec.flexHingeHeightPx
+                stage.flexHingeGap.layoutParams = hingeLp
+            }
+            val compactFlex = cfg.screenWidthDp < 560
+            val flexArtLp = stage.ivFlexArt.layoutParams as LinearLayout.LayoutParams
+            val flexArtSize = dp(if (compactFlex) 104 else 168)
+            if (flexArtLp.width != flexArtSize) {
+                flexArtLp.width = flexArtSize
+                flexArtLp.height = flexArtSize
+                stage.ivFlexArt.layoutParams = flexArtLp
+            }
+            stage.tvFlexTitle.textSize = if (compactFlex) 18f else 23f
+            stage.flexControlsRow.orientation = if (compactFlex) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            val capLp = stage.flexTransportCapsule.layoutParams as LinearLayout.LayoutParams
+            val padLp = stage.flexQuickPad.layoutParams as LinearLayout.LayoutParams
+            if (compactFlex) {
+                capLp.width = LinearLayout.LayoutParams.MATCH_PARENT
+                capLp.weight = 0f
+                capLp.height = dp(64)
+                capLp.marginEnd = 0
+                padLp.width = LinearLayout.LayoutParams.MATCH_PARENT
+                padLp.weight = 0f
+                padLp.topMargin = dp(10)
+            } else {
+                capLp.width = 0
+                capLp.weight = 1.15f
+                capLp.height = dp(76)
+                capLp.marginEnd = dp(14)
+                padLp.width = 0
+                padLp.weight = 1f
+                padLp.topMargin = 0
+            }
+            stage.flexTransportCapsule.layoutParams = capLp
+            stage.flexQuickPad.layoutParams = padLp
+            renderFlexPresetsRow(controller?.currentMediaItem?.mediaId, controller?.isPlaying == true)
+        }
+
+        // 2. Adaptive Home layout: Car Landscape Cockpit (6x1 VN + 2-col Intl 3x2 | Podcast) vs Phone/Foldable Left Pane
         val podOverlayOpen = selectedPodcastChannelId != null
         if (carLand) {
             if (!podOverlayOpen) {
@@ -922,6 +1614,12 @@ class MainActivity : AppCompatActivity() {
         if (modeChanged) {
             refreshDriverAppsDock()
             renderPodcastChannelGrid()
+            controller?.let { syncUi(it) }
+        }
+        syncVisualizerObservation()
+        if (isPersistentStudioVisible()) {
+            mainHandler.removeCallbacks(seekUpdateRunnable)
+            mainHandler.post(seekUpdateRunnable)
         }
 
         if (!carLand) {
@@ -929,7 +1627,8 @@ class MainActivity : AppCompatActivity() {
                 val rvW = binding.rvStationsVn.width
                 if (rvW > dp(120)) {
                     val cellW = (rvW / 3) - dp(10)
-                    val coverH = cellW.coerceIn(dp(84), if (wide) dp(128) else dp(104))
+                    val maxH = if (dualOrPhoneLand) dp(92) else if (wide) dp(124) else dp(104)
+                    val coverH = cellW.coerceIn(dp(74), maxH)
                     stationAdapter.setCoverHeightPx(coverH)
                 }
             }
@@ -1013,6 +1712,7 @@ class MainActivity : AppCompatActivity() {
         super.onConfigurationChanged(newConfig)
         reapplyEdgeInsets()
         applyResponsiveLayout()
+        syncSettingsControls()
     }
 
     /**
@@ -1029,7 +1729,7 @@ class MainActivity : AppCompatActivity() {
                         selectedPodcastChannelId = null
                         showPodcastEpisodesOverlay(false)
                     }
-                    activeTabId == R.id.nav_settings && currentSettingsSub != SUB_HUB ->
+                    activeTabId == R.id.nav_settings && currentSettingsSub != SUB_HUB && !isSettingsMasterDetailActive() ->
                         showSettingsSubPage(SUB_HUB, animate = true)
                     activeTabId == R.id.nav_settings || activeTabId == R.id.nav_music ->
                         binding.bottomNav.selectedItemId = R.id.nav_home
@@ -1111,9 +1811,10 @@ class MainActivity : AppCompatActivity() {
         val initial = shortName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "B"
         binding.tvUserAvatarInitial.text = initial
         binding.tvUserAvatarName.text = shortName
+        binding.adaptiveRail.tvRailAvatar.text = initial
 
-        // Show full date ONLY on Car / Wide Auto screens (clean Mobile header!)
-        val showDate = isWideScreen() || isCarUiMode()
+        // Show full date ONLY on Car Head-Unit screens (clean header on Phone, Foldable & Landscape!)
+        val showDate = isCarLandscape() || isCarUiMode()
         binding.tvAutoDateChip.visibility = if (showDate) View.VISIBLE else View.GONE
         if (showDate) {
             binding.tvAutoDateChip.text = "${info.dayOfWeekLabel}, ${info.day}/${info.month}/${info.year}"
@@ -1363,6 +2064,7 @@ class MainActivity : AppCompatActivity() {
     private fun showTab(itemId: Int, animate: Boolean) {
         activeTabId = itemId
         syncCarTabIndicators(itemId)
+        syncAdaptiveRailTabs(itemId)
         syncBackCallbackState()
         val targetView = when (itemId) {
             R.id.nav_settings -> {
@@ -1397,6 +2099,11 @@ class MainActivity : AppCompatActivity() {
             } else {
                 page.visibility = View.GONE
             }
+        }
+        syncFoldableSettingsPane()
+        if (isPersistentStudioVisible()) {
+            mainHandler.removeCallbacks(seekUpdateRunnable)
+            mainHandler.post(seekUpdateRunnable)
         }
     }
 
@@ -1770,6 +2477,19 @@ class MainActivity : AppCompatActivity() {
         syncBackCallbackState()
         syncSettingsControls()
 
+        if (isSettingsMasterDetailActive()) {
+            if (pageKey == SUB_HUB) {
+                currentSettingsSub = SUB_THEME
+            }
+            syncFoldableSettingsPane()
+            val activeDetail = binding.foldableStage.foldableSettingsDetailSlot.getChildAt(0)
+            if (animate && activeDetail != null) {
+                activeDetail.alpha = 0f
+                activeDetail.animate().alpha(1f).setDuration(170L).setInterpolator(DecelerateInterpolator()).start()
+            }
+            return
+        }
+
         val pages = mapOf(
             SUB_HUB to binding.settingsHub,
             SUB_VOICE to binding.subSettingsVoice,
@@ -2008,15 +2728,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyVisualizerStyle(style: String) {
-        // ALL 3 visualizer modes render unified along the bottom screen edge (bottomAiGlow)
-        binding.bottomAiGlow.setAiEdgeMode(true)
-        binding.bottomAiGlow.setStyleMode(style)
-        binding.bottomAiGlow.visibility = View.VISIBLE
+        // ALL 3 visualizer modes render unified along the bottom edge (Sheet + Studio + Flex)
+        listOf(
+            binding.bottomAiGlow,
+            binding.foldableStage.studioAiGlow,
+            binding.foldableStage.flexAiGlow
+        ).forEach { viz ->
+            viz.setAiEdgeMode(true)
+            viz.setStyleMode(style)
+            viz.visibility = View.VISIBLE
+        }
         binding.audioVisualizer.visibility = View.GONE
-        binding.audioVisualizer.setObserving(false)
-        binding.bottomAiGlow.setObserving(isSheetOpen)
-        AudioVisualizerHub.isUiObserving = isSheetOpen
-        controller?.let { AudioVisualizerHub.isPlayingLive = it.isPlaying }
+        syncVisualizerObservation()
         binding.btnSheetWaveMode.setImageResource(
             when (style) {
                 "bars" -> R.drawable.ic_viz_bars
@@ -2031,14 +2754,30 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setActiveVisualizersObserving(active: Boolean) {
-        // Single source of truth: hidden audioVisualizer never overrides global AudioVisualizerHub flag!
+    private fun syncVisualizerObservation(windowActive: Boolean = isActivityStarted) {
         binding.audioVisualizer.setObserving(false)
-        binding.bottomAiGlow.setObserving(active)
-        AudioVisualizerHub.isUiObserving = active
-        if (active) {
+        if (!windowActive) {
+            binding.bottomAiGlow.setObserving(false)
+            binding.foldableStage.studioAiGlow.setObserving(false)
+            binding.foldableStage.flexAiGlow.setObserving(false)
+            AudioVisualizerHub.isUiObserving = false
+            return
+        }
+        val sheetVis = isSheetOpen
+        val studioVis = !isSheetOpen && isPersistentStudioVisible()
+        val flexVis = !isSheetOpen && currentPostureSpec.mode == UiPostureMode.FOLDABLE_FLEX_TABLETOP
+        binding.bottomAiGlow.setObserving(sheetVis)
+        binding.foldableStage.studioAiGlow.setObserving(studioVis)
+        binding.foldableStage.flexAiGlow.setObserving(flexVis)
+        val anyVisible = sheetVis || studioVis || flexVis
+        AudioVisualizerHub.isUiObserving = anyVisible
+        if (anyVisible) {
             controller?.let { AudioVisualizerHub.isPlayingLive = it.isPlaying }
         }
+    }
+
+    private fun setActiveVisualizersObserving(active: Boolean) {
+        syncVisualizerObservation(windowActive = active)
     }
 
     private fun showSheetImmediate() {
@@ -2047,7 +2786,7 @@ class MainActivity : AppCompatActivity() {
         binding.nowPlayingSheet.visibility = View.VISIBLE
         binding.nowPlayingSheet.translationY = 0f
         syncChromeVisibility()
-        setActiveVisualizersObserving(true)
+        syncVisualizerObservation()
         mainHandler.removeCallbacks(seekUpdateRunnable)
         mainHandler.post(seekUpdateRunnable)
     }
@@ -2058,7 +2797,7 @@ class MainActivity : AppCompatActivity() {
         syncBackCallbackState()
         binding.nowPlayingSheet.visibility = View.VISIBLE
         binding.nowPlayingSheet.translationY = binding.rootContainer.height.toFloat().coerceAtLeast(1000f)
-        setActiveVisualizersObserving(true)
+        syncVisualizerObservation()
         mainHandler.removeCallbacks(seekUpdateRunnable)
         mainHandler.post(seekUpdateRunnable)
         binding.nowPlayingSheet.animate()
@@ -2077,17 +2816,10 @@ class MainActivity : AppCompatActivity() {
         isSheetOpen = false
         syncBackCallbackState()
         mainHandler.removeCallbacks(seekUpdateRunnable)
-        mainHandler.removeCallbacks(sleepTimerTickRunnable)
-        mainHandler.removeCallbacks(scenarioDelayedCheckRunnable)
-        if (uiNetCallbackRegistered) {
-            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-            try { cm?.unregisterNetworkCallback(uiNetworkCallback) } catch (_: Throwable) { }
-            uiNetCallbackRegistered = false
+        if (isPersistentStudioVisible()) {
+            mainHandler.post(seekUpdateRunnable)
         }
-        ambientLightMonitor?.stop()
-        drivingSensorFusion?.stop()
-        stopSpeedHud()
-        setActiveVisualizersObserving(false)
+        syncVisualizerObservation()
         syncChromeVisibility()
         binding.nowPlayingSheet.animate()
             .translationY(binding.rootContainer.height.toFloat().coerceAtLeast(1000f))
@@ -2529,7 +3261,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.btnExportBackup.setOnClickListener {
-            exportBackupLauncher.launch("FMConnect_Backup_v29.json")
+            exportBackupLauncher.launch("FMConnect_Backup_v30.json")
         }
         binding.btnImportBackup.setOnClickListener {
             importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
@@ -2572,6 +3304,8 @@ class MainActivity : AppCompatActivity() {
                     applyWallpaperTheme()
                     stationAdapter.submitList(allStations)
                     rebuildStartupStationOptions()
+                    applyAdaptiveOrientationPolicy()
+                    applyResponsiveLayout()
                     syncSettingsControls()
                     sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
                     if (repository.isSmartScenariosEnabled()) {
@@ -2632,11 +3366,11 @@ class MainActivity : AppCompatActivity() {
                 packageManager.getPackageInfo(packageName, 0)
             }
         } catch (_: Exception) { null }
-        val verName = pkgInfo?.versionName ?: "1.27.1"
+        val verName = pkgInfo?.versionName ?: "30.0"
         val verCode = if (pkgInfo != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode
             else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
-        } else 29L
+        } else 30L
 
         ioExecutor.execute {
             val result = GitHubUpdateChecker.checkLatestRelease(this, verName, verCode, manual)
@@ -2820,6 +3554,7 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         binding.tvHomeGpsChip.visibility = if (enabled) View.VISIBLE else View.GONE
         binding.sheetGpsRow.visibility = if (enabled) View.VISIBLE else View.GONE
+        binding.foldableStage.tvFlexGpsChip.visibility = if (enabled) View.VISIBLE else View.GONE
         if (enabled) speedMonitor?.start(repository.getSpeedAlertLimitKmh())
     }
 
@@ -2828,6 +3563,7 @@ class MainActivity : AppCompatActivity() {
         RadioPlaybackService.liveVehicleGpsMoving = false
         binding.tvHomeGpsChip.visibility = View.GONE
         binding.sheetGpsRow.visibility = View.GONE
+        binding.foldableStage.tvFlexGpsChip.visibility = View.GONE
     }
 
     private fun renderGpsTelemetry(snap: GpsTelemetrySnapshot) {
@@ -2839,6 +3575,8 @@ class MainActivity : AppCompatActivity() {
         binding.tvHomeGpsChip.setTextColor(colorRes)
         binding.tvSheetSpeedChip.text = speedTxt
         binding.tvSheetSpeedChip.setTextColor(colorRes)
+        binding.foldableStage.tvFlexGpsChip.text = speedTxt
+        binding.foldableStage.tvFlexGpsChip.setTextColor(colorRes)
         val tripTxt = SpeedMonitorHelper.formatTripKm(snap.tripDistanceKm)
         val meta = buildString {
             if (snap.headingLabel.isNotBlank()) append("${snap.headingLabel} · ")
@@ -3087,6 +3825,19 @@ class MainActivity : AppCompatActivity() {
         styleSegPillButton(binding.languageSettingsCard.btnLangEn, appLang == "en")
         binding.scenarioSettingsCard.switchSmartScenarios.isChecked = repository.isSmartScenariosEnabled()
 
+        val fCard = binding.foldableSettingsCard
+        fCard.tvFoldableCurrentPosture.text =
+            FoldablePostureClassifier.displayLabel(currentPostureSpec.mode, isEnglishUi())
+        if (fCard.switchFoldableDualPane.isChecked != repository.isFoldableDualPaneEnabled()) {
+            fCard.switchFoldableDualPane.isChecked = repository.isFoldableDualPaneEnabled()
+        }
+        if (fCard.switchFoldableFlexMode.isChecked != repository.isFoldableFlexTabletopEnabled()) {
+            fCard.switchFoldableFlexMode.isChecked = repository.isFoldableFlexTabletopEnabled()
+        }
+        if (fCard.switchPhoneLandscape.isChecked != repository.isPhoneLandscapeRotationEnabled()) {
+            fCard.switchPhoneLandscape.isChecked = repository.isPhoneLandscapeRotationEnabled()
+        }
+
         updateHubSummaries()
     }
 
@@ -3145,6 +3896,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        isActivityStarted = true
         if (!powerReceiverRegistered) {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_POWER_CONNECTED)
@@ -3177,7 +3929,11 @@ class MainActivity : AppCompatActivity() {
             syncUi(ctrl)
             consumePendingLaunchAction()
             AudioVisualizerHub.isPlayingLive = ctrl.isPlaying
-            if (isSheetOpen) setActiveVisualizersObserving(true)
+            syncVisualizerObservation(true)
+            if (isSheetOpen || isPersistentStudioVisible()) {
+                mainHandler.removeCallbacks(seekUpdateRunnable)
+                mainHandler.post(seekUpdateRunnable)
+            }
             if (binding.splashOverlay.visibility != View.VISIBLE) {
                 maybePlayStartupGreeting()
             }
@@ -3185,6 +3941,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        isActivityStarted = false
         if (powerReceiverRegistered) {
             try { unregisterReceiver(powerReceiver) } catch (_: Exception) { }
             powerReceiverRegistered = false
@@ -3200,7 +3957,7 @@ class MainActivity : AppCompatActivity() {
         ambientLightMonitor?.stop()
         drivingSensorFusion?.stop()
         stopSpeedHud()
-        setActiveVisualizersObserving(false)
+        syncVisualizerObservation(false)
         controller?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
@@ -3244,12 +4001,20 @@ class MainActivity : AppCompatActivity() {
             intArrayOf(homeGlow, Color.TRANSPARENT)
         )
 
-        // Rich full-height ambient backdrop inside Now Playing Sheet (matches car head-unit aesthetic)
+        // Rich full-height ambient backdrop inside Now Playing Sheet + Foldable Studio & Flex Stage
         val sheetAlphaTop = if (isNightActive()) 128 else 56
         val sheetAlphaMid = if (isNightActive()) 48 else 18
         val sheetTop = Color.argb(sheetAlphaTop, Color.red(accent), Color.green(accent), Color.blue(accent))
         val sheetMid = Color.argb(sheetAlphaMid, Color.red(accent), Color.green(accent), Color.blue(accent))
         binding.sheetAmbientGlow.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(sheetTop, sheetMid, Color.TRANSPARENT)
+        )
+        binding.foldableStage.foldableAmbientGlow.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(sheetTop, sheetMid, Color.TRANSPARENT)
+        )
+        binding.foldableStage.flexAmbientGlow.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(sheetTop, sheetMid, Color.TRANSPARENT)
         )
@@ -3285,8 +4050,11 @@ class MainActivity : AppCompatActivity() {
         binding.btnMiniPlayPause.setImageResource(iconRes)
         binding.carUnifiedBar.btnCarMiniPlayPause.setImageResource(iconRes)
         binding.btnSheetPlayPause.setImageResource(iconRes)
+        binding.foldableStage.btnStudioPlay.setImageResource(iconRes)
+        binding.foldableStage.btnFlexPlay.setImageResource(iconRes)
 
         updateSleepTimerUi(player)
+        val stage = binding.foldableStage
 
         if (isLocal) {
             // Adaptive Full Player: Offline Local Music mode
@@ -3350,13 +4118,28 @@ class MainActivity : AppCompatActivity() {
             updateCarMiniDisplay(title, subText, player)
             binding.tvSheetTitle.text = title
             binding.tvSheetSub.text = sheetSub
+            stage.tvStudioLiveBadge.text = if (isEnglishUi()) "OFFLINE MUSIC" else "NHẠC OFFLINE"
+            stage.tvStudioTitle.text = title
+            stage.tvStudioSubtitle.text = sheetSub
+            stage.studioSeekRow.visibility = View.VISIBLE
+            stage.btnStudioQuickRadio.text = lastLabel
+            stage.tvFlexTitle.text = title
+            stage.tvFlexSubtitle.text = subText
 
             if (!isUserSeeking) {
+                val safeDur = durMs.coerceAtLeast(1000L)
                 val pos = player.currentPosition.coerceAtLeast(0L)
-                binding.sheetSeekBar.max = durMs.coerceAtLeast(1000L).toInt()
-                binding.sheetSeekBar.progress = pos.coerceAtMost(durMs.coerceAtLeast(1000L)).toInt()
-                binding.tvSheetPos.text = LocalTrack.formatDuration(pos)
-                binding.tvSheetDur.text = LocalTrack.formatDuration(durMs)
+                val clampedPos = pos.coerceAtMost(safeDur).toInt()
+                val elapsedStr = LocalTrack.formatDuration(pos)
+                val durStr = LocalTrack.formatDuration(durMs)
+                binding.sheetSeekBar.max = safeDur.toInt()
+                binding.sheetSeekBar.progress = clampedPos
+                binding.tvSheetPos.text = elapsedStr
+                binding.tvSheetDur.text = durStr
+                stage.seekStudio.max = safeDur.toInt()
+                stage.seekStudio.progress = clampedPos
+                stage.tvStudioElapsed.text = elapsedStr
+                stage.tvStudioDuration.text = durStr
             }
 
             val wpTheme = repository.getWallpaperTheme()
@@ -3371,6 +4154,8 @@ class MainActivity : AppCompatActivity() {
                         binding.ivMiniArt.setImageURI(uri)
                         binding.carUnifiedBar.ivCarMiniArt.setImageURI(uri)
                         binding.ivSheetArt.setImageURI(uri)
+                        stage.ivStudioArt.setImageURI(uri)
+                        stage.ivFlexArt.setImageURI(uri)
                         loadedFromUri = binding.ivSheetArt.drawable != null
                     } catch (_: Exception) { }
                 }
@@ -3380,18 +4165,29 @@ class MainActivity : AppCompatActivity() {
                     binding.ivMiniArt.setImageBitmap(bmp)
                     binding.carUnifiedBar.ivCarMiniArt.setImageBitmap(bmp)
                     binding.ivSheetArt.setImageBitmap(bmp)
+                    stage.ivStudioArt.setImageBitmap(bmp)
+                    stage.ivFlexArt.setImageBitmap(bmp)
                 }
             }
 
             binding.audioVisualizer.setAccentPalette("#A855F7", isNightActive())
             binding.bottomAiGlow.setAccentPalette("#A855F7", isNightActive())
+            stage.studioAiGlow.setAccentPalette("#A855F7", isNightActive())
+            stage.flexAiGlow.setAccentPalette("#A855F7", isNightActive())
             updateAmbientGlowHex("#A855F7")
             stationAdapter.updatePlaybackState(null, false)
             intlStationAdapter.updatePlaybackState(null, false)
             trackAdapter.updateActive(activeMediaId, wpTheme, player.isPlaying)
+            if (currentPostureSpec.mode == UiPostureMode.FOLDABLE_FLEX_TABLETOP &&
+                (lastFlexPresetActiveId != null || lastFlexPresetPlaying != player.isPlaying)
+            ) {
+                lastFlexPresetActiveId = null
+                lastFlexPresetPlaying = player.isPlaying
+                renderFlexPresetsRow(null, player.isPlaying)
+            }
 
             mainHandler.removeCallbacks(seekUpdateRunnable)
-            if (isSheetOpen) mainHandler.post(seekUpdateRunnable)
+            if (isSheetOpen || isPersistentStudioVisible()) mainHandler.post(seekUpdateRunnable)
             return
         }
 
@@ -3429,17 +4225,41 @@ class MainActivity : AppCompatActivity() {
                 if (!ep?.dateLabel.isNullOrBlank()) append(" · ${ep?.dateLabel}")
             }
             val remMs = repository.getRemainingSleepTimerMs()
-            binding.tvSheetSub.text = if (remMs > 0L) {
+            val podSheetSub = if (remMs > 0L) {
                 "$currentSheetBaseSub · Tắt ${StationRepository.formatSleepTimerCountdown(remMs)}"
             } else currentSheetBaseSub
+            binding.tvSheetSub.text = podSheetSub
+
+            val lastRadioId = repository.getLastStationId()?.takeIf { id -> allStations.any { it.id == id } }
+                ?: repository.resolveStartupStationId(allStations)
+            val lastRadio = allStations.firstOrNull { it.id == lastRadioId }
+            stage.tvStudioLiveBadge.text = "PODCAST · ${formatSpeedLabel(repository.getPodcastSpeed())}"
+            stage.tvStudioTitle.text = title
+            stage.tvStudioSubtitle.text = podSheetSub
+            stage.studioSeekRow.visibility = View.VISIBLE
+            stage.btnStudioQuickRadio.text = if (lastRadio != null) {
+                getString(R.string.sheet_back_radio, lastRadio.freq)
+            } else {
+                getString(R.string.sheet_back_radio_default)
+            }
+            stage.tvFlexTitle.text = title
+            stage.tvFlexSubtitle.text = podStatus
 
             if (!isUserSeeking) {
                 val durMs = player.duration.takeIf { it > 0L } ?: 0L
+                val safeDur = durMs.coerceAtLeast(1000L)
                 val pos = player.currentPosition.coerceAtLeast(0L)
-                binding.sheetSeekBar.max = durMs.coerceAtLeast(1000L).toInt()
-                binding.sheetSeekBar.progress = pos.coerceAtMost(durMs.coerceAtLeast(1000L)).toInt()
-                binding.tvSheetPos.text = LocalTrack.formatDuration(pos)
-                binding.tvSheetDur.text = LocalTrack.formatDuration(durMs)
+                val clampedPos = pos.coerceAtMost(safeDur).toInt()
+                val elapsedStr = LocalTrack.formatDuration(pos)
+                val durStr = LocalTrack.formatDuration(durMs)
+                binding.sheetSeekBar.max = safeDur.toInt()
+                binding.sheetSeekBar.progress = clampedPos
+                binding.tvSheetPos.text = elapsedStr
+                binding.tvSheetDur.text = durStr
+                stage.seekStudio.max = safeDur.toInt()
+                stage.seekStudio.progress = clampedPos
+                stage.tvStudioElapsed.text = elapsedStr
+                stage.tvStudioDuration.text = durStr
             }
 
             val wpTheme = repository.getWallpaperTheme()
@@ -3451,9 +4271,13 @@ class MainActivity : AppCompatActivity() {
                 binding.ivMiniArt.setImageBitmap(bmp)
                 binding.carUnifiedBar.ivCarMiniArt.setImageBitmap(bmp)
                 binding.ivSheetArt.setImageBitmap(bmp)
+                stage.ivStudioArt.setImageBitmap(bmp)
+                stage.ivFlexArt.setImageBitmap(bmp)
             }
             binding.audioVisualizer.setAccentPalette(accentHex, isNightActive())
             binding.bottomAiGlow.setAccentPalette(accentHex, isNightActive())
+            stage.studioAiGlow.setAccentPalette(accentHex, isNightActive())
+            stage.flexAiGlow.setAccentPalette(accentHex, isNightActive())
             updateAmbientGlowHex(accentHex)
             stationAdapter.updatePlaybackState(null, false)
             intlStationAdapter.updatePlaybackState(null, false)
@@ -3466,14 +4290,22 @@ class MainActivity : AppCompatActivity() {
                     renderPodcastEpisodesList()
                 }
             }
+            if (currentPostureSpec.mode == UiPostureMode.FOLDABLE_FLEX_TABLETOP &&
+                (lastFlexPresetActiveId != null || lastFlexPresetPlaying != player.isPlaying)
+            ) {
+                lastFlexPresetActiveId = null
+                lastFlexPresetPlaying = player.isPlaying
+                renderFlexPresetsRow(null, player.isPlaying)
+            }
             mainHandler.removeCallbacks(seekUpdateRunnable)
-            if (isSheetOpen) mainHandler.post(seekUpdateRunnable)
+            if (isSheetOpen || isPersistentStudioVisible()) mainHandler.post(seekUpdateRunnable)
             return
         }
 
         // Live Radio Mode (VN + International 24/7)
         mainHandler.removeCallbacks(seekUpdateRunnable)
         binding.sheetSeekContainer.visibility = View.GONE
+        stage.studioSeekRow.visibility = View.GONE
         binding.btnSheetJumpLastRadio.visibility = View.GONE
         binding.btnSheetSeekBack15.visibility = View.GONE
         binding.btnSheetPodcastSpeed.visibility = View.GONE
@@ -3491,6 +4323,7 @@ class MainActivity : AppCompatActivity() {
         val onVovgt = station?.id == "vovgthcm"
         binding.btnSheetJumpVovgt.text = if (onVovgt) "99.9" else "91.0"
         binding.btnSheetJumpVovgt.contentDescription = if (onVovgt) "Chuyển nhanh FM 99.9" else "Chuyển nhanh Giao thông 91.0"
+        stage.btnStudioQuickRadio.text = if (onVovgt) "99.9 MHz" else "91.0 HCM"
 
         val subText = when {
             player.playbackState == Player.STATE_BUFFERING -> getString(R.string.status_buffering)
@@ -3517,6 +4350,15 @@ class MainActivity : AppCompatActivity() {
         updateCarMiniDisplay(liveTitle, subText, player)
         binding.tvSheetTitle.text = liveTitle
         binding.tvSheetSub.text = sheetSub
+        stage.tvStudioLiveBadge.text = if (player.isPlaying) {
+            if (isEnglishUi()) "LIVE RADIO" else "ĐANG PHÁT TRỰC TIẾP"
+        } else {
+            getString(R.string.sheet_now_playing)
+        }
+        stage.tvStudioTitle.text = liveTitle
+        stage.tvStudioSubtitle.text = sheetSub
+        stage.tvFlexTitle.text = liveTitle
+        stage.tvFlexSubtitle.text = subText
 
         if (station != null) {
             val wpTheme = repository.getWallpaperTheme()
@@ -3532,28 +4374,46 @@ class MainActivity : AppCompatActivity() {
                 binding.ivMiniArt.setImageBitmap(bmp)
                 binding.carUnifiedBar.ivCarMiniArt.setImageBitmap(bmp)
                 binding.ivSheetArt.setImageBitmap(bmp)
+                stage.ivStudioArt.setImageBitmap(bmp)
+                stage.ivFlexArt.setImageBitmap(bmp)
             }
             binding.audioVisualizer.setAccentPalette(station.color, isNightActive())
             binding.bottomAiGlow.setAccentPalette(station.color, isNightActive())
+            stage.studioAiGlow.setAccentPalette(station.color, isNightActive())
+            stage.flexAiGlow.setAccentPalette(station.color, isNightActive())
             updateAmbientGlow(station)
         }
 
         stationAdapter.updatePlaybackState(station?.id, player.isPlaying)
         intlStationAdapter.updatePlaybackState(station?.id, player.isPlaying)
         trackAdapter.updateActive(null, repository.getWallpaperTheme())
+        if (currentPostureSpec.mode == UiPostureMode.FOLDABLE_FLEX_TABLETOP &&
+            (station?.id != lastFlexPresetActiveId || player.isPlaying != lastFlexPresetPlaying)
+        ) {
+            lastFlexPresetActiveId = station?.id
+            lastFlexPresetPlaying = player.isPlaying
+            renderFlexPresetsRow(station?.id, player.isPlaying)
+        }
     }
 
     private fun refreshDriverAppsDock() {
         val enabled = appShortcutRepo.isDriverDockEnabled()
         val carLand = isCarLandscape()
+        val dualOrPhoneLand = isDualPaneOrPhoneLandscape()
+        val flexMode = currentPostureSpec.mode == UiPostureMode.FOLDABLE_FLEX_TABLETOP
         val selected = appShortcutRepo.resolveSelectedApps()
         binding.tvDriverAppsCount.text = "${selected.size}/${AppShortcutRepository.MAX_SHORTCUTS} app"
-        binding.driverAppsDockHome.visibility = if (enabled && !carLand) View.VISIBLE else View.GONE
+        binding.driverAppsDockHome.visibility = if (enabled && !carLand && !dualOrPhoneLand && !flexMode) View.VISIBLE else View.GONE
         binding.headerAppsDock.visibility = if (enabled && carLand) View.VISIBLE else View.GONE
         binding.driverAppsDockSheet.visibility = if (enabled && isWideScreen()) View.VISIBLE else View.GONE
+        val showStudioDock = enabled &&
+            currentPostureSpec.mode == UiPostureMode.FOLDABLE_DUAL_PANE &&
+            resources.configuration.screenHeightDp >= 640
+        binding.foldableStage.studioDriverDock.visibility = if (showStudioDock) View.VISIBLE else View.GONE
         populateDockContainer(binding.containerAppsHome, selected, compact = false)
         populateDockContainer(binding.containerAppsHeader, selected, compact = true)
         populateDockContainer(binding.containerAppsSheet, selected, compact = false)
+        populateDockContainer(binding.foldableStage.studioDriverDock, selected, compact = true)
     }
 
     private fun populateDockContainer(container: LinearLayout, apps: List<DriverAppEntry>, compact: Boolean = false) {

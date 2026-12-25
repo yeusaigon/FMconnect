@@ -66,10 +66,25 @@
     <string name="scenario_view_all">Đóng</string>
     <string name="scenario_dismiss">Đóng</string>
 
+    <!-- Foldable & Landscape Settings (v30.0) -->
+    <string name="foldable_card_title">Màn hình Gập &amp; Xoay ngang</string>
+    <string name="foldable_dual_pane_label">Bố cục 2 khung tránh nếp gập (Dual-Pane)</string>
+    <string name="foldable_dual_pane_desc">Chia trái chọn kênh/Cài đặt, phải phát nhạc/chi tiết cho Z Fold &amp; Tablet</string>
+    <string name="foldable_flex_label">Chế độ Gập chữ L đặt bàn (Flex Tabletop)</string>
+    <string name="foldable_flex_desc">Nửa trên hiện bìa lớn + GPS, nửa dưới bàn bấm 6 đài nhanh &amp; Play</string>
+    <string name="phone_landscape_label">Cho phép xoay ngang điện thoại thường</string>
+    <string name="phone_landscape_desc">Tự chuyển sang Navigation Rail &amp; Player ngang khi kẹp cửa gió ô tô</string>
+    <string name="studio_expand_full">Toàn màn hình</string>
+    <string name="flex_badge">FLEX TABLETOP</string>
+    <string name="flex_presets_title">CHỌN NHANH 6 ĐÀI VIỆT NAM</string>
+    <string name="flex_quick_music">Nhạc Offline</string>
+    <string name="flex_quick_intl">Quốc tế 24/7</string>
+    <string name="flex_quick_podcast">Podcast RSS</string>
+
     <!-- Guide (always synced with current active features) -->
     <string name="guide_title">Hướng dẫn sử dụng</string>
-    <string name="guide_s1_title">1. Thao tác nhanh &amp; Đầu Auto</string>
-    <string name="guide_s1_body">• Có sẵn 6 đài VN, 6 đài Quốc tế 24/7 và danh sách Podcast Tiếng Việt.\n• Đầu xe Auto ngang tự hiện toàn bộ kênh không cần cuộn.\n• Chạm 1 lần phát ở thanh nhỏ; chạm lại để mở Player lớn (vuốt ngang bìa để đổi kênh).</string>
+    <string name="guide_s1_title">1. Thao tác nhanh, Màn hình Gập &amp; Đầu Auto</string>
+    <string name="guide_s1_body">• Có sẵn 6 đài VN, 6 đài Quốc tế 24/7 và danh sách Podcast Tiếng Việt.\n• Đầu xe Auto ngang tự hiện toàn bộ kênh không cần cuộn.\n• Điện thoại gập (Z Fold/Pixel Fold) tự tách 2 khung tránh nếp gập, hỗ trợ gập chữ L đặt táp-lô (Flex Mode) và xoay ngang điện thoại kẹp cửa gió.\n• Chạm 1 lần phát ở thanh nhỏ; chạm lại để mở Player lớn (vuốt ngang bìa để đổi kênh).</string>
     <string name="guide_s2_title">2. Tìm kiếm Cài đặt &amp; Đa ngôn ngữ</string>
     <string name="guide_s2_body">• Gõ từ khóa tiếng Việt có dấu, không dấu, hoặc tiếng Anh (gõ gần đúng vẫn ra) vào ô Tìm kiếm đầu Cài đặt để nhảy thẳng tới chức năng cần chỉnh.\n• Đổi ngôn ngữ Tiếng Việt ↔ English ngay trong Giao diện &amp; Ngôn ngữ.</string>
     <string name="guide_s3_title">3. Giọng nói Gemini &amp; Phím Vô-lăng</string>

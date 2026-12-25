@@ -273,7 +273,6 @@
                 </FrameLayout>
 
                 <LinearLayout
-                    android:id="@+id/llPhonePodHeader"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
@@ -1083,7 +1082,7 @@
                                 android:background="@drawable/bg_status_badge"
                                 android:paddingHorizontal="9dp"
                                 android:paddingVertical="4dp"
-                                android:text="v1.27.1"
+                                android:text="v30.0"
                                 android:textColor="@color/fm_accent_soft_text"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
@@ -1504,7 +1503,6 @@
                             android:textStyle="bold" />
 
                         <TextView
-                            android:id="@+id/tvEqPresetHint"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
@@ -1707,6 +1705,10 @@
                 <include
                     android:id="@+id/languageSettingsCard"
                     layout="@layout/layout_language_settings" />
+
+                <include
+                    android:id="@+id/foldableSettingsCard"
+                    layout="@layout/layout_foldable_settings" />
 
                 <!-- Card 2: 4 Real Color Swatches + Custom Photo -->
                 <com.google.android.material.card.MaterialCardView
@@ -2201,7 +2203,6 @@
                             android:textStyle="bold" />
 
                         <TextView
-                            android:id="@+id/tvNightDimHint"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
@@ -3938,6 +3939,27 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- ADAPTIVE LEFT NAVIGATION RAIL (Foldable Dual-Pane & Phone Landscape) -->
+    <include
+        android:id="@+id/adaptiveRail"
+        layout="@layout/layout_adaptive_rail"
+        android:layout_width="64dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- FOLDABLE & LANDSCAPE ADAPTIVE STAGE (Dual-Pane Live Studio Player, Master-Detail Settings & Flex Tabletop) -->
+    <include
+        android:id="@+id/foldableStage"
+        layout="@layout/layout_foldable_stage"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
     <!-- FULL-SCREEN ADAPTIVE NOW PLAYING OVERLAY (S23 Ultra / Phone / Tablet / Foldable) -->
     <FrameLayout

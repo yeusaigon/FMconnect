@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/adaptiveRailRoot"
+    android:layout_width="64dp"
+    android:layout_height="match_parent"
+    android:background="@color/fm_nav_bg"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingHorizontal="6dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="14dp"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:id="@+id/btnRailRadio"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_car_tab_active"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingVertical="9dp">
+
+        <ImageView
+            android:id="@+id/ivRailRadio"
+            android:layout_width="21dp"
+            android:layout_height="21dp"
+            android:contentDescription="@string/nav_radio"
+            android:src="@drawable/ic_tab_radio"
+            app:tint="@color/fm_nav_selected" />
+
+        <TextView
+            android:id="@+id/tvRailRadio"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:maxLines="1"
+            android:text="@string/nav_radio"
+            android:textColor="@color/fm_nav_selected"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/btnRailMusic"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingVertical="9dp">
+
+        <ImageView
+            android:id="@+id/ivRailMusic"
+            android:layout_width="21dp"
+            android:layout_height="21dp"
+            android:contentDescription="@string/nav_music"
+            android:src="@drawable/ic_tab_music"
+            app:tint="@color/fm_nav_unselected" />
+
+        <TextView
+            android:id="@+id/tvRailMusic"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:maxLines="1"
+            android:text="@string/nav_music"
+            android:textColor="@color/fm_nav_unselected"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/btnRailSettings"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingVertical="9dp">
+
+        <ImageView
+            android:id="@+id/ivRailSettings"
+            android:layout_width="21dp"
+            android:layout_height="21dp"
+            android:contentDescription="@string/nav_settings"
+            android:src="@drawable/ic_tab_settings"
+            app:tint="@color/fm_nav_unselected" />
+
+        <TextView
+            android:id="@+id/tvRailSettings"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:maxLines="1"
+            android:text="@string/nav_settings"
+            android:textColor="@color/fm_nav_unselected"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <Space
+        android:layout_width="1dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/tvRailAvatar"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:background="@drawable/bg_avatar_circle"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="FM"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+</LinearLayout>
