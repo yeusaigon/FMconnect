@@ -96,8 +96,12 @@ class DrivingSensorFusion(
         val pct = if (level >= 0) ((level * 100f) / scale).toInt().coerceIn(0, 100) else 80
         val tempTenths = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 320) ?: 320
         val tempC = tempTenths / 10f
+        val voltageMv = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
         val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-        val hasRealBattery = present && level >= 0 && tempTenths in 50..800
+        val realisticLiIonVoltage = voltageMv <= 0 || voltageMv in 2500..4900
+        val hasValidVoltage = voltageMv in 2500..4900
+        val hasRealBattery = present && level >= 0 && tempTenths in 50..800 && realisticLiIonVoltage &&
+            (voltageMv <= 0 || hasValidVoltage)
         val now = System.currentTimeMillis()
         val recentHarsh = harshBrakeAtMs > 0L && (now - harshBrakeAtMs) <= 20_000L
 

@@ -29,7 +29,8 @@ data class WindowPostureInput(
     val foldHeightPx: Int = 0,
     val dualPaneEnabled: Boolean = true,
     val flexTabletopEnabled: Boolean = true,
-    val phoneLandscapeEnabled: Boolean = true
+    val phoneLandscapeEnabled: Boolean = true,
+    val displayProfileOverride: String = "auto"
 )
 
 data class PostureLayoutSpec(
@@ -54,9 +55,20 @@ object FoldablePostureClassifier {
         val isLandscape = input.screenWidthDp > input.screenHeightDp
         val dpToPx: (Int) -> Int = { dpVal -> (dpVal * density).toInt().coerceAtLeast(1) }
 
+        // 0. Explicit user display-profile override ("car" vs "tablet") for exotic head-units / custom DPIs
+        if (input.displayProfileOverride == "car") {
+            return if (isLandscape && (input.screenWidthDp >= 500 || input.isCarUiMode)) {
+                PostureLayoutSpec(UiPostureMode.CAR_HEAD_UNIT_COCKPIT)
+            } else {
+                PostureLayoutSpec(UiPostureMode.PHONE_PORTRAIT)
+            }
+        }
+
         // 1. Direct Car Head-Units ALWAYS keep their dedicated 18-channel Cockpit in landscape
-        if (input.deviceMode == DeviceRunMode.DIRECT_HEAD_UNIT || input.isCarUiMode) {
-            return if (isLandscape && (input.screenWidthDp >= 520 || input.isCarUiMode)) {
+        if (input.displayProfileOverride != "tablet" &&
+            (input.deviceMode == DeviceRunMode.DIRECT_HEAD_UNIT || input.isCarUiMode)
+        ) {
+            return if (isLandscape && (input.screenWidthDp >= 500 || input.isCarUiMode)) {
                 PostureLayoutSpec(UiPostureMode.CAR_HEAD_UNIT_COCKPIT)
             } else {
                 PostureLayoutSpec(UiPostureMode.PHONE_PORTRAIT)

@@ -204,6 +204,37 @@ class FoldablePostureClassifierTest {
     }
 
     @Test
+    fun displayProfileOverride_distinguishesCarHeadUnitAndTabletCleanly() {
+        val forcedCarOnUnusualRom = FoldablePostureClassifier.classify(
+            WindowPostureInput(
+                deviceMode = DeviceRunMode.STANDALONE_PHONE,
+                screenWidthDp = 900,
+                screenHeightDp = 540,
+                smallestScreenWidthDp = 540,
+                rootWidthPx = 1350,
+                rootHeightPx = 810,
+                displayProfileOverride = "car"
+            ),
+            density = 1.5f
+        )
+        assertEquals(UiPostureMode.CAR_HEAD_UNIT_COCKPIT, forcedCarOnUnusualRom.mode)
+
+        val forcedTabletOnWideCarDisplay = FoldablePostureClassifier.classify(
+            WindowPostureInput(
+                deviceMode = DeviceRunMode.DIRECT_HEAD_UNIT,
+                screenWidthDp = 1280,
+                screenHeightDp = 800,
+                smallestScreenWidthDp = 800,
+                rootWidthPx = 1920,
+                rootHeightPx = 1200,
+                displayProfileOverride = "tablet"
+            ),
+            density = 1.5f
+        )
+        assertEquals(UiPostureMode.FOLDABLE_DUAL_PANE, forcedTabletOnWideCarDisplay.mode)
+    }
+
+    @Test
     fun displayLabels_coverAllPosturesInBothLanguages() {
         for (mode in UiPostureMode.values()) {
             assertTrue(FoldablePostureClassifier.displayLabel(mode, english = false).isNotBlank())

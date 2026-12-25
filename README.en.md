@@ -3,7 +3,7 @@
 **Vietnamese Radio, Ad-Free 24/7 International Radio, Vietnamese Podcasts, and Offline Music Player** tailored for **Android Phones**, **Foldable Devices (Z Fold / Z Flip / Pixel Fold)**, **Phone Landscape Mounts**, **Android Auto (Wi-Fi / USB)**, and **Landscape Android Car Head Units**.
 
 🌐 **Language / Ngôn ngữ:** [Tiếng Việt](README.md) | **English**  
-📦 **Latest Release:** `v33.0` (`Build 33`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
+📦 **Latest Release:** `v34.0` (`Build 34`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
 ⬇️ **Download APK:** [GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest) · 📜 [Changelog](CHANGELOG.md)
 
 ---
@@ -37,7 +37,7 @@
   - **Flex Tabletop Mode (Half-Opened L-Shape):** Automatically adapts on Z Fold & Z Flip when folded half-open horizontally — angled upper display shows large artwork, GPS speed, and AI edge visualizer; flat lower deck provides 6 one-tap VN radio presets and oversized transport controls.
   - **Phone Landscape Cockpit:** Seamless non-recreating rotation for car vent mounts with a compact left rail and side-by-side Live Studio Player.
   - **Phone Portrait / Folded Cover Screen:** `3×2` VN station grid, horizontal International carousel, Spotify-style Podcast list, and full-screen Now Playing sheet with bottom-edge **AI Aurora / Spectrum Bars / Pulse Ring** visualizers.
-  - **Android Car Head Unit & Android Auto (Wi-Fi / USB):** Preserves the dedicated **18/18-channel Cockpit** (`6×1` VN + `3×2` International + `2×3` Podcasts), unified navigation + mini-player bottom bar, header driver app shortcuts, and native Media3 `MediaLibraryService` browse tree.
+  - **Android Car Head Unit (Wide, Narrow & Split-Screen) & Android Auto (Wi-Fi / USB):** Automatically separates car stereos from Tablets/Foldables (with an explicit `Auto | Car Head-Unit | Tablet` override in *Appearance*), scales gracefully from `6×1` to `3×2` or Maps split-screen without double side rails or cropped labels, and supports Media3 `MediaLibraryService`.
 - **Custom Podcast Source Manager:** Paste any RSS URL, Apple Podcasts link, website URL, or search by podcast name to pin custom feeds to Home with configurable display count (`Hidden / 2 / 4 / 6 / All`).
 - **Smart Offline Music:** Auto-scans local tracks `≥ 3 min`, remembers playback position (*Smart Resume*), seamlessly falls back to offline music during network outages, and notifies when Radio signal returns.
 - **Driver-First Intelligence & 100 Context Scenarios:**

@@ -350,6 +350,12 @@ object SettingsSearchEngine {
             "Thời tiết buổi sáng & Tốc độ OSM", "Morning Weather & Auto OSM Speed",
             "Đọc thời tiết Open-Meteo & dò tốc độ đường OSM", "Append Open-Meteo weather & opt-in OSM road speed limit",
             "thoi tiet buoi sang mua nang open meteo toc do doan duong tu dong osm weather speed"
+        ),
+        SettingsSearchItem(
+            "display_profile", SUB_THEME, "btnProfileCar",
+            "Phân biệt Đầu Android ô tô / Tablet", "Device Display Profile (Head-Unit / Tablet)",
+            "Chọn Tự động, Đầu Android xe hoặc Tablet / Màn hình gập nếu đầu xe bị hẹp", "Switch Auto, Android Car Head-Unit, or Tablet / Foldable mode manually",
+            "dau android o to xe hoi tablet man hinh hep ti le chia doi split screen profile car unit"
         )
     )
 

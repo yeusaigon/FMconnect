@@ -91,5 +91,45 @@ class DeviceEnvironmentDetectorTest {
             screenWidthDp = 720
         )
         assertEquals(DeviceRunMode.DIRECT_HEAD_UNIT, DeviceEnvironmentDetector.classifyMode(embeddedScreen))
+
+        // 5. Aftermarket car head-unit that fakes static battery & keeps portrait capability,
+        //    but lacks vibrator + proximity sensor and stays under 600dp height (< tablet)
+        val sensorlessCarDeck = RawEnvironmentSignals(
+            hasRealBattery = true,
+            hasProximitySensor = false,
+            hasVibrator = false,
+            supportsPortraitScreen = true,
+            isLandscape = true,
+            screenWidthDp = 880,
+            screenHeightDp = 520,
+            smallestScreenWidthDp = 520
+        )
+        assertEquals(DeviceRunMode.DIRECT_HEAD_UNIT, DeviceEnvironmentDetector.classifyMode(sensorlessCarDeck))
+
+        // 6. Regular tablet (>= 600dp height in landscape without vibrator/proximity) stays STANDALONE_PHONE (Tablet)
+        val landscapeTablet = RawEnvironmentSignals(
+            hasRealBattery = true,
+            hasProximitySensor = false,
+            hasVibrator = false,
+            supportsPortraitScreen = true,
+            isLandscape = true,
+            screenWidthDp = 1280,
+            screenHeightDp = 800,
+            smallestScreenWidthDp = 800
+        )
+        assertEquals(DeviceRunMode.STANDALONE_PHONE, DeviceEnvironmentDetector.classifyMode(landscapeTablet))
+
+        // 7. Rotated smartphone (has vibrator) stays STANDALONE_PHONE
+        val phoneLandscape = RawEnvironmentSignals(
+            hasRealBattery = true,
+            hasProximitySensor = true,
+            hasVibrator = true,
+            supportsPortraitScreen = true,
+            isLandscape = true,
+            screenWidthDp = 844,
+            screenHeightDp = 390,
+            smallestScreenWidthDp = 390
+        )
+        assertEquals(DeviceRunMode.STANDALONE_PHONE, DeviceEnvironmentDetector.classifyMode(phoneLandscape))
     }
 }

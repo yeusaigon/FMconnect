@@ -1,5 +1,12 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v34.0` (`Build 34` · 2026-12-25)
+- **Nhận diện chuẩn Đầu Android ô tô mọi kích cỡ & Phân biệt Tablet / Màn hẹp:**
+  - **Sửa triệt để lỗi đầu Android ô tô bị nhận nhầm thành Tablet / Điện thoại xoay ngang:** Bổ sung bộ nhận diện phần cứng đầu xe thế hệ mới (`queryIntentActivities` tương thích Android 15 phát hiện Zlink/Tlink/Carlink/FYT/Topway/XYAuto + kiểm tra điện áp pin thực & cảm biến rung/tiệm cận trên màn ngang `< 600dp`), đồng thời truyền tín hiệu cảm biến thật vào bộ phân loại tư thế để không còn hiện nhầm thanh Navigation Rail thứ 2 cạnh dock xe hơi.
+  - **Tự động co giãn thông minh cho đầu Android hẹp & chia đôi màn hình (Split-Screen):** Tự chuyển lưới Radio VN sang `3×2` khi chiều ngang khả dụng `< 580dp` (`6×1` khi rộng), Quốc tế `2×3` & Podcast `1 cột` khi `< 680dp`, thu gọn đệm chữ thanh dưới cùng và cho phép cuộn ngang thanh shortcut `[Nhà] [Công ty] [Google Maps] [Spotify]` khi chia đôi màn hình với Google Maps.
+  - **Loại bỏ cắt chữ `AM / MHz / HCM` trên thẻ đài gọn:** Kích hoạt thẻ Vector sắc nét tự co chữ cho lưới hẹp / xoay ngang thay vì `centerCrop` ảnh vuông 1:1.
+  - **Nút chọn thủ công 1 chạm trong Cài đặt (*Giao diện*):** Thêm mục **Chế độ hiển thị Thiết bị** (`Tự động | Đầu Android xe | Tablet / Gập`) kèm hỗ trợ tìm kiếm song ngữ, giúp ép đúng giao diện trên các đầu Android OEM lạ.
+
 ## `v33.0` (`Build 33` · 2026-12-25)
 - **Tinh chỉnh Giao diện & Dữ liệu theo phản hồi thực tế:**
   - **Nhãn `● LIVE` màu đỏ trên màn hình ngang:** Thay dòng chữ *"Đang phát trực tiếp"* ở Studio Player bằng huy hiệu `● LIVE` màu đỏ nổi bật.

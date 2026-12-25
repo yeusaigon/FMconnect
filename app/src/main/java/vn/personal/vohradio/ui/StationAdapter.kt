@@ -30,10 +30,18 @@ class StationAdapter(
     private var customBg: Bitmap? = null
     private var targetCoverHeightPx: Int = 0
     private var carLandscapeMode: Boolean = false
+    private var compactVectorMode: Boolean = false
 
     fun setCarLandscapeMode(enabled: Boolean) {
         if (carLandscapeMode != enabled) {
             carLandscapeMode = enabled
+            notifyItemRangeChanged(0, itemCount)
+        }
+    }
+
+    fun setCompactVectorMode(enabled: Boolean) {
+        if (compactVectorMode != enabled) {
+            compactVectorMode = enabled
             notifyItemRangeChanged(0, itemCount)
         }
     }
@@ -72,7 +80,8 @@ class StationAdapter(
             wallpaperTheme,
             customBg,
             targetCoverHeightPx,
-            carLandscapeMode
+            carLandscapeMode,
+            compactVectorMode
         )
 
         holder.itemView.setOnTouchListener { v, event ->
@@ -100,7 +109,8 @@ class StationAdapter(
             wallpaperTheme: String,
             customBg: Bitmap?,
             coverHeightPx: Int,
-            carLandscapeMode: Boolean
+            carLandscapeMode: Boolean,
+            compactVectorMode: Boolean
         ) {
             val density = binding.root.resources.displayMetrics.density
             if (coverHeightPx > 0) {
@@ -112,7 +122,11 @@ class StationAdapter(
                 }
             }
 
-            if (carLandscapeMode) {
+            // Use sharp auto-sizing vector tiles on Car Cockpit OR compact wide/short grids
+            // so square 1:1 artwork bitmaps never get centerCrop-sliced at top/bottom!
+            val useVectorTile = carLandscapeMode || compactVectorMode ||
+                (coverHeightPx in 1 until (84f * density).toInt())
+            if (useVectorTile) {
                 binding.ivCover.visibility = View.GONE
                 binding.carTileOverlay.visibility = View.VISIBLE
                 val accent = try {

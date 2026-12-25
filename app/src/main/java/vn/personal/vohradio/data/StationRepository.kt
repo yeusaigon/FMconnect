@@ -144,6 +144,13 @@ class StationRepository(private val context: Context) {
         prefs.edit().putBoolean(KEY_PHONE_LANDSCAPE_ROTATION, enabled).apply()
     }
 
+    /** "auto" | "car" (force 18-ch Car Head-Unit Cockpit) | "tablet" (force Dual-Pane / Phone Landscape) */
+    fun getDisplayProfileOverride(): String = prefs.getString(KEY_DISPLAY_PROFILE_OVERRIDE, "auto") ?: "auto"
+
+    fun setDisplayProfileOverride(profile: String) {
+        prefs.edit().putString(KEY_DISPLAY_PROFILE_OVERRIDE, profile).apply()
+    }
+
     fun getScenarioLastFiredMs(scenarioId: String): Long =
         prefs.getLong("$KEY_SCENARIO_COOLDOWN_PREFIX$scenarioId", 0L)
 
@@ -190,6 +197,7 @@ class StationRepository(private val context: Context) {
             .putBoolean(KEY_FOLDABLE_DUAL_PANE, true)
             .putBoolean(KEY_FOLDABLE_FLEX_TABLETOP, true)
             .putBoolean(KEY_PHONE_LANDSCAPE_ROTATION, true)
+            .putString(KEY_DISPLAY_PROFILE_OVERRIDE, "auto")
             .putString(KEY_WALLPAPER_THEME, "midnight")
             .putString(KEY_VISUALIZER_STYLE, "wave")
             .putString(KEY_CAR_DOCK_SIDE, "auto")
@@ -611,6 +619,7 @@ class StationRepository(private val context: Context) {
         private const val KEY_FOLDABLE_DUAL_PANE = "foldable_dual_pane_enabled"
         private const val KEY_FOLDABLE_FLEX_TABLETOP = "foldable_flex_tabletop_enabled"
         private const val KEY_PHONE_LANDSCAPE_ROTATION = "phone_landscape_rotation_enabled"
+        private const val KEY_DISPLAY_PROFILE_OVERRIDE = "display_profile_override"
         private const val KEY_SCENARIO_COOLDOWN_PREFIX = "sc_last_ms_"
         private const val KEY_LAST_ANY_SCENARIO_MS = "sc_last_any_ms"
         private const val KEY_VISUALIZER_STYLE = "visualizer_style"

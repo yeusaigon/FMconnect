@@ -74,6 +74,11 @@
     <string name="foldable_flex_desc">Top half display cover + GPS, bottom flat 6-station quick preset deck</string>
     <string name="phone_landscape_label">Allow phone landscape rotation</string>
     <string name="phone_landscape_desc">Switch to side Navigation Rail &amp; mini cockpit when mounted horizontally</string>
+    <string name="display_profile_label">Device Display Profile (Car Head-Unit / Tablet)</string>
+    <string name="display_profile_auto">Auto</string>
+    <string name="display_profile_car">Car Head-Unit</string>
+    <string name="display_profile_tablet">Tablet / Fold</string>
+    <string name="display_profile_desc">Force Car Head-Unit to lock the full 18-channel Cockpit across custom stereo sizes</string>
     <string name="studio_expand_full">Full Screen</string>
     <string name="flex_badge">FLEX TABLETOP</string>
     <string name="flex_presets_title">6 VIETNAM QUICK PRESETS</string>
@@ -84,7 +89,7 @@
     <!-- Guide (always synced with current active features) -->
     <string name="guide_title">Quick Guide</string>
     <string name="guide_s1_title">1. Quick Controls, Foldables &amp; Car Cockpit</string>
-    <string name="guide_s1_body">• Includes 6 Vietnam channels, 6 ad-free 24/7 International streams and Vietnamese Podcasts.\n• Wide car head-units automatically use a non-scrolling cockpit layout.\n• Foldables auto-adapt into Hinge-Safe Dual-Pane, L-Shape Flex Tabletop mode, and Phone Landscape car-mount cockpit.\n• Tap once for mini-bar play; tap again for Full Player (swipe cover to skip channels).</string>
+    <string name="guide_s1_body">• Includes 6 Vietnam channels, 6 ad-free 24/7 International streams and Vietnamese Podcasts.\n• Android Car Head-Units adapt smoothly across narrow split-screen and wide dashboards.\n• If a car head-unit is ever misdetected as a tablet, switch Settings → Appearance → Device Display Profile to Car Head-Unit.\n• Foldables auto-adapt into Hinge-Safe Dual-Pane, L-Shape Flex Tabletop mode, and Phone Landscape car-mount cockpit.\n• Tap once for mini-bar play; tap again for Full Player (swipe cover to skip channels).</string>
     <string name="guide_s2_title">2. Fuzzy Settings Search &amp; Bilingual UI</string>
     <string name="guide_s2_body">• Search Settings using English, Vietnamese (with or without accents), or typos to jump straight to any highlighted control.\n• Switch Vietnamese ↔ English anytime inside Appearance &amp; Language.</string>
     <string name="guide_s3_title">3. Gemini Voice &amp; Steering Wheel</string>

@@ -12,6 +12,8 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Vibrator
+import android.os.VibratorManager
 import java.util.Locale
 
 /**
@@ -35,9 +37,12 @@ data class RawEnvironmentSignals(
     val hasRealBattery: Boolean = true,
     val isKnownHeadUnitHardware: Boolean = false,
     val hasProximitySensor: Boolean = true,
+    val hasVibrator: Boolean = true,
     val supportsPortraitScreen: Boolean = true,
     val isLandscape: Boolean = false,
-    val screenWidthDp: Int = 390
+    val screenWidthDp: Int = 390,
+    val screenHeightDp: Int = 844,
+    val smallestScreenWidthDp: Int = 390
 )
 
 data class DeviceEnvironmentSnapshot(
@@ -68,7 +73,16 @@ object DeviceEnvironmentDetector {
         "kovar", "ownice", "winca", "flyaudio", "joying", "dasaita",
         "navipro", "safeview", "vietmap", "uis7862", "uis8581", "uis7870",
         "ums512", "sp9853", "8227l", "ac8227", "ac8257", "ts10", "ts18",
-        "yt9216", "autochips", "fyt", "jacinto6"
+        "ts7", "ts9", "yt9216", "autochips", "fyt", "jacinto6",
+        "mt8666", "mt8675", "topway", "xyauto", "duduos", "mekede",
+        "navifly", "szchoiceway", "microntek", "ossuret", "atoto", "eonon", "xtrons"
+    )
+
+    private val HEAD_UNIT_LAUNCHER_KEYWORDS = listOf(
+        "zlink", "tlink", "carlink", "carletter", "autokit", "carbit", "easyconn",
+        "com.syu.", "com.fyt.", "com.xyauto.", "com.topway.", "com.tw.", "com.ts.",
+        "com.hct.", "com.microntek.", "gooddriver", "canbus", "duduos", "com.nwd.",
+        "com.jancar.", "com.szchoiceway."
     )
 
     private val HEAD_UNIT_MCU_PACKAGES = listOf(
@@ -109,12 +123,21 @@ object DeviceEnvironmentDetector {
             !sig.supportsPortraitScreen &&
             !sig.hasProximitySensor
 
+        // Landscape dashboard head-unit (< 600dp height -> not a 10" sw600dp Tablet;
+        // no proximity sensor & no vibrator -> not a Smartphone even if AOSP ROM fakes battery/portrait)
+        val carHeadUnitSensorlessLandscape = sig.isLandscape &&
+            sig.screenWidthDp >= 520 &&
+            sig.screenHeightDp < 600 &&
+            !sig.hasProximitySensor &&
+            !sig.hasVibrator
+
         if (sig.hasAutomotiveFeature ||
             sig.carConnectionState == CAR_CONNECTION_NATIVE ||
             !sig.hasRealBattery ||
             sig.isKnownHeadUnitHardware ||
             sig.isCarUiModeType ||
-            fixedEmbeddedCarScreen
+            fixedEmbeddedCarScreen ||
+            carHeadUnitSensorlessLandscape
         ) {
             return DeviceRunMode.DIRECT_HEAD_UNIT
         }
@@ -152,8 +175,28 @@ object DeviceEnvironmentDetector {
                 false
             }
         }
-        cachedHeadUnitHwCheck = hasMcuPkg
-        return hasMcuPkg
+        if (hasMcuPkg) {
+            cachedHeadUnitHwCheck = true
+            return true
+        }
+        // On Android 11+ (targetSdk 35), <queries> MAIN+LAUNCHER lets us detect CarLink/ZLink/MCU apps reliably
+        val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val hasHeadUnitLauncherApp = try {
+            val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(mainIntent, PackageManager.ResolveInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(mainIntent, 0)
+            }
+            resolved.any { ri ->
+                val pkg = ri.activityInfo?.packageName?.lowercase(Locale.ROOT).orEmpty()
+                HEAD_UNIT_LAUNCHER_KEYWORDS.any { kw -> pkg.contains(kw) }
+            }
+        } catch (_: Throwable) {
+            false
+        }
+        cachedHeadUnitHwCheck = hasHeadUnitLauncherApp
+        return hasHeadUnitLauncherApp
     }
 
     /**
@@ -201,6 +244,17 @@ object DeviceEnvironmentDetector {
         }
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val hasProximity = sm?.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null
+        val hasVibrator = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vm?.defaultVibrator?.hasVibrator() == true
+            } else {
+                @Suppress("DEPRECATION")
+                (context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.hasVibrator() == true
+            }
+        } catch (_: Throwable) {
+            true
+        }
         val uiModeCar = (cfg.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_CAR
         val carConnState = queryCarConnectionState(context)
         val knownHeadUnit = isHeadUnitHardwareOrRom(context)
@@ -214,9 +268,12 @@ object DeviceEnvironmentDetector {
                 hasRealBattery = hasRealBattery,
                 isKnownHeadUnitHardware = knownHeadUnit,
                 hasProximitySensor = hasProximity,
+                hasVibrator = hasVibrator,
                 supportsPortraitScreen = supportsPortrait,
                 isLandscape = cfg.screenWidthDp > cfg.screenHeightDp,
-                screenWidthDp = cfg.screenWidthDp
+                screenWidthDp = cfg.screenWidthDp,
+                screenHeightDp = cfg.screenHeightDp,
+                smallestScreenWidthDp = cfg.smallestScreenWidthDp
             )
         )
 

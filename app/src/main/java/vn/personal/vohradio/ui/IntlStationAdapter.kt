@@ -107,15 +107,18 @@ class IntlStationAdapter(
                 }
             }
             val spaciousCar = carLandscapeMode && targetH >= dp(112)
+            val ultraCompactCar = carLandscapeMode && targetH < dp(78)
             val innerPad = when {
                 spaciousCar -> dp(11)
-                carLandscapeMode -> dp(8)
+                ultraCompactCar -> dp(6)
+                carLandscapeMode -> dp(7)
                 else -> dp(11)
             }
             binding.intlInnerLayout.setPadding(innerPad, innerPad, innerPad, innerPad)
             val logoSize = when {
                 spaciousCar -> dp(44)
-                carLandscapeMode -> dp(36)
+                ultraCompactCar -> dp(26)
+                carLandscapeMode -> dp(34)
                 else -> dp(42)
             }
             val logoLp = binding.logoContainer.layoutParams
@@ -124,7 +127,11 @@ class IntlStationAdapter(
                 logoLp.height = logoSize
                 binding.logoContainer.layoutParams = logoLp
             }
-            val iconSize = if (spaciousCar) dp(24) else dp(22)
+            val iconSize = when {
+                spaciousCar -> dp(24)
+                ultraCompactCar -> dp(16)
+                else -> dp(21)
+            }
             val iconLp = binding.ivLogoIcon.layoutParams
             if (iconLp != null && iconLp.width != iconSize) {
                 iconLp.width = iconSize
@@ -133,9 +140,11 @@ class IntlStationAdapter(
             }
             binding.tvIntlName.textSize = when {
                 spaciousCar -> 13.5f
+                ultraCompactCar -> 11.5f
                 carLandscapeMode -> 12f
                 else -> 12.5f
             }
+            binding.tvIntlGenre.visibility = if (ultraCompactCar) View.GONE else View.VISIBLE
             binding.tvIntlGenre.textSize = when {
                 spaciousCar -> 11.5f
                 carLandscapeMode -> 10f

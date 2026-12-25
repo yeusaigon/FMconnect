@@ -224,6 +224,7 @@ class MainActivity : AppCompatActivity() {
     private var activeSafeLeftPx = 0
     private var activeSafeRightPx = 0
     private var lastCarLandscapeApplied: Boolean? = null
+    private var lastCarNarrowApplied: Boolean? = null
     private var carPodcastCardHeightPx: Int = 0
     private var latestFoldingFeature: FoldingFeature? = null
     private var currentPostureSpec: PostureLayoutSpec = PostureLayoutSpec(UiPostureMode.PHONE_PORTRAIT)
@@ -923,6 +924,14 @@ class MainActivity : AppCompatActivity() {
     private fun isCarLandscape(): Boolean =
         currentPostureSpec.mode == UiPostureMode.CAR_HEAD_UNIT_COCKPIT
 
+    private fun isNarrowCarWidth(): Boolean {
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val rawRootW = binding.rootContainer.width.takeIf { it > 0 }
+            ?: (resources.configuration.screenWidthDp * density).toInt()
+        val availRootW = (rawRootW - activeSafeLeftPx - activeSafeRightPx).coerceAtLeast(dp(300))
+        return availRootW < dp(680)
+    }
+
     private fun isDualPaneOrPhoneLandscape(): Boolean =
         currentPostureSpec.mode == UiPostureMode.FOLDABLE_DUAL_PANE ||
             currentPostureSpec.mode == UiPostureMode.PHONE_LANDSCAPE
@@ -935,12 +944,14 @@ class MainActivity : AppCompatActivity() {
         isDualPaneOrPhoneLandscape() && !isSettingsMasterDetailActive()
 
     private fun applyAdaptiveOrientationPolicy() {
-        val env = currentDeviceEnvironment(null)
+        val env = currentDeviceEnvironment()
+        val profileOverride = repository.getDisplayProfileOverride()
         val allowFullOrientation = repository.isPhoneLandscapeRotationEnabled() ||
             resources.configuration.smallestScreenWidthDp >= 600 ||
             latestFoldingFeature != null ||
             isCarUiMode() ||
             env.mode == DeviceRunMode.DIRECT_HEAD_UNIT ||
+            profileOverride == "car" ||
             (resources.configuration.screenWidthDp > resources.configuration.screenHeightDp &&
                 resources.configuration.screenWidthDp >= 600)
         val desired = if (allowFullOrientation) {
@@ -967,7 +978,7 @@ class MainActivity : AppCompatActivity() {
             feature.state == FoldingFeature.State.HALF_OPENED
         val bounds = feature?.bounds
         val input = WindowPostureInput(
-            deviceMode = currentDeviceEnvironment(null).mode,
+            deviceMode = currentDeviceEnvironment().mode,
             isCarUiMode = isCarUiMode(),
             screenWidthDp = cfg.screenWidthDp,
             screenHeightDp = cfg.screenHeightDp,
@@ -982,7 +993,8 @@ class MainActivity : AppCompatActivity() {
             foldHeightPx = bounds?.height() ?: 0,
             dualPaneEnabled = repository.isFoldableDualPaneEnabled(),
             flexTabletopEnabled = repository.isFoldableFlexTabletopEnabled(),
-            phoneLandscapeEnabled = repository.isPhoneLandscapeRotationEnabled()
+            phoneLandscapeEnabled = repository.isPhoneLandscapeRotationEnabled(),
+            displayProfileOverride = repository.getDisplayProfileOverride()
         )
         return FoldablePostureClassifier.classify(input, density)
     }
@@ -1316,12 +1328,28 @@ class MainActivity : AppCompatActivity() {
                 syncSettingsControls()
             }
         }
+        listOf(
+            fCard.btnProfileAuto to "auto",
+            fCard.btnProfileCar to "car",
+            fCard.btnProfileTablet to "tablet"
+        ).forEach { (btn, modeValue) ->
+            btn.setOnClickListener { v ->
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                if (repository.getDisplayProfileOverride() != modeValue) {
+                    repository.setDisplayProfileOverride(modeValue)
+                    applyAdaptiveOrientationPolicy()
+                    applyResponsiveLayout()
+                    syncSettingsControls()
+                }
+            }
+        }
 
         listOf(
             stage.btnStudioPrev, stage.btnStudioPlay, stage.btnStudioNext,
             stage.btnStudioQuickRadio, stage.btnStudioTimer,
             stage.btnFlexPrev, stage.btnFlexPlay, stage.btnFlexNext,
-            stage.btnFlexMusic, stage.btnFlexTimer, stage.btnFlexIntl, stage.btnFlexPodcast
+            stage.btnFlexMusic, stage.btnFlexTimer, stage.btnFlexIntl, stage.btnFlexPodcast,
+            fCard.btnProfileAuto, fCard.btnProfileCar, fCard.btnProfileTablet
         ).forEach { attachPressFeedback(it, 0.92f) }
     }
 
@@ -1612,7 +1640,12 @@ class MainActivity : AppCompatActivity() {
             renderFlexPresetsRow(controller?.currentMediaItem?.mediaId, controller?.isPlaying == true)
         }
 
-        // 2. Adaptive Home layout: Car Landscape Cockpit (6x1 VN + 2-col Intl 3x2 | Podcast) vs Phone/Foldable Left Pane
+        // 2. Adaptive Home layout: Car Landscape Cockpit (6x1 or 3x2 on narrow units + Intl | Podcast) vs Phone/Foldable Left Pane
+        val narrowCar = carLand && availRootW < dp(680)
+        val veryNarrowCar = carLand && availRootW < dp(580)
+        val carNarrowChanged = carLand && lastCarNarrowApplied != narrowCar
+        lastCarNarrowApplied = if (carLand) narrowCar else null
+
         val podOverlayOpen = selectedPodcastChannelId != null
         if (carLand) {
             if (!podOverlayOpen) {
@@ -1644,14 +1677,30 @@ class MainActivity : AppCompatActivity() {
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             )
 
+            val carTabHPad = dp(if (narrowCar) 7 else 12)
+            val carTabTextSp = if (narrowCar) 11f else 12f
+            listOf(
+                binding.carUnifiedBar.btnCarTabRadio to binding.carUnifiedBar.tvCarTabRadio,
+                binding.carUnifiedBar.btnCarTabMusic to binding.carUnifiedBar.tvCarTabMusic,
+                binding.carUnifiedBar.btnCarTabSettings to binding.carUnifiedBar.tvCarTabSettings
+            ).forEach { (btn, tv) ->
+                if (btn.paddingLeft != carTabHPad) {
+                    btn.setPadding(carTabHPad, btn.paddingTop, carTabHPad, btn.paddingBottom)
+                }
+                tv.textSize = carTabTextSp
+            }
+
+            val targetVnSpan = if (veryNarrowCar) 3 else 6
             val gmVn = binding.rvStationsVn.layoutManager as? GridLayoutManager
-            if (gmVn == null || gmVn.spanCount != 6) {
-                binding.rvStationsVn.layoutManager = GridLayoutManager(this, 6)
+            if (gmVn == null || gmVn.spanCount != targetVnSpan) {
+                binding.rvStationsVn.layoutManager = GridLayoutManager(this, targetVnSpan)
             }
+            val targetIntlSpan = if (narrowCar) 2 else 3
             val gmIntl = binding.rvStationsIntl.layoutManager as? GridLayoutManager
-            if (gmIntl == null || gmIntl.spanCount != 3) {
-                binding.rvStationsIntl.layoutManager = GridLayoutManager(this, 3)
+            if (gmIntl == null || gmIntl.spanCount != targetIntlSpan) {
+                binding.rvStationsIntl.layoutManager = GridLayoutManager(this, targetIntlSpan)
             }
+            stationAdapter.setCompactVectorMode(false)
             stationAdapter.setCarLandscapeMode(true)
         } else {
             if (!podOverlayOpen) {
@@ -1693,10 +1742,11 @@ class MainActivity : AppCompatActivity() {
                     LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
             }
             stationAdapter.setCarLandscapeMode(false)
+            stationAdapter.setCompactVectorMode(dualOrPhoneLand)
             intlStationAdapter.setCarLandscapeMode(false)
         }
 
-        if (modeChanged) {
+        if (modeChanged || carNarrowChanged) {
             refreshDriverAppsDock()
             renderPodcastChannelGrid()
             controller?.let { syncUi(it) }
@@ -1734,15 +1784,26 @@ class MainActivity : AppCompatActivity() {
 
             if (isCarLandscape()) {
                 val availH = (h - lastTopInsetPx - lastBottomInsetPx).coerceAtLeast(dp(300))
-                val vnCoverH = (availH * 0.17f).toInt().coerceIn(dp(66), dp(110))
+                val vnRows = if ((binding.rvStationsVn.layoutManager as? GridLayoutManager)?.spanCount == 3) 2 else 1
+                val intlRows = if ((binding.rvStationsIntl.layoutManager as? GridLayoutManager)?.spanCount == 2) 3 else 2
+                val vnCoverH = if (vnRows == 2) {
+                    (availH * 0.125f).toInt().coerceIn(dp(56), dp(80))
+                } else {
+                    (availH * 0.17f).toInt().coerceIn(dp(66), dp(110))
+                }
                 val carHomeH = binding.carHomeContainer.root.height
                     .takeIf { it > dp(180) }
                     ?: (availH - dp(114))
-                val lowerAvail = carHomeH - dp(30) - (vnCoverH + dp(7)) - dp(14)
+                val vnBlockH = vnCoverH * vnRows + dp(7) * vnRows
+                val lowerAvail = carHomeH - dp(30) - vnBlockH - dp(14)
                 val bodyH = (lowerAvail - dp(38)).coerceAtLeast(dp(166))
                 val syncedBody = minOf(bodyH, dp(312))
-                val intlCardH = ((syncedBody - dp(12)) / 2).coerceIn(dp(76), dp(150))
-                val podCardH = ((intlCardH * 2 + dp(12) - dp(18)) / 3).coerceIn(dp(52), dp(98))
+                val intlCardH = ((syncedBody - dp(6) * intlRows) / intlRows).coerceIn(dp(58), dp(150))
+                val podCardH = if (isNarrowCarWidth()) {
+                    ((syncedBody - dp(18)) / 3).coerceIn(dp(54), dp(78))
+                } else {
+                    ((intlCardH * intlRows + dp(6) * intlRows - dp(18)) / 3).coerceIn(dp(52), dp(98))
+                }
                 stationAdapter.setCoverHeightPx(vnCoverH)
                 intlStationAdapter.setCarLandscapeMode(true, intlCardH)
                 if (podCardH != carPodcastCardHeightPx) {
@@ -2488,7 +2549,7 @@ class MainActivity : AppCompatActivity() {
             return card
         }
 
-        if (carLand) {
+        if (carLand && !isNarrowCarWidth()) {
             val targetCardH = if (carPodcastCardHeightPx > 0) carPodcastCardHeightPx else dp(84)
             for (pair in visibleChannels.chunked(2)) {
                 val hRow = LinearLayout(this).apply {
@@ -2511,6 +2572,15 @@ class MainActivity : AppCompatActivity() {
                     })
                 }
                 container.addView(hRow)
+            }
+        } else if (carLand) {
+            val targetCardH = if (carPodcastCardHeightPx > 0) carPodcastCardHeightPx else dp(62)
+            for (ch in visibleChannels) {
+                val cardLp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    targetCardH
+                ).apply { bottomMargin = dp(6) }
+                container.addView(buildPodcastCard(ch, cardLp))
             }
         } else {
             for (ch in visibleChannels) {
@@ -3423,7 +3493,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.btnExportBackup.setOnClickListener {
-            exportBackupLauncher.launch("FMConnect_Backup_v33.json")
+            exportBackupLauncher.launch("FMConnect_Backup_v34.json")
         }
         binding.btnImportBackup.setOnClickListener {
             importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
@@ -3528,11 +3598,11 @@ class MainActivity : AppCompatActivity() {
                 packageManager.getPackageInfo(packageName, 0)
             }
         } catch (_: Exception) { null }
-        val verName = pkgInfo?.versionName ?: "33.0"
+        val verName = pkgInfo?.versionName ?: "34.0"
         val verCode = if (pkgInfo != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode
             else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
-        } else 33L
+        } else 34L
 
         ioExecutor.execute {
             val result = GitHubUpdateChecker.checkLatestRelease(this, verName, verCode, manual)
@@ -4389,6 +4459,10 @@ class MainActivity : AppCompatActivity() {
         if (fCard.switchPhoneLandscape.isChecked != repository.isPhoneLandscapeRotationEnabled()) {
             fCard.switchPhoneLandscape.isChecked = repository.isPhoneLandscapeRotationEnabled()
         }
+        val displayProfile = repository.getDisplayProfileOverride()
+        styleSegPillButton(fCard.btnProfileAuto, displayProfile == "auto")
+        styleSegPillButton(fCard.btnProfileCar, displayProfile == "car")
+        styleSegPillButton(fCard.btnProfileTablet, displayProfile == "tablet")
 
         updateHubSummaries()
     }

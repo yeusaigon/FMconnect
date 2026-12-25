@@ -49,5 +49,6 @@ class SettingsSearchEngineTest {
         assertEquals("emergency_rescue", SettingsSearchEngine.search("cuu ho 113").firstOrNull()?.item?.id)
         assertEquals("maps_home_work", SettingsSearchEngine.search("ve nha").firstOrNull()?.item?.id)
         assertEquals("weather_greeting", SettingsSearchEngine.search("thoi tiet").firstOrNull()?.item?.id)
+        assertEquals("display_profile", SettingsSearchEngine.search("dau android").firstOrNull()?.item?.id)
     }
 }
