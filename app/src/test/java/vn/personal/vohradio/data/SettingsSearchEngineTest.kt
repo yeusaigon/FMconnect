@@ -41,4 +41,13 @@ class SettingsSearchEngineTest {
         assertEquals("phone_landscape", SettingsSearchEngine.search("xoay ngang").firstOrNull()?.item?.id)
         assertEquals("phone_landscape", SettingsSearchEngine.search("landscape").firstOrNull()?.item?.id)
     }
+
+    @Test
+    fun findsV32DriverUtilitiesInBothLanguages() {
+        assertEquals("quiet_sleep", SettingsSearchEngine.search("im lang de ngu").firstOrNull()?.item?.id)
+        assertEquals("vehicle_care", SettingsSearchEngine.search("dang kiem").firstOrNull()?.item?.id)
+        assertEquals("emergency_rescue", SettingsSearchEngine.search("cuu ho 113").firstOrNull()?.item?.id)
+        assertEquals("maps_home_work", SettingsSearchEngine.search("ve nha").firstOrNull()?.item?.id)
+        assertEquals("weather_greeting", SettingsSearchEngine.search("thoi tiet").firstOrNull()?.item?.id)
+    }
 }

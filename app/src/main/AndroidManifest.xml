@@ -15,6 +15,8 @@
     <!-- Opt-in only: requested at runtime ONLY when user enables GPS Speed HUD (phone/Android head-unit) -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Opt-in only on Android 13+: requested ONLY when user tests/enables Vehicle Expiry reminders -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Android 11+ clean package visibility for Driver App Shortcuts (no QUERY_ALL_PACKAGES needed) -->
     <queries>

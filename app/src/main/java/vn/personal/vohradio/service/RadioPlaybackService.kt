@@ -57,10 +57,13 @@ import vn.personal.vohradio.R
 import vn.personal.vohradio.data.DeviceEnvironmentDetector
 import vn.personal.vohradio.data.DeviceRunMode
 import vn.personal.vohradio.data.InternationalCatalog
+import vn.personal.vohradio.data.DriverToolsRepository
 import vn.personal.vohradio.data.LocalMusicRepository
 import vn.personal.vohradio.data.LocalTrack
+import vn.personal.vohradio.data.MorningWeatherService
 import vn.personal.vohradio.data.PodcastRepository
 import vn.personal.vohradio.data.RadioStation
+import vn.personal.vohradio.data.SpeedMonitorHelper
 import vn.personal.vohradio.data.StationRepository
 import vn.personal.vohradio.data.VoiceIntentParser
 import vn.personal.vohradio.ui.MainActivity
@@ -72,6 +75,7 @@ import java.util.concurrent.Executors
 class RadioPlaybackService : MediaLibraryService() {
 
     private lateinit var repository: StationRepository
+    private lateinit var driverToolsRepo: DriverToolsRepository
     private lateinit var musicRepository: LocalMusicRepository
     private lateinit var podcastRepository: PodcastRepository
     private lateinit var player: ExoPlayer
@@ -88,10 +92,13 @@ class RadioPlaybackService : MediaLibraryService() {
     private var isPodcastQueueActive: Boolean = false
     private var isVoiceSpeaking: Boolean = false
     private var sleepFadeCap: Float = 1.0f
+    private var quietCabinActive: Boolean = false
     private var highwayVoiceBoostOverride: Boolean = false
 
     private fun currentEffectiveEqPreset(): String =
-        if (highwayVoiceBoostOverride && repository.isHighwayAutoVoiceBoostEnabled() &&
+        if (quietCabinActive) {
+            AudioEnhancerManager.PRESET_NIGHT
+        } else if (highwayVoiceBoostOverride && repository.isHighwayAutoVoiceBoostEnabled() &&
             repository.getAudioEqPreset() == AudioEnhancerManager.PRESET_OFF
         ) {
             AudioEnhancerManager.PRESET_VOICE
@@ -102,7 +109,8 @@ class RadioPlaybackService : MediaLibraryService() {
     private fun applyPlayerVolume() {
         if (!::player.isInitialized) return
         val base = if (isVoiceSpeaking) repository.getDuckVolumePercent() / 100f else 1.0f
-        player.volume = minOf(base, sleepFadeCap).coerceIn(0f, 1.0f)
+        val quietCap = if (quietCabinActive) 0.50f else 1.0f
+        player.volume = minOf(base, sleepFadeCap, quietCap).coerceIn(0f, 1f)
     }
 
     private fun applyPlaybackAudioParamsForActiveQueue() {
@@ -215,7 +223,9 @@ class RadioPlaybackService : MediaLibraryService() {
         announcedRadioBackForOutage = false
         pendingAutoReturnRadio = false
         failedStationIdsInOutage.clear()
-        voicePlayer.playDriveClip(repository.getVoiceId(), "signal_offline_music.mp3")
+        if (!quietCabinActive) {
+            voicePlayer.playDriveClip(repository.getVoiceId(), "signal_offline_music.mp3")
+        }
         val useResume = repository.isSmartResumeEnabled()
         val savedId = if (useResume) repository.getLastLocalTrackId() else null
         val matchedTrack = localTracks.firstOrNull { it.id == savedId } ?: localTracks.first()
@@ -236,12 +246,16 @@ class RadioPlaybackService : MediaLibraryService() {
         when (repository.getRadioBackMode()) {
             StationRepository.RADIO_BACK_VOICE -> {
                 announcedRadioBackForOutage = true
-                voicePlayer.playDriveClip(repository.getVoiceId(), "signal_radio_back.mp3")
+                if (!quietCabinActive) {
+                    voicePlayer.playDriveClip(repository.getVoiceId(), "signal_radio_back.mp3")
+                }
             }
             StationRepository.RADIO_BACK_AUTO_AFTER_TRACK -> {
                 announcedRadioBackForOutage = true
                 pendingAutoReturnRadio = true
-                voicePlayer.playDriveClip(repository.getVoiceId(), "signal_radio_back.mp3")
+                if (!quietCabinActive) {
+                    voicePlayer.playDriveClip(repository.getVoiceId(), "signal_radio_back.mp3")
+                }
             }
         }
     }
@@ -269,7 +283,7 @@ class RadioPlaybackService : MediaLibraryService() {
                     nextRestPromptMs = thresholdMin * 60_000L
                 }
                 if (thresholdMin > 0 && continuousDriveMs >= nextRestPromptMs) {
-                    if (isRealDrivingContextForVoiceRest()) {
+                    if (!quietCabinActive && isRealDrivingContextForVoiceRest()) {
                         voicePlayer.playRestReminder(repository.getVoiceId(), thresholdMin)
                     }
                     // Gentle follow-up every 30 minutes if still driving non-stop
@@ -343,7 +357,9 @@ class RadioPlaybackService : MediaLibraryService() {
 
         if (!announcedRetryForOutage) {
             announcedRetryForOutage = true
-            voicePlayer.playDriveClip(repository.getVoiceId(), "signal_retry.mp3")
+            if (!quietCabinActive) {
+                voicePlayer.playDriveClip(repository.getVoiceId(), "signal_retry.mp3")
+            }
             refreshMetadataAsync(notifyPlayer = true)
             mainHandler.postDelayed(bufferingWatchdogRunnable, 10_000L)
             return
@@ -359,7 +375,9 @@ class RadioPlaybackService : MediaLibraryService() {
                 announcedRetryForOutage = false
                 lastAnnouncedStationId = targetId // avoid double voice announce
                 val clip = if (targetId == "vovgthcm") "signal_fallback_910.mp3" else "signal_fallback_999.mp3"
-                voicePlayer.playDriveClip(repository.getVoiceId(), clip)
+                if (!quietCabinActive) {
+                    voicePlayer.playDriveClip(repository.getVoiceId(), clip)
+                }
                 switchToRadioQueue(targetId, suppressVoiceAnnounce = true)
                 notifyAutoBrowseChanged()
             }
@@ -414,6 +432,8 @@ class RadioPlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         repository = StationRepository(this)
+        driverToolsRepo = DriverToolsRepository(this)
+        quietCabinActive = driverToolsRepo.isQuietCabinActive()
         musicRepository = LocalMusicRepository(this)
         podcastRepository = PodcastRepository(this)
         stations = repository.loadConfig().stations
@@ -635,6 +655,7 @@ class RadioPlaybackService : MediaLibraryService() {
         if (act == ACTION_BT_CAR_CONNECTED) {
             liveBtCarConnected = true
             ensureWidgetForegroundNotification()
+            VehicleReminderNotifier.checkAndNotifyDue(this)
             val target = repository.resolveStartupStationId(stations) ?: resolveLastRadioStationId()
             if (target != null) switchToRadioQueue(target)
             pushWidgetUpdate()
@@ -699,7 +720,7 @@ class RadioPlaybackService : MediaLibraryService() {
     }
 
     private fun announceChannel(stationId: String?) {
-        if (!repository.isVoiceAnnounceEnabled() || stationId == null) return
+        if (quietCabinActive || !repository.isVoiceAnnounceEnabled() || stationId == null) return
         if (InternationalCatalog.isInternationalId(stationId) || PodcastRepository.isPodcastId(stationId)) return
         voicePlayer.playFrequency(repository.getVoiceId(), stationId)
     }
@@ -1589,6 +1610,9 @@ class RadioPlaybackService : MediaLibraryService() {
                 .add(SessionCommand(CMD_RESCAN_MUSIC, Bundle.EMPTY))
                 .add(SessionCommand(CMD_TOGGLE_SHUFFLE, Bundle.EMPTY))
                 .add(SessionCommand(CMD_CYCLE_REPEAT, Bundle.EMPTY))
+                .add(SessionCommand(CMD_SET_QUIET_CABIN, Bundle.EMPTY))
+                .add(SessionCommand(CMD_SPEAK_TEXT, Bundle.EMPTY))
+                .add(SessionCommand(CMD_SPEAK_WEATHER, Bundle.EMPTY))
                 .build()
 
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -1688,7 +1712,53 @@ class RadioPlaybackService : MediaLibraryService() {
                     if (isCurrentlyLocalMusic()) applyMusicRepeatMode(next)
                 }
                 CMD_PLAY_GREETING -> {
-                    voicePlayer.playStartupGreeting(repository.getVoiceId(), repository.getUserName())
+                    if (!quietCabinActive) {
+                        val includeWeather = driverToolsRepo.isWeatherGreetingEnabled()
+                        voicePlayer.playStartupGreeting(repository.getVoiceId(), repository.getUserName()) {
+                            if (includeWeather && !quietCabinActive) {
+                                ioExecutor.execute {
+                                    val loc = SpeedMonitorHelper.captureLastKnownLocation(this@RadioPlaybackService)
+                                    val speech = MorningWeatherService.fetchWeatherSummary(
+                                        driverToolsRepo,
+                                        loc?.first,
+                                        loc?.second
+                                    )
+                                    if (!speech.isNullOrBlank() && !quietCabinActive) {
+                                        voicePlayer.speakDynamicText(speech)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                CMD_SET_QUIET_CABIN -> {
+                    quietCabinActive = args.getBoolean(EXTRA_QUIET_ACTIVE, driverToolsRepo.isQuietCabinActive())
+                    if (quietCabinActive) {
+                        voicePlayer.stopCurrent()
+                    }
+                    audioEnhancer.applyPreset(currentEffectiveEqPreset())
+                    applyPlayerVolume()
+                }
+                CMD_SPEAK_TEXT -> {
+                    val forceSpeak = args.getBoolean(EXTRA_FORCE_SPEAK, false)
+                    val text = args.getString(EXTRA_SPEECH_TEXT).orEmpty()
+                    if (text.isNotBlank() && (!quietCabinActive || forceSpeak)) {
+                        voicePlayer.speakDynamicText(text)
+                    }
+                }
+                CMD_SPEAK_WEATHER -> {
+                    ioExecutor.execute {
+                        val loc = SpeedMonitorHelper.captureLastKnownLocation(this@RadioPlaybackService)
+                        val speech = MorningWeatherService.fetchWeatherSummary(
+                            driverToolsRepo,
+                            loc?.first,
+                            loc?.second,
+                            forceRefresh = true
+                        )
+                        if (!speech.isNullOrBlank()) {
+                            voicePlayer.speakDynamicText(speech)
+                        }
+                    }
                 }
                 CMD_PLAY_TET_WISH -> {
                     voicePlayer.playTetWishSample(repository.getVoiceId())
@@ -2217,6 +2287,12 @@ class RadioPlaybackService : MediaLibraryService() {
         const val CMD_RESCAN_MUSIC = "vn.personal.vohradio.CMD_RESCAN_MUSIC"
         const val CMD_TOGGLE_SHUFFLE = "vn.personal.vohradio.CMD_TOGGLE_SHUFFLE"
         const val CMD_CYCLE_REPEAT = "vn.personal.vohradio.CMD_CYCLE_REPEAT"
+        const val CMD_SET_QUIET_CABIN = "vn.personal.vohradio.CMD_SET_QUIET_CABIN"
+        const val CMD_SPEAK_TEXT = "vn.personal.vohradio.CMD_SPEAK_TEXT"
+        const val CMD_SPEAK_WEATHER = "vn.personal.vohradio.CMD_SPEAK_WEATHER"
+        const val EXTRA_QUIET_ACTIVE = "quiet_active"
+        const val EXTRA_SPEECH_TEXT = "speech_text"
+        const val EXTRA_FORCE_SPEAK = "force_speak"
         const val EXTRA_MINUTES = "minutes"
         const val EXTRA_STATION_ID = "station_id"
         const val EXTRA_TRACK_ID = "track_id"

@@ -3,12 +3,17 @@ package vn.personal.vohradio.service
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import org.json.JSONArray
 import vn.personal.vohradio.data.VietnamCalendar
 import java.text.Normalizer
 import java.util.ArrayDeque
+import java.util.Locale
+import java.util.UUID
 
 /**
  * Plays embedded Neural Vietnamese MP3 voice clips (Hoai My female / Nam Minh male) offline.
@@ -25,6 +30,12 @@ class VoicePromptPlayer(
     private val queue = ArrayDeque<String>()
     private var mediaPlayer: MediaPlayer? = null
     private var isPlayingSequence = false
+    private var onSequenceComplete: (() -> Unit)? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var ttsViAvailable = false
+    private var pendingTtsText: String? = null
+    private var ttsSpeaking = false
 
     private val supportedNames: Set<String> by lazy {
         try {
@@ -115,7 +126,11 @@ class VoicePromptPlayer(
         playDriveClip(voiceId, key)
     }
 
-    fun playStartupGreeting(voiceId: String, userName: String) {
+    fun playStartupGreeting(
+        voiceId: String,
+        userName: String,
+        onComplete: (() -> Unit)? = null
+    ) {
         val base = "voice/$voiceId"
         val info = VietnamCalendar.buildTodayInfo(userName)
         val clips = mutableListOf<String>()
@@ -145,7 +160,99 @@ class VoicePromptPlayer(
         }
 
         val valid = clips.filter { assetExists(it) }
-        if (valid.isNotEmpty()) playClips(valid)
+        if (valid.isNotEmpty()) {
+            playClips(valid, onComplete)
+        } else {
+            onComplete?.invoke()
+        }
+    }
+
+    /**
+     * Speaks short dynamic Vietnamese prompts (speed limit quick-cycle, over-speed alert,
+     * morning weather forecast) via Android system TextToSpeech, gracefully skipping if
+     * the device lacks a Vietnamese TTS pack.
+     */
+    fun speakDynamicText(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        mainHandler.post {
+            if (tts == null) {
+                pendingTtsText = clean
+                tts = TextToSpeech(context.applicationContext) { status ->
+                    mainHandler.post {
+                        if (status == TextToSpeech.SUCCESS) {
+                            val engine = tts
+                            val res = engine?.setLanguage(Locale("vi", "VN")) ?: TextToSpeech.LANG_MISSING_DATA
+                            ttsViAvailable = res != TextToSpeech.LANG_MISSING_DATA &&
+                                res != TextToSpeech.LANG_NOT_SUPPORTED
+                            if (ttsViAvailable) {
+                                engine?.setAudioAttributes(
+                                    AudioAttributes.Builder()
+                                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                        .build()
+                                )
+                                engine?.setSpeechRate(1.02f)
+                                engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                                    override fun onStart(utteranceId: String?) {
+                                        mainHandler.post {
+                                            if (!ttsSpeaking) {
+                                                ttsSpeaking = true
+                                                onStartSpeaking()
+                                            }
+                                        }
+                                    }
+
+                                    override fun onDone(utteranceId: String?) {
+                                        mainHandler.post { finishTts() }
+                                    }
+
+                                    @Deprecated("Deprecated in Java")
+                                    override fun onError(utteranceId: String?) {
+                                        mainHandler.post { finishTts() }
+                                    }
+                                })
+                                ttsReady = true
+                                val queued = pendingTtsText
+                                pendingTtsText = null
+                                if (!queued.isNullOrBlank()) speakQueuedTts(queued)
+                            } else {
+                                pendingTtsText = null
+                                ttsReady = false
+                            }
+                        } else {
+                            pendingTtsText = null
+                            ttsReady = false
+                        }
+                    }
+                }
+                return@post
+            }
+            if (!ttsReady) {
+                pendingTtsText = clean
+                return@post
+            }
+            if (ttsViAvailable) speakQueuedTts(clean)
+        }
+    }
+
+    private fun speakQueuedTts(text: String) {
+        val engine = tts ?: return
+        val vol = volumeProvider().coerceIn(0.05f, 1.0f)
+        val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol) }
+        val uttId = "fm_${UUID.randomUUID()}"
+        try {
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, uttId)
+        } catch (_: Exception) {
+            finishTts()
+        }
+    }
+
+    private fun finishTts() {
+        if (ttsSpeaking) {
+            ttsSpeaking = false
+            if (!isPlayingSequence) onDoneSpeaking()
+        }
     }
 
     fun playTetWishSample(voiceId: String) {
@@ -158,11 +265,12 @@ class VoicePromptPlayer(
         }
     }
 
-    private fun playClips(clips: List<String>) {
+    private fun playClips(clips: List<String>, onComplete: (() -> Unit)? = null) {
         mainHandler.post {
             stopCurrent()
             queue.clear()
             queue.addAll(clips)
+            onSequenceComplete = onComplete
             isPlayingSequence = true
             onStartSpeaking()
             playNext()
@@ -173,7 +281,10 @@ class VoicePromptPlayer(
         val nextAsset = queue.pollFirst()
         if (nextAsset == null) {
             isPlayingSequence = false
+            val cb = onSequenceComplete
+            onSequenceComplete = null
             onDoneSpeaking()
+            cb?.invoke()
             return
         }
         try {
@@ -210,6 +321,7 @@ class VoicePromptPlayer(
 
     fun stopCurrent() {
         queue.clear()
+        onSequenceComplete = null
         mediaPlayer?.let {
             try {
                 if (it.isPlaying) it.stop()
@@ -221,10 +333,19 @@ class VoicePromptPlayer(
             isPlayingSequence = false
             onDoneSpeaking()
         }
+        try {
+            tts?.stop()
+        } catch (_: Exception) { }
+        finishTts()
     }
 
     fun release() {
         mainHandler.removeCallbacksAndMessages(null)
         stopCurrent()
+        try {
+            tts?.shutdown()
+        } catch (_: Exception) { }
+        tts = null
+        ttsReady = false
     }
 }

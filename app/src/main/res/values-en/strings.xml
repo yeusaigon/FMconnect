@@ -92,6 +92,6 @@
     <string name="guide_s4_title">4. Custom Podcast Sources &amp; Offline Music</string>
     <string name="guide_s4_body">• Tap &quot;Sources ›&quot; on Podcast section to paste RSS / Apple Podcasts links or search by show name; limit home display (Hidden / 2 / 4 / 6 / All) cleanly.\n• Music tab auto-scans tracks ≥ 3 min with Smart Resume.</string>
     <string name="guide_s5_title">5. Safe Driving &amp; Sensor-Aware Alerts</string>
-    <string name="guide_s5_body">• Tunnel network rescue auto-plays offline music and announces when live radio returns.\n• GPS speed alerts, highway vocal boost (≥ 75 km/h), night amber dimmer (&lt; 18 lux).\n• Accelerometer &amp; thermal fusion suppresses distractions while driving and alerts only when critical.</string>
+    <string name="guide_s5_body">• Tunnel rescue auto-plays offline music and announces when live radio returns.\n• Tap the GPS speed chip to cycle Auto OSM → 60 → 80 → 100 → 120 → Off with spoken alerts.\n• Tap &quot;Quiet Sleep&quot; for 1-tap 50% volume, EQ Night, muted voice prompts &amp; warm screen dimming.\n• Settings → Driver Utilities: Vehicle expiry book (with Test Notification), offline emergency hotlines &amp; GPS coordinates, Home/Work Maps shortcuts, and morning weather.</string>
     <string name="guide_open_scenarios">Dismiss</string>
 </resources>

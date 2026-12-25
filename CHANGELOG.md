@@ -1,5 +1,14 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v32.0` (`Build 32` · 2026-12-25)
+- **Bộ 6 Tiện ích Tài xế mới (giữ nguyên màn hình nghe đài gọn sạch):**
+  1. **Nút `Im lặng để ngủ` (1 chạm):** Hạ âm lượng phát xuống 50%, bật EQ Night dịu tiếng, tắt tạm mọi giọng đọc thông báo & bật giảm chói ấm; bấm lại tự khôi phục đúng cài đặt trước đó.
+  2. **Xoay vòng Ngưỡng Tốc độ 1 chạm + Cảnh báo Giọng nói:** Chạm trực tiếp viên tốc độ GPS để xoay `Tự động OSM → 60 → 80 → 100 → 120 → Tắt`, tự đọc cảnh báo khi vượt ngưỡng bằng TTS tiếng Việt (tùy chọn dò tốc độ đường OSM kèm ký hiệu `~` ước lượng).
+  3. **Sổ Nhắc Hạn Xe gọn nhẹ (100% Offline):** Theo dõi ngày hết hạn *Đăng kiểm*, *Bảo hiểm TNDS*, *Thay nhớt*, cảnh báo thông báo hệ thống Android khi còn `7 / 15 / 30` ngày kèm nút **`Test thông báo ngay`**.
+  4. **Thẻ Cứu hộ & Tọa độ GPS (100% Offline):** Tích hợp sẵn đầu số chính thức (`113/114/115`, Cục CSGT `1900 8099`, `VETC`, `ePass`, điều hành các tuyến cao tốc lớn), 2 ô lưu số Garage/Bảo hiểm riêng và sao chép/gửi SMS tọa độ GPS hiện tại (không cần quyền `CALL_PHONE`/`SEND_SMS`).
+  5. **Mở nhanh Maps `Về Nhà / Đi Làm` 1 chạm:** Hỗ trợ nhập địa chỉ, tọa độ GPS hoặc dán link Google Maps để gắn nút dẫn đường ngay trên thanh ứng dụng lái xe.
+  6. **Thời tiết gắn vào Lời chào buổi sáng:** Tự lấy dự báo qua **Open-Meteo** (miễn phí, không cần API key, lưu đệm 3 giờ) và đọc nối tiếp ngay sau lời chào buổi sáng (kèm nút nghe thử).
+
 ## `v30.1` (`Build 31` · 2026-12-25)
 - **Tinh chỉnh cân đối bố cục Điện thoại Xoay ngang & Full Player:**
   - Khắc phục triệt để tình trạng hàng nút `Radio` / `Hẹn giờ` bị cắt mép dưới khi mở **Full Player** ở chế độ điện thoại xoay ngang phát Nhạc Offline hoặc Podcast (do có thêm thanh tua), đồng thời hạ chiều cao dải sóng âm đáy (`40dp`) và chừa vùng an toàn để sóng âm không chạm bìa nhạc hay nút bấm.

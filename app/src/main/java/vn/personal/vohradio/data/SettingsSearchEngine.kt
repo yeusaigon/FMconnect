@@ -320,6 +320,36 @@ object SettingsSearchEngine {
             "Kiểm tra cập nhật & Tác giả GitHub", "Check Updates & GitHub Author",
             "Kiểm tra phiên bản APK mới trên GitHub yeusaigon", "Check GitHub Releases for latest version & feedback",
             "cap nhat phien ban moi update github tac gia author version"
+        ),
+        SettingsSearchItem(
+            "quiet_sleep", SUB_HUB, "btnResetDefaults",
+            "Im lặng để ngủ (Quiet Sleep)", "Quiet Sleep Mode",
+            "Giảm 50% âm lượng, EQ đêm, tắt giọng đọc & dịu mắt", "50% volume, EQ Night, mute voice prompts & warm dim",
+            "im lang de ngu ngu yen tren xe quiet cabin sleep mode yen lang giam am luong"
+        ),
+        SettingsSearchItem(
+            "vehicle_care", SUB_HUB, "btnResetDefaults",
+            "Sổ Nhắc Hạn Xe & Test thông báo", "Vehicle Expiry Book & Test Alert",
+            "Nhắc Đăng kiểm, Bảo hiểm TNDS, thay nhớt 100% offline", "Track inspection, insurance, oil change & test notification",
+            "dang kiem bao hiem tnds thay nhot bao duong nhac han xe test thong bao vehicle reminder"
+        ),
+        SettingsSearchItem(
+            "emergency_rescue", SUB_HUB, "btnResetDefaults",
+            "Cứu hộ & Tọa độ GPS (100% Offline)", "Rescue & GPS Coordinates (Offline)",
+            "113/114/115, Cục CSGT, VETC/ePass, cao tốc & gửi SMS tọa độ", "113/114/115, ETC, expressway hotlines & GPS copy/SMS",
+            "cuu ho khan cap 113 114 115 csgt vetc epass cao toc toa do gps bao hiem garage emergency"
+        ),
+        SettingsSearchItem(
+            "maps_home_work", SUB_HUB, "btnResetDefaults",
+            "Mở nhanh Maps Về Nhà / Đi Làm", "Google Maps Home / Work",
+            "Gắn nút dẫn đường 1 chạm trên thanh lái xe", "Pin 1-tap Home and Work Google Maps navigation pills",
+            "ve nha di lam cong ty google maps dan duong nhanh home work navigation"
+        ),
+        SettingsSearchItem(
+            "weather_greeting", SUB_HUB, "btnResetDefaults",
+            "Thời tiết buổi sáng & Tốc độ OSM", "Morning Weather & Auto OSM Speed",
+            "Đọc thời tiết Open-Meteo & dò tốc độ đường OSM", "Append Open-Meteo weather & opt-in OSM road speed limit",
+            "thoi tiet buoi sang mua nang open meteo toc do doan duong tu dong osm weather speed"
         )
     )
 

@@ -92,6 +92,6 @@
     <string name="guide_s4_title">4. Quản lý Nguồn Podcast &amp; Nhạc máy</string>
     <string name="guide_s4_body">• Chạm &quot;Nguồn ›&quot; ở mục Podcast để dán link RSS, Apple Podcasts hoặc gõ tên kênh tự tìm; chọn số lượng hiện ngoài trang chủ (Ẩn / 2 / 4 / 6 / Tất cả) để khỏi rối.\n• Tab Music tự quét nhạc ≥ 3 phút, tự trộn &amp; nhớ đúng giây nghe dở (Smart Resume).</string>
     <string name="guide_s5_title">5. Lái xe an toàn &amp; Cảnh báo thông minh</string>
-    <string name="guide_s5_body">• Cứu sóng mất mạng qua hầm tự phát Nhạc máy, báo giọng AI khi có sóng lại.\n• GPS tốc độ, tăng rõ giọng cao tốc ≥ 75 km/h, chống chói ban đêm (&lt; 18 lux).\n• Kết hợp cảm biến gia tốc &amp; nhiệt pin chỉ cảnh báo ngắn khi thật sự cần thiết.</string>
+    <string name="guide_s5_body">• Cứu sóng mất mạng qua hầm tự phát Nhạc máy, báo giọng AI khi có sóng lại.\n• Chạm viên tốc độ GPS để xoay vòng nhanh Tự động OSM → 60 → 80 → 100 → 120 → Tắt (có đọc cảnh báo giọng nói).\n• Nút &quot;Im lặng để ngủ&quot;: 1 chạm giảm 50% âm lượng, bật EQ đêm, tắt giọng đọc &amp; dịu màn hình.\n• Trong Cài đặt → Tiện ích Tài xế: Sổ nhắc hạn xe (Đăng kiểm/Bảo hiểm/Nhớt + Test thông báo), Cứu hộ &amp; Tọa độ GPS offline, Maps Về Nhà/Đi Làm và Thời tiết sáng.</string>
     <string name="guide_open_scenarios">Đóng</string>
 </resources>

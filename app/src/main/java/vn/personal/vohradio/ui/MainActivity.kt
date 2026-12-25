@@ -84,7 +84,12 @@ import vn.personal.vohradio.data.DeviceEnvironmentDetector
 import vn.personal.vohradio.data.DeviceEnvironmentSnapshot
 import vn.personal.vohradio.data.DeviceRunMode
 import vn.personal.vohradio.data.DriverAppEntry
+import vn.personal.vohradio.data.DriverMapsHelper
+import vn.personal.vohradio.data.DriverToolsRepository
 import vn.personal.vohradio.data.DrivingSensorFusion
+import vn.personal.vohradio.data.RoadSpeedEstimate
+import vn.personal.vohradio.data.RoadSpeedEstimator
+import vn.personal.vohradio.data.VehicleCareEvaluator
 import vn.personal.vohradio.data.FoldablePostureClassifier
 import vn.personal.vohradio.data.GitHubReleaseInfo
 import vn.personal.vohradio.data.GitHubUpdateChecker
@@ -116,6 +121,7 @@ import vn.personal.vohradio.service.ArtworkGenerator
 import vn.personal.vohradio.service.AudioEnhancerManager
 import vn.personal.vohradio.service.AudioVisualizerHub
 import vn.personal.vohradio.service.RadioPlaybackService
+import vn.personal.vohradio.service.VehicleReminderNotifier
 import vn.personal.vohradio.widget.FMConnectCompactWidgetProvider
 import vn.personal.vohradio.widget.FMConnectWidgetProvider
 import java.io.FileOutputStream
@@ -126,6 +132,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var repository: StationRepository
+    private lateinit var driverToolsRepo: DriverToolsRepository
     private lateinit var musicRepository: LocalMusicRepository
     private lateinit var podcastRepository: PodcastRepository
     private lateinit var appShortcutRepo: AppShortcutRepository
@@ -138,6 +145,16 @@ class MainActivity : AppCompatActivity() {
     private var sensorDarkNow: Boolean = false
     private var speedMonitor: SpeedMonitorHelper? = null
     private var lastGpsSnapshot: GpsTelemetrySnapshot? = null
+    private val roadSpeedEstimator = RoadSpeedEstimator()
+    private var lastRoadSpeedEstimate: RoadSpeedEstimate? = null
+    private var pendingNotifCallback: (() -> Unit)? = null
+    private var quietModeSwitchInHub: com.google.android.material.materialswitch.MaterialSwitch? = null
+    private var quietModePillSheet: TextView? = null
+    private var quietModePillStudio: TextView? = null
+    private var vehicleCareSummaryTv: TextView? = null
+    private var rescueSummaryTv: TextView? = null
+    private var mapsShortcutSummaryTv: TextView? = null
+    private var weatherSpeedSummaryTv: TextView? = null
     private var coverSwipeStartX = 0f
     private var coverSwipeDragging = false
     private var allStations: List<RadioStation> = emptyList()
@@ -335,6 +352,34 @@ class MainActivity : AppCompatActivity() {
         styleSegPillButton(binding.btnTimer60, presetMin == 60)
     }
 
+    private val notifPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val cb = pendingNotifCallback
+            pendingNotifCallback = null
+            if (granted) {
+                cb?.invoke()
+            } else {
+                Toast.makeText(
+                    this,
+                    if (isEnglishUi()) "Notification permission denied." else "Chưa cấp quyền thông báo trên thiết bị.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+    private fun ensureNotificationPermission(onGranted: () -> Unit) {
+        if (VehicleReminderNotifier.hasNotificationPermission(this)) {
+            onGranted()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pendingNotifCallback = onGranted
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onGranted()
+        }
+    }
+
     private val audioPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
@@ -441,6 +486,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         repository = StationRepository(this)
+        driverToolsRepo = DriverToolsRepository(this)
         musicRepository = LocalMusicRepository(this)
         podcastRepository = PodcastRepository(this)
         appShortcutRepo = AppShortcutRepository(this)
@@ -479,6 +525,7 @@ class MainActivity : AppCompatActivity() {
         setupHomeCategorySwitcher()
         setupSettingsHubNavigation()
         setupSettingsControls()
+        setupDriverToolsUi()
         setupSettingsSearch()
         setupSmartScenarioBanner()
         setupBackNavigation()
@@ -547,6 +594,17 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     val env = currentDeviceEnvironment()
                     if (env.mode == DeviceRunMode.ANDROID_AUTO_PROJECTION) return@runOnUiThread
+                    if (!driverToolsRepo.isQuietCabinActive()) {
+                        val warnVoice = if (isEnglishUi()) {
+                            "Slow down, speed limit $limit"
+                        } else {
+                            "Giảm tốc độ, vượt ngưỡng $limit ki lô mét một giờ"
+                        }
+                        sendServiceCommand(
+                            RadioPlaybackService.CMD_SPEAK_TEXT,
+                            Bundle().apply { putString(RadioPlaybackService.EXTRA_SPEECH_TEXT, warnVoice) }
+                        )
+                    }
                     if (!repository.isSmartScenariosEnabled()) {
                         val msg = if (isEnglishUi()) {
                             "Speed $kmh km/h exceeded $limit km/h limit"
@@ -2209,17 +2267,13 @@ class MainActivity : AppCompatActivity() {
             binding.bottomNav.selectedItemId = R.id.nav_settings
             showSettingsSubPage(SUB_VOICE, animate = true)
         }
-        binding.tvHomeGpsChip.setOnClickListener {
-            val snap = lastGpsSnapshot
-            val meta = if (snap != null) {
-                buildString {
-                    append("${snap.kmh} km/h")
-                    if (snap.headingLabel.isNotBlank()) append(" · ${snap.headingLabel}")
-                    append(" · ${SpeedMonitorHelper.formatTripKm(snap.tripDistanceKm)}")
-                }
-            } else "Đang bắt GPS..."
-            Toast.makeText(this, "$meta (nhấn giữ để đặt lại km)", Toast.LENGTH_SHORT).show()
+        val speedCycleClick = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            cycleSpeedLimitQuick()
         }
+        binding.tvHomeGpsChip.setOnClickListener(speedCycleClick)
+        binding.tvSheetSpeedChip.setOnClickListener(speedCycleClick)
+        binding.foldableStage.tvFlexGpsChip.setOnClickListener(speedCycleClick)
         binding.tvHomeGpsChip.setOnLongClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             speedMonitor?.resetTrip()
@@ -3357,7 +3411,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.btnExportBackup.setOnClickListener {
-            exportBackupLauncher.launch("FMConnect_Backup_v30.json")
+            exportBackupLauncher.launch("FMConnect_Backup_v32.json")
         }
         binding.btnImportBackup.setOnClickListener {
             importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
@@ -3462,11 +3516,11 @@ class MainActivity : AppCompatActivity() {
                 packageManager.getPackageInfo(packageName, 0)
             }
         } catch (_: Exception) { null }
-        val verName = pkgInfo?.versionName ?: "30.1"
+        val verName = pkgInfo?.versionName ?: "32.0"
         val verCode = if (pkgInfo != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode
             else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
-        } else 31L
+        } else 32L
 
         ioExecutor.execute {
             val result = GitHubUpdateChecker.checkLatestRelease(this, verName, verCode, manual)
@@ -3631,18 +3685,356 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyNightDimmerUi() {
-        val shouldDim = when (repository.getNightDimMode()) {
-            "on" -> true
-            "auto" -> if (ambientLightMonitor?.hasSensor() == true) sensorDarkNow else StationRepository.isNightClockNow()
-            else -> false
+        val shouldDim = if (::driverToolsRepo.isInitialized && driverToolsRepo.isQuietCabinActive()) {
+            true
+        } else {
+            when (repository.getNightDimMode()) {
+                "on" -> true
+                "auto" -> if (ambientLightMonitor?.hasSensor() == true) sensorDarkNow else StationRepository.isNightClockNow()
+                else -> false
+            }
         }
         binding.nightAmberOverlay.visibility = if (shouldDim) View.VISIBLE else View.GONE
     }
 
     private fun setSpeedAlertLimit(limitKmh: Int) {
+        if (::driverToolsRepo.isInitialized) driverToolsRepo.setSpeedAutoOsmEnabled(false)
+        lastRoadSpeedEstimate = null
         repository.setSpeedAlertLimitKmh(limitKmh)
         speedMonitor?.updateLimit(limitKmh)
         syncSettingsControls()
+    }
+
+    private fun cycleSpeedLimitQuick() {
+        val en = isEnglishUi()
+        val autoOn = driverToolsRepo.isSpeedAutoOsmEnabled()
+        val cur = repository.getSpeedAlertLimitKmh()
+        val (nextAuto, nextLimit, speechVi, toastMsg) = when {
+            autoOn -> Quad(false, 60, "Ngưỡng 60", if (en) "Speed limit: 60 km/h" else "Ngưỡng tốc độ: 60 km/h")
+            cur == 60 -> Quad(false, 80, "Ngưỡng 80", if (en) "Speed limit: 80 km/h" else "Ngưỡng tốc độ: 80 km/h")
+            cur == 80 -> Quad(false, 100, "Ngưỡng 100", if (en) "Speed limit: 100 km/h" else "Ngưỡng tốc độ: 100 km/h")
+            cur == 100 -> Quad(false, 120, "Ngưỡng 120", if (en) "Speed limit: 120 km/h" else "Ngưỡng tốc độ: 120 km/h")
+            cur == 120 -> Quad(false, 0, "Đã tắt cảnh báo tốc độ", if (en) "Speed limit alert: Off" else "Cảnh báo tốc độ: Tắt")
+            else -> Quad(true, 80, "Tự động theo bản đồ", if (en) "Speed limit: Auto OSM (~estimate)" else "Tốc độ: Tự động OSM (~ước lượng)")
+        }
+        driverToolsRepo.setSpeedAutoOsmEnabled(nextAuto)
+        repository.setSpeedAlertLimitKmh(nextLimit)
+        if (nextAuto) {
+            roadSpeedEstimator.reset()
+            lastRoadSpeedEstimate = null
+        } else {
+            lastRoadSpeedEstimate = null
+        }
+        speedMonitor?.updateLimit(nextLimit)
+        lastGpsSnapshot?.let { renderGpsTelemetry(it) }
+        syncSettingsControls()
+        Toast.makeText(this, toastMsg, Toast.LENGTH_SHORT).show()
+        if (!driverToolsRepo.isQuietCabinActive()) {
+            sendServiceCommand(
+                RadioPlaybackService.CMD_SPEAK_TEXT,
+                Bundle().apply { putString(RadioPlaybackService.EXTRA_SPEECH_TEXT, if (en) toastMsg else speechVi) }
+            )
+        }
+    }
+
+    private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
+    private fun toggleQuietCabin(targetState: Boolean = !driverToolsRepo.isQuietCabinActive()) {
+        val snap = driverToolsRepo.getQuietCabinSnapshot()
+        if (targetState && !snap.active) {
+            driverToolsRepo.setQuietCabinState(
+                vn.personal.vohradio.data.QuietCabinSnapshot(
+                    active = true,
+                    prevEqPreset = repository.getAudioEqPreset(),
+                    prevNightDimMode = repository.getNightDimMode(),
+                    prevVoiceAnnounce = repository.isVoiceAnnounceEnabled()
+                )
+            )
+            repository.setAudioEqPreset(AudioEnhancerManager.PRESET_NIGHT)
+            repository.setNightDimMode("on")
+            repository.setVoiceAnnounceEnabled(false)
+            Toast.makeText(
+                this,
+                if (isEnglishUi()) "Quiet Sleep Mode ON (50% vol · No voice · Dimmed)" else "Đã bật Im lặng để ngủ (50% âm lượng · Tắt giọng đọc · Dịu mắt)",
+                Toast.LENGTH_SHORT
+            ).show()
+        } else if (!targetState && snap.active) {
+            driverToolsRepo.setQuietCabinState(snap.copy(active = false))
+            repository.setAudioEqPreset(snap.prevEqPreset)
+            repository.setNightDimMode(snap.prevNightDimMode)
+            repository.setVoiceAnnounceEnabled(snap.prevVoiceAnnounce)
+            Toast.makeText(
+                this,
+                if (isEnglishUi()) "Quiet Sleep Mode OFF — previous settings restored" else "Đã tắt Im lặng để ngủ — đã khôi phục cài đặt trước đó",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        val activeNow = driverToolsRepo.isQuietCabinActive()
+        sendServiceCommand(
+            RadioPlaybackService.CMD_SET_QUIET_CABIN,
+            Bundle().apply { putBoolean(RadioPlaybackService.EXTRA_QUIET_ACTIVE, activeNow) }
+        )
+        applyNightDimmerUi()
+        updateQuietModeButtonsUi()
+        refreshDriverAppsDock()
+        syncSettingsControls()
+    }
+
+    private fun updateQuietModeButtonsUi() {
+        val active = ::driverToolsRepo.isInitialized && driverToolsRepo.isQuietCabinActive()
+        val label = if (active) {
+            if (isEnglishUi()) "Silent ON" else "Đang im lặng"
+        } else {
+            if (isEnglishUi()) "Quiet Sleep" else "Im lặng để ngủ"
+        }
+        quietModeSwitchInHub?.let { sw ->
+            if (sw.isChecked != active) sw.isChecked = active
+        }
+        listOf(quietModePillSheet, quietModePillStudio).forEach { pill ->
+            pill?.text = label
+            pill?.background = GradientDrawable().apply {
+                setColor(Color.parseColor(if (active) "#4C1D95" else "#1E293B"))
+                setStroke(dp(1), Color.parseColor(if (active) "#C084FC" else "#475569"))
+                cornerRadius = dp(999).toFloat()
+            }
+            pill?.setTextColor(Color.parseColor(if (active) "#F3E8FF" else "#E2E8F0"))
+        }
+    }
+
+    private fun refreshDriverToolsSummaries() {
+        if (!::driverToolsRepo.isInitialized) return
+        val en = isEnglishUi()
+        val info = driverToolsRepo.loadVehicleCare()
+        val due = VehicleCareEvaluator.findDueItems(info)
+        vehicleCareSummaryTv?.text = when {
+            due.isNotEmpty() -> "⚠ ${VehicleCareEvaluator.buildReminderSummary(info, due, en)}"
+            info.inspectionDate.isNotBlank() || info.insuranceDate.isNotBlank() || info.oilServiceDate.isNotBlank() ->
+                if (en) "All dates tracked (> ${info.warnDaysBefore}d left)" else "Đang theo dõi (còn > ${info.warnDaysBefore} ngày)"
+            else -> if (en) "Inspection, insurance, oil + test notification" else "Đăng kiểm, bảo hiểm, thay nhớt + Test thông báo"
+        }
+        val customCount = listOf(driverToolsRepo.getCustomGaragePhone(), driverToolsRepo.getCustomInsurancePhone()).count { it.isNotBlank() }
+        rescueSummaryTv?.text = if (en) {
+            "113/114/115, ETC, expressways + GPS coords" + if (customCount > 0) " ($customCount saved)" else ""
+        } else {
+            "113/114/115, VETC/ePass, cao tốc + Tọa độ GPS" + if (customCount > 0) " ($customCount số riêng)" else ""
+        }
+        val hasHome = driverToolsRepo.getHomeDestination().isNotBlank()
+        val hasWork = driverToolsRepo.getWorkDestination().isNotBlank()
+        mapsShortcutSummaryTv?.text = when {
+            hasHome && hasWork -> if (en) "Home & Work ready on dock" else "Đã gắn sẵn nút Nhà & Công ty"
+            hasHome -> if (en) "Home ready on dock" else "Đã gắn sẵn nút Về Nhà"
+            hasWork -> if (en) "Work ready on dock" else "Đã gắn sẵn nút Đi Làm"
+            else -> if (en) "Set 1-tap Home / Work navigation" else "Gắn nút dẫn đường nhanh Về Nhà / Đi Làm"
+        }
+        val city = vn.personal.vohradio.data.DriverEmergencyCatalog.findCity(driverToolsRepo.getWeatherCityKey())
+        val wTag = if (driverToolsRepo.isWeatherGreetingEnabled()) (if (en) "Weather: ${city.nameEn}" else "Thời tiết: ${city.nameVi}") else (if (en) "Weather: Off" else "Thời tiết: Tắt")
+        val sTag = if (driverToolsRepo.isSpeedAutoOsmEnabled()) "OSM Auto" else (if (en) "Manual limit" else "Ngưỡng tay")
+        weatherSpeedSummaryTv?.text = "$wTag · $sTag"
+        updateQuietModeButtonsUi()
+    }
+
+    private fun setupDriverToolsUi() {
+        // 1. Add compact "Im lặng để ngủ" 1-tap pill in Full Player header & Foldable Studio Player top bar
+        val sheetHeaderParent = binding.sheetHeader
+        val quietSheetPill = DriverToolsUiHelper.makeActionPill(
+            context = this,
+            label = if (isEnglishUi()) "Quiet Sleep" else "Im lặng để ngủ",
+            active = driverToolsRepo.isQuietCabinActive(),
+            compact = true
+        ) { toggleQuietCabin() }.apply {
+            id = View.generateViewId()
+            layoutParams = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                endToStart = R.id.btnSheetWaveMode
+                topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                marginEnd = dp(6)
+            }
+        }
+        sheetHeaderParent.addView(quietSheetPill)
+        quietModePillSheet = quietSheetPill
+
+        val studioTopRow = binding.foldableStage.tvStudioLiveBadge.parent as? LinearLayout
+        if (studioTopRow != null) {
+            val quietStudioPill = DriverToolsUiHelper.makeActionPill(
+                context = this,
+                label = if (isEnglishUi()) "Quiet Sleep" else "Im lặng để ngủ",
+                active = driverToolsRepo.isQuietCabinActive(),
+                compact = true
+            ) { toggleQuietCabin() }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(4) }
+            }
+            val expandIdx = studioTopRow.indexOfChild(binding.foldableStage.btnStudioExpand).coerceAtLeast(1)
+            studioTopRow.addView(quietStudioPill, expandIdx)
+            quietModePillStudio = quietStudioPill
+        }
+
+        // 2. Insert sleek "Tiện ích Tài xế" card inside Settings Hub (zero new XML IDs in activity_main.xml!)
+        val hubInner = binding.settingsHub.getChildAt(0) as? LinearLayout ?: return
+        val en = isEnglishUi()
+        val card = MaterialCardView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+            radius = dp(18).toFloat()
+            cardElevation = 0f
+            setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.fm_card_bg))
+            strokeColor = ContextCompat.getColor(this@MainActivity, R.color.fm_card_stroke)
+            strokeWidth = dp(1)
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(8))
+        }
+        box.addView(TextView(this).apply {
+            text = if (en) "DRIVER UTILITIES" else "TIỆN ÍCH TÀI XẾ"
+            textSize = 11f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.06f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_accent_cyan))
+            setPadding(0, 0, 0, dp(6))
+        })
+
+        // Row 1: Im lặng để ngủ
+        val quietRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(6))
+        }
+        val quietCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        quietCol.addView(TextView(this).apply {
+            text = if (en) "Quiet Sleep Mode" else "Im lặng để ngủ"
+            textSize = 13.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_primary))
+        })
+        quietCol.addView(TextView(this).apply {
+            text = if (en) "50% volume, EQ Night, mute voice & warm dim" else "Giảm 50% âm lượng, EQ đêm, tắt giọng đọc & dịu mắt"
+            textSize = 11f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+        })
+        val swQuiet = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            isChecked = driverToolsRepo.isQuietCabinActive()
+            setOnCheckedChangeListener { _, checked ->
+                if (checked != driverToolsRepo.isQuietCabinActive()) toggleQuietCabin(checked)
+            }
+        }
+        quietModeSwitchInHub = swQuiet
+        quietRow.addView(quietCol)
+        quietRow.addView(swQuiet)
+        box.addView(quietRow)
+
+        fun addDivider() {
+            box.addView(View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)
+                setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.fm_row_sep))
+            })
+        }
+
+        fun addToolRow(title: String, initialSub: String, onClick: () -> Unit): TextView {
+            addDivider()
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                isFocusable = true
+                setBackgroundResource(resolveSelectableRipple())
+                setPadding(0, dp(10), 0, dp(10))
+                setOnClickListener { onClick() }
+            }
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(TextView(this).apply {
+                text = title
+                textSize = 13.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_primary))
+            })
+            val subTv = TextView(this).apply {
+                text = initialSub
+                textSize = 11f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+            }
+            col.addView(subTv)
+            val chev = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
+                setImageResource(R.drawable.ic_chevron_right)
+                imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+            }
+            row.addView(col)
+            row.addView(chev)
+            box.addView(row)
+            return subTv
+        }
+
+        vehicleCareSummaryTv = addToolRow(
+            if (en) "Vehicle Expiry Book" else "Sổ Nhắc Hạn Xe",
+            ""
+        ) {
+            DriverToolsUiHelper.showVehicleCareDialog(
+                this, driverToolsRepo, isEnglishUi(),
+                ensureNotifPermission = { cb -> ensureNotificationPermission(cb) },
+                onSaved = { refreshDriverToolsSummaries() }
+            )
+        }
+        rescueSummaryTv = addToolRow(
+            if (en) "Rescue & GPS Coordinates (Offline)" else "Cứu hộ & Tọa độ GPS (100% Offline)",
+            ""
+        ) {
+            val coords = speedMonitor?.captureCurrentLocationNow()
+                ?: SpeedMonitorHelper.captureLastKnownLocation(this)
+            DriverToolsUiHelper.showEmergencyDialog(
+                this, driverToolsRepo, isEnglishUi(), coords,
+                onSaved = { refreshDriverToolsSummaries() }
+            )
+        }
+        mapsShortcutSummaryTv = addToolRow(
+            if (en) "Google Maps Home / Work" else "Mở nhanh Maps Về Nhà / Đi Làm",
+            ""
+        ) {
+            val coords = speedMonitor?.captureCurrentLocationNow()
+                ?: SpeedMonitorHelper.captureLastKnownLocation(this)
+            DriverToolsUiHelper.showHomeWorkMapsDialog(
+                this, driverToolsRepo, isEnglishUi(), coords,
+                onSaved = {
+                    refreshDriverToolsSummaries()
+                    refreshDriverAppsDock()
+                }
+            )
+        }
+        weatherSpeedSummaryTv = addToolRow(
+            if (en) "Morning Weather & Auto Speed (OSM)" else "Thời tiết sáng & Tốc độ OSM",
+            ""
+        ) {
+            val coords = speedMonitor?.captureCurrentLocationNow()
+                ?: SpeedMonitorHelper.captureLastKnownLocation(this)
+            DriverToolsUiHelper.showWeatherSettingsDialog(
+                this, driverToolsRepo, ioExecutor, isEnglishUi(), coords,
+                onTestSpeakWeather = {
+                    sendServiceCommand(RadioPlaybackService.CMD_SPEAK_WEATHER)
+                },
+                onSaved = {
+                    refreshDriverToolsSummaries()
+                    syncSettingsControls()
+                }
+            )
+        }
+
+        card.addView(box)
+        val resetIdx = hubInner.indexOfChild(binding.btnResetDefaults)
+        if (resetIdx > 0) hubInner.addView(card, resetIdx) else hubInner.addView(card)
+        refreshDriverToolsSummaries()
     }
 
     private fun startSpeedHudIfEnabled() {
@@ -3665,7 +4057,35 @@ class MainActivity : AppCompatActivity() {
     private fun renderGpsTelemetry(snap: GpsTelemetrySnapshot) {
         lastGpsSnapshot = snap
         RadioPlaybackService.liveVehicleGpsMoving = snap.kmh >= 12 || snap.isSlowUrbanTraffic
-        val speedTxt = "${snap.kmh} km/h"
+        if (driverToolsRepo.isSpeedAutoOsmEnabled() && snap.kmh >= 10 && snap.lat != null && snap.lng != null) {
+            val qLat = snap.lat
+            val qLng = snap.lng
+            if (roadSpeedEstimator.shouldQuery(qLat, qLng)) {
+                ioExecutor.execute {
+                    val est = roadSpeedEstimator.fetchNear(qLat, qLng)
+                    if (est != null) {
+                        runOnUiThread {
+                            if (driverToolsRepo.isSpeedAutoOsmEnabled()) {
+                                lastRoadSpeedEstimate = est
+                                speedMonitor?.updateLimit(est.limitKmh)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val activeLimit = if (driverToolsRepo.isSpeedAutoOsmEnabled()) {
+            lastRoadSpeedEstimate?.limitKmh ?: repository.getSpeedAlertLimitKmh()
+        } else {
+            repository.getSpeedAlertLimitKmh()
+        }
+        val limSuffix = when {
+            driverToolsRepo.isSpeedAutoOsmEnabled() && lastRoadSpeedEstimate != null ->
+                if (lastRoadSpeedEstimate!!.isEstimatedByClass) "/~$activeLimit" else "/$activeLimit"
+            activeLimit > 0 -> "/$activeLimit"
+            else -> ""
+        }
+        val speedTxt = "${snap.kmh}$limSuffix" + if (limSuffix.isEmpty()) " km/h" else ""
         val colorRes = if (snap.overLimit) Color.parseColor("#FF453A") else ContextCompat.getColor(this, R.color.fm_accent_cyan)
         binding.tvHomeGpsChip.text = speedTxt
         binding.tvHomeGpsChip.setTextColor(colorRes)
@@ -3907,7 +4327,13 @@ class MainActivity : AppCompatActivity() {
         binding.switchSpeedHud.isChecked = gpsOn
         binding.groupSpeedOptions.visibility = if (gpsOn) View.VISIBLE else View.GONE
         val lim = repository.getSpeedAlertLimitKmh()
-        binding.tvSpeedLimitLabel.text = if (lim > 0) "Cảnh báo vượt tốc độ: $lim km/h" else "Cảnh báo vượt tốc độ: Tắt"
+        binding.tvSpeedLimitLabel.text = when {
+            ::driverToolsRepo.isInitialized && driverToolsRepo.isSpeedAutoOsmEnabled() ->
+                if (isEnglishUi()) "Speed alert: Auto OSM (~estimate)" else "Cảnh báo tốc độ: Tự động OSM (~ước lượng)"
+            lim > 0 -> if (isEnglishUi()) "Speed alert: $lim km/h" else "Cảnh báo vượt tốc độ: $lim km/h"
+            else -> if (isEnglishUi()) "Speed alert: Off" else "Cảnh báo vượt tốc độ: Tắt"
+        }
+        refreshDriverToolsSummaries()
         styleSegPillButton(binding.btnSpeedOff, lim == 0)
         styleSegPillButton(binding.btnSpeed60, lim == 60)
         styleSegPillButton(binding.btnSpeed80, lim == 80)
@@ -4016,6 +4442,10 @@ class MainActivity : AppCompatActivity() {
         }
         applyNightDimmerUi()
         startSpeedHudIfEnabled()
+        val dueMsg = VehicleReminderNotifier.checkAndNotifyDue(this, isEnglishUi())
+        if (!dueMsg.isNullOrBlank()) {
+            Toast.makeText(this, dueMsg, Toast.LENGTH_LONG).show()
+        }
         mainHandler.postDelayed(scenarioDelayedCheckRunnable, 21_000L)
         val token = SessionToken(this, ComponentName(this, RadioPlaybackService::class.java))
         controllerFuture = MediaController.Builder(this, token).buildAsync()
@@ -4516,6 +4946,56 @@ class MainActivity : AppCompatActivity() {
         container.removeAllViews()
         val iconSize = dp(if (compact) 27 else 34)
         val iconMargin = dp(if (compact) 4 else 8)
+        if (::driverToolsRepo.isInitialized) {
+            if (!compact) {
+                val quietPill = DriverToolsUiHelper.makeActionPill(
+                    context = this,
+                    label = if (driverToolsRepo.isQuietCabinActive()) {
+                        if (isEnglishUi()) "Silent ON" else "Đang im lặng"
+                    } else {
+                        if (isEnglishUi()) "Quiet Sleep" else "Im lặng để ngủ"
+                    },
+                    active = driverToolsRepo.isQuietCabinActive(),
+                    compact = false
+                ) { toggleQuietCabin() }.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = dp(6) }
+                }
+                container.addView(quietPill)
+            }
+            val homeDest = driverToolsRepo.getHomeDestination()
+            if (homeDest.isNotBlank()) {
+                val homePill = DriverToolsUiHelper.makeActionPill(
+                    context = this,
+                    label = if (isEnglishUi()) "Home" else "Nhà",
+                    active = false,
+                    compact = compact
+                ) { DriverToolsUiHelper.launchMapsNavigation(this, homeDest, "Nhà") }.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = dp(if (compact) 4 else 6) }
+                }
+                container.addView(homePill)
+            }
+            val workDest = driverToolsRepo.getWorkDestination()
+            if (workDest.isNotBlank()) {
+                val workPill = DriverToolsUiHelper.makeActionPill(
+                    context = this,
+                    label = if (isEnglishUi()) "Work" else "Công ty",
+                    active = false,
+                    compact = compact
+                ) { DriverToolsUiHelper.launchMapsNavigation(this, workDest, "Công ty") }.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = dp(if (compact) 4 else 6) }
+                }
+                container.addView(workPill)
+            }
+        }
         for (app in apps) {
             val iv = ImageView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(iconSize, iconSize).apply {

@@ -20,8 +20,8 @@ android {
         applicationId = "vn.personal.vohradio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "30.1"
+        versionCode = 32
+        versionName = "32.0"
     }
 
     signingConfigs {
@@ -89,4 +89,5 @@ dependencies {
 
     // Unit testing
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
