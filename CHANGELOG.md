@@ -1,5 +1,10 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v30.1` (`Build 31` · 2026-12-25)
+- **Tinh chỉnh cân đối bố cục Điện thoại Xoay ngang & Full Player:**
+  - Khắc phục triệt để tình trạng hàng nút `Radio` / `Hẹn giờ` bị cắt mép dưới khi mở **Full Player** ở chế độ điện thoại xoay ngang phát Nhạc Offline hoặc Podcast (do có thêm thanh tua), đồng thời hạ chiều cao dải sóng âm đáy (`40dp`) và chừa vùng an toàn để sóng âm không chạm bìa nhạc hay nút bấm.
+  - Tinh chỉnh **Live Studio Player** bên phải (tăng khoảng hở đáy `38dp`, sóng âm `32dp` tách hẳn viền nút) và làm gọn chiều cao thẻ Radio VN cột trái (`74dp`) để lộ rõ hơn hàng đài Quốc tế 24/7.
+
 ## `v30.0` (`Build 30` · 2026-12-25)
 - **Thống nhất đánh số phiên bản:** Từ bản này, số hiển thị khớp trực tiếp số bản dựng (`v30.0 · Build 30`) để người dùng dễ theo dõi cập nhật.
 - **Giao diện Màn hình Gập & Máy tính bảng (Jetpack WindowManager):**

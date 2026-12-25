@@ -20,8 +20,8 @@ android {
         applicationId = "vn.personal.vohradio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "30.0"
+        versionCode = 31
+        versionName = "30.1"
     }
 
     signingConfigs {

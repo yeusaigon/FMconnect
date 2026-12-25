@@ -723,12 +723,12 @@ class MainActivity : AppCompatActivity() {
         activeSafeRightPx = safeRight
         applyPageInsetsForCurrentPosture()
 
-        // Keep wallpaper & sheetAmbientGlow 100% edge-to-edge behind translucent car docks; pad content safely
+        val isCompactLandSheet = isWideScreen() && resources.configuration.screenHeightDp < 480
         binding.sheetInnerContainer.setPadding(
-            safeLeft + dp(20),
-            lastTopInsetPx + dp(10),
-            safeRight + dp(20),
-            lastBottomInsetPx + dp(18)
+            safeLeft + dp(if (isCompactLandSheet) 14 else 20),
+            lastTopInsetPx + dp(if (isCompactLandSheet) 4 else 10),
+            safeRight + dp(if (isCompactLandSheet) 14 else 20),
+            lastBottomInsetPx + dp(if (isCompactLandSheet) 40 else if (isWideScreen()) 48 else 18)
         )
         val miniLp = binding.miniPlayerCard.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
         if (miniLp != null) {
@@ -1434,12 +1434,16 @@ class MainActivity : AppCompatActivity() {
             val deckLp = stage.studioTransportDeck.layoutParams as LinearLayout.LayoutParams
             val aiLp = stage.studioAiGlow.layoutParams
 
+            val actionRowLp = stage.studioActionRow.layoutParams as? LinearLayout.LayoutParams
+            val quickBtnLp = stage.btnStudioQuickRadio.layoutParams
+            val timerBtnLp = stage.btnStudioTimer.layoutParams
+
             if (isPhoneLand) {
-                stage.studioContentBox.setPadding(dp(12), dp(10), dp(12), dp(28))
+                stage.studioContentBox.setPadding(dp(12), dp(10), dp(12), dp(38))
                 stage.studioArtMetaBox.orientation = LinearLayout.HORIZONTAL
                 stage.studioArtMetaBox.gravity = Gravity.CENTER_VERTICAL
-                artLp.width = dp(72)
-                artLp.height = dp(72)
+                artLp.width = dp(68)
+                artLp.height = dp(68)
                 stackLp.width = 0
                 stackLp.weight = 1f
                 stackLp.topMargin = 0
@@ -1449,8 +1453,12 @@ class MainActivity : AppCompatActivity() {
                 stage.tvStudioTitle.textSize = 15.5f
                 stage.tvStudioSubtitle.gravity = Gravity.START
                 stage.tvStudioSubtitle.textSize = 11.5f
-                deckLp.height = dp(54)
-                aiLp.height = dp(44)
+                deckLp.height = dp(52)
+                deckLp.topMargin = dp(6)
+                actionRowLp?.topMargin = dp(8)
+                quickBtnLp.height = dp(35)
+                timerBtnLp.height = dp(35)
+                aiLp.height = dp(32)
                 stage.studioDriverDock.visibility = View.GONE
             } else {
                 val tallEnough = cfg.screenHeightDp >= 640
@@ -1470,9 +1478,16 @@ class MainActivity : AppCompatActivity() {
                 stage.tvStudioSubtitle.gravity = Gravity.CENTER
                 stage.tvStudioSubtitle.textSize = 12.5f
                 deckLp.height = dp(64)
+                deckLp.topMargin = dp(8)
+                actionRowLp?.topMargin = dp(10)
+                quickBtnLp.height = dp(38)
+                timerBtnLp.height = dp(38)
                 aiLp.height = dp(68)
                 stage.studioDriverDock.visibility = if (showDock && tallEnough) View.VISIBLE else View.GONE
             }
+            if (actionRowLp != null) stage.studioActionRow.layoutParams = actionRowLp
+            stage.btnStudioQuickRadio.layoutParams = quickBtnLp
+            stage.btnStudioTimer.layoutParams = timerBtnLp
             stage.ivStudioArt.layoutParams = artLp
             stage.studioTextStack.layoutParams = stackLp
             stage.studioTransportDeck.layoutParams = deckLp
@@ -1627,8 +1642,12 @@ class MainActivity : AppCompatActivity() {
                 val rvW = binding.rvStationsVn.width
                 if (rvW > dp(120)) {
                     val cellW = (rvW / 3) - dp(10)
-                    val maxH = if (dualOrPhoneLand) dp(92) else if (wide) dp(124) else dp(104)
-                    val coverH = cellW.coerceIn(dp(74), maxH)
+                    val maxH = when (mode) {
+                        UiPostureMode.PHONE_LANDSCAPE -> dp(74)
+                        UiPostureMode.FOLDABLE_DUAL_PANE -> dp(96)
+                        else -> if (wide) dp(124) else dp(104)
+                    }
+                    val coverH = cellW.coerceIn(dp(64), maxH)
                     stationAdapter.setCoverHeightPx(coverH)
                 }
             }
@@ -1666,26 +1685,85 @@ class MainActivity : AppCompatActivity() {
             val rightLp = binding.sheetRightPanel.layoutParams as LinearLayout.LayoutParams
             val visLp = binding.audioVisualizer.layoutParams
             val aiLp = binding.bottomAiGlow.layoutParams
+            val headerLp = binding.sheetHeader.layoutParams
+            val deckLp = binding.transportDeck.layoutParams as LinearLayout.LayoutParams
+            val gpsLp = binding.sheetGpsRow.layoutParams as LinearLayout.LayoutParams
+            val sheetActionRow = binding.btnSheetJumpLastRadio.parent as? LinearLayout
+            val actionRowLp = sheetActionRow?.layoutParams as? LinearLayout.LayoutParams
+            val actionButtons = listOf(
+                binding.btnSheetSeekBack15,
+                binding.btnSheetPodcastSpeed,
+                binding.btnSheetSeekFwd30,
+                binding.btnSheetJumpLastRadio,
+                binding.btnSheetJumpVovgt,
+                binding.btnSheetSleepTimer,
+                binding.btnSheetReconnect
+            )
 
             if (wide) {
                 val availW = (w - activeSafeLeftPx - activeSafeRightPx).coerceAtLeast(dp(300))
                 val availH = (h - lastTopInsetPx - lastBottomInsetPx).coerceAtLeast(dp(260))
+                val compactLand = availH < dp(480)
                 binding.spaceSheetTop.visibility = View.GONE
                 binding.spaceSheetMid.visibility = View.GONE
                 binding.spaceSheetBottom.visibility = View.GONE
                 binding.sheetMainArea.orientation = LinearLayout.HORIZONTAL
-                binding.sheetMainArea.setPadding(dp(16), dp(8), dp(16), dp(8))
-                val artSize = minOf((availW * 0.40f).toInt(), (availH * 0.68f).toInt(), dp(380))
-                artLp.width = artSize
-                artLp.height = artSize
-                artLp.bottomMargin = 0
-                rightLp.width = 0
-                rightLp.weight = 1f
-                rightLp.topMargin = 0
-                rightLp.marginStart = dp(28)
-                visLp.height = dp(82)
-                aiLp.height = dp(115)
+
+                if (compactLand) {
+                    headerLp.height = dp(34)
+                    binding.sheetMainArea.setPadding(dp(10), dp(2), dp(10), dp(2))
+                    val artSize = minOf((availW * 0.34f).toInt(), (availH * 0.54f).toInt(), dp(215))
+                    artLp.width = artSize
+                    artLp.height = artSize
+                    artLp.bottomMargin = 0
+                    rightLp.width = 0
+                    rightLp.weight = 1f
+                    rightLp.topMargin = 0
+                    rightLp.marginStart = dp(20)
+                    gpsLp.bottomMargin = dp(3)
+                    binding.tvSheetTitle.textSize = 18.5f
+                    binding.tvSheetSub.textSize = 12f
+                    deckLp.topMargin = dp(8)
+                    binding.transportDeck.setPadding(dp(8), dp(6), dp(8), dp(6))
+                    binding.btnSheetPlayPause.customSize = dp(52)
+                    listOf(binding.btnSheetPrev, binding.btnSheetNext).forEach { btn ->
+                        btn.layoutParams = btn.layoutParams.apply { width = dp(44); height = dp(44) }
+                    }
+                    actionRowLp?.topMargin = dp(8)
+                    actionButtons.forEach { btn ->
+                        btn.layoutParams = btn.layoutParams.apply { height = dp(36) }
+                    }
+                    visLp.height = dp(64)
+                    aiLp.height = dp(40)
+                } else {
+                    headerLp.height = dp(44)
+                    binding.sheetMainArea.setPadding(dp(16), dp(8), dp(16), dp(8))
+                    val artSize = minOf((availW * 0.40f).toInt(), (availH * 0.64f).toInt(), dp(360))
+                    artLp.width = artSize
+                    artLp.height = artSize
+                    artLp.bottomMargin = 0
+                    rightLp.width = 0
+                    rightLp.weight = 1f
+                    rightLp.topMargin = 0
+                    rightLp.marginStart = dp(28)
+                    gpsLp.bottomMargin = dp(8)
+                    binding.tvSheetTitle.textSize = 24f
+                    binding.tvSheetSub.textSize = 13f
+                    deckLp.topMargin = dp(18)
+                    binding.transportDeck.setPadding(dp(10), dp(10), dp(10), dp(10))
+                    binding.btnSheetPlayPause.customSize = dp(68)
+                    listOf(binding.btnSheetPrev, binding.btnSheetNext).forEach { btn ->
+                        btn.layoutParams = btn.layoutParams.apply { width = dp(52); height = dp(52) }
+                    }
+                    actionRowLp?.topMargin = dp(14)
+                    actionButtons.forEach { btn ->
+                        btn.layoutParams = btn.layoutParams.apply { height = dp(44) }
+                    }
+                    visLp.height = dp(82)
+                    aiLp.height = dp(88)
+                }
             } else {
+                headerLp.height = dp(44)
                 binding.spaceSheetTop.visibility = View.VISIBLE
                 binding.spaceSheetMid.visibility = View.VISIBLE
                 binding.spaceSheetBottom.visibility = View.VISIBLE
@@ -1698,9 +1776,26 @@ class MainActivity : AppCompatActivity() {
                 rightLp.weight = 0f
                 rightLp.topMargin = 0
                 rightLp.marginStart = 0
+                gpsLp.bottomMargin = dp(8)
+                binding.tvSheetTitle.textSize = 24f
+                binding.tvSheetSub.textSize = 13f
+                deckLp.topMargin = dp(20)
+                binding.transportDeck.setPadding(dp(10), dp(10), dp(10), dp(10))
+                binding.btnSheetPlayPause.customSize = dp(68)
+                listOf(binding.btnSheetPrev, binding.btnSheetNext).forEach { btn ->
+                    btn.layoutParams = btn.layoutParams.apply { width = dp(52); height = dp(52) }
+                }
+                actionRowLp?.topMargin = dp(14)
+                actionButtons.forEach { btn ->
+                    btn.layoutParams = btn.layoutParams.apply { height = dp(44) }
+                }
                 visLp.height = if (h > dp(820)) dp(76) else dp(58)
                 aiLp.height = if (h > dp(820)) dp(220) else dp(175)
             }
+            binding.sheetHeader.layoutParams = headerLp
+            binding.sheetGpsRow.layoutParams = gpsLp
+            binding.transportDeck.layoutParams = deckLp
+            if (actionRowLp != null) sheetActionRow?.layoutParams = actionRowLp
             binding.ivSheetArt.layoutParams = artLp
             binding.sheetRightPanel.layoutParams = rightLp
             binding.audioVisualizer.layoutParams = visLp
@@ -2749,7 +2844,8 @@ class MainActivity : AppCompatActivity() {
         )
         val deckLp = binding.transportDeck.layoutParams as? LinearLayout.LayoutParams
         if (deckLp != null) {
-            deckLp.topMargin = dp(20)
+            val isCompactLand = isWideScreen() && resources.configuration.screenHeightDp < 480
+            deckLp.topMargin = dp(if (isCompactLand) 8 else if (isWideScreen()) 18 else 20)
             binding.transportDeck.layoutParams = deckLp
         }
     }
@@ -3366,11 +3462,11 @@ class MainActivity : AppCompatActivity() {
                 packageManager.getPackageInfo(packageName, 0)
             }
         } catch (_: Exception) { null }
-        val verName = pkgInfo?.versionName ?: "30.0"
+        val verName = pkgInfo?.versionName ?: "30.1"
         val verCode = if (pkgInfo != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode
             else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
-        } else 30L
+        } else 31L
 
         ioExecutor.execute {
             val result = GitHubUpdateChecker.checkLatestRelease(this, verName, verCode, manual)
