@@ -1083,7 +1083,7 @@
                                 android:background="@drawable/bg_status_badge"
                                 android:paddingHorizontal="9dp"
                                 android:paddingVertical="4dp"
-                                android:text="v1.27.0"
+                                android:text="v1.27.1"
                                 android:textColor="@color/fm_accent_soft_text"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />

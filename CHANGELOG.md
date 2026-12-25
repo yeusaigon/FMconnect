@@ -1,5 +1,13 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v1.27.1` (`versionCode 29` · 2026-12-25)
+- **Kiểm toán ổn định & Chính xác 100 kịch bản theo 3 môi trường:**
+  - Nâng cấp banner thông báo nổi rõ trên cả **Player toàn màn hình** (`elevation="28dp"`) và tự chừa vùng an toàn tai thỏ + thanh dock đầu xe.
+  - Chặn giọng nhắc nghỉ lái phát nhầm khi nghe đài bằng điện thoại tại nhà; hoàn thiện lọc Wi-Fi không dữ liệu (`S002`) không nhầm với hầm (`S001`), định tuyến chuẩn `S059` về *Giọng nói*, và lọc nghiêng/xoay dự phòng trên máy thiếu cảm biến Gravity/Gyro.
+- **Tương thích mọi màn hình & Nâng cấp lâu dài:**
+  - Mở khóa xoay màn hình cho đầu Android `1024×600`, `1280×720`, `1920×720` và hộp Android AI Box; sửa hoàn chỉnh `43/43` đích tìm kiếm Cài đặt.
+  - Nâng cấp **kiểm tra cập nhật GitHub 2 tầng** (REST API + Web Redirect vượt giới hạn 4G CGNAT), chuẩn hóa Foreground Service Android 15 và làm sạch bản sao lưu JSON.
+
 ## `v1.27.0` (`versionCode 28` · 2026-12-24)
 - **Đa ngôn ngữ & Tìm kiếm Cài đặt thông minh:**
   - Chuyển đổi giao diện tức thì **Tiếng Việt ↔ English** ngay trong *Cài đặt*.

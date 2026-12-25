@@ -2529,7 +2529,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.btnExportBackup.setOnClickListener {
-            exportBackupLauncher.launch("FMConnect_Backup_v28.json")
+            exportBackupLauncher.launch("FMConnect_Backup_v29.json")
         }
         binding.btnImportBackup.setOnClickListener {
             importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
@@ -2632,11 +2632,11 @@ class MainActivity : AppCompatActivity() {
                 packageManager.getPackageInfo(packageName, 0)
             }
         } catch (_: Exception) { null }
-        val verName = pkgInfo?.versionName ?: "1.25.0"
+        val verName = pkgInfo?.versionName ?: "1.27.1"
         val verCode = if (pkgInfo != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode
             else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
-        } else 26L
+        } else 29L
 
         ioExecutor.execute {
             val result = GitHubUpdateChecker.checkLatestRelease(this, verName, verCode, manual)

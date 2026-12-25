@@ -3,7 +3,7 @@
 **Ứng dụng nghe Radio Việt Nam, Radio Quốc tế 24/7, Podcast Tiếng Việt và Nhạc Offline** tối ưu chuyên biệt cho **Điện thoại Android**, **Android Auto (Wi-Fi / USB)** và **Màn hình ngang đầu Android ô tô**.
 
 🌐 **Ngôn ngữ / Language:** **Tiếng Việt** | [English](README.en.md)  
-📦 **Phiên bản mới nhất:** `v1.27.0` (`versionCode 28`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
+📦 **Phiên bản mới nhất:** `v1.27.1` (`versionCode 29`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
 ⬇️ **Tải bản cài đặt APK:** [GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest) · 📜 [Lịch sử phiên bản](CHANGELOG.md)
 
 ---

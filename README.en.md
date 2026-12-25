@@ -3,7 +3,7 @@
 **Vietnamese Radio, Ad-Free 24/7 International Radio, Vietnamese Podcasts, and Offline Music Player** tailored for **Android Phones**, **Android Auto (Wi-Fi / USB)**, and **Landscape Android Car Head Units**.
 
 🌐 **Language / Ngôn ngữ:** [Tiếng Việt](README.md) | **English**  
-📦 **Latest Release:** `v1.27.0` (`versionCode 28`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
+📦 **Latest Release:** `v1.27.1` (`versionCode 29`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
 ⬇️ **Download APK:** [GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest) · 📜 [Changelog](CHANGELOG.md)
 
 ---
