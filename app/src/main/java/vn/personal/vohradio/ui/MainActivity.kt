@@ -109,6 +109,7 @@ import vn.personal.vohradio.data.SettingsSearchEngine
 import vn.personal.vohradio.data.SettingsSearchItem
 import vn.personal.vohradio.data.SmartScenario
 import vn.personal.vohradio.data.SmartScenarioEngine
+import vn.personal.vohradio.data.StationLayoutPolicy
 import vn.personal.vohradio.data.StationRepository
 import vn.personal.vohradio.data.UiPostureMode
 import vn.personal.vohradio.data.VietnamCalendar
@@ -1691,6 +1692,7 @@ class MainActivity : AppCompatActivity() {
             stationAdapter.setCarLandscapeMode(false)
             stationAdapter.setCompactVectorMode(dualOrPhoneLand)
             intlStationAdapter.setCarLandscapeMode(false)
+            intlStationAdapter.setPhoneLandscapeMode(mode == UiPostureMode.PHONE_LANDSCAPE)
         }
 
         if (modeChanged || carNarrowChanged) {
@@ -1708,14 +1710,10 @@ class MainActivity : AppCompatActivity() {
             binding.rvStationsVn.post {
                 val rvW = binding.rvStationsVn.width
                 if (rvW > dp(120)) {
-                    val cellW = (rvW / 3) - dp(10)
-                    val maxH = when (mode) {
-                        UiPostureMode.PHONE_LANDSCAPE -> dp(74)
-                        UiPostureMode.FOLDABLE_DUAL_PANE -> dp(96)
-                        else -> if (wide) dp(124) else dp(104)
-                    }
-                    val coverH = cellW.coerceIn(dp(64), maxH)
-                    stationAdapter.setCoverHeightPx(coverH)
+                    val densityVal = resources.displayMetrics.density.coerceAtLeast(1f)
+                    val cellWdp = (((rvW / 3) - dp(10)) / densityVal).toInt()
+                    val coverHdp = StationLayoutPolicy.computePhoneVnTileHeightDp(mode, cellWdp, wide)
+                    stationAdapter.setCoverHeightPx(dp(coverHdp))
                 }
             }
         }

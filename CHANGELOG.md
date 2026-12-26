@@ -1,5 +1,12 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v37.0` (`Build 37` · 2026-12-26)
+- **Thiết kế lại thẻ đài Việt Nam gọn đồng bộ phong cách Quốc tế 24/7 & Xóa triệt để lỗi đè chữ màn hình ngang (`item_station.xml`, `StationAdapter.kt`, `StationLayoutPolicy.kt`):**
+  - **Không bao giờ chồng lấn chữ trên mọi thiết bị:** Chuyển hoàn toàn thẻ đài Việt Nam từ `FrameLayout` đè tầng sang 2 bố cục `LinearLayout` độc lập được kiểm soát bởi `StationLayoutPolicy`:
+    - *Thẻ Ngang gọn (`< 86dp` — Điện thoại xoay ngang như Samsung S23 Ultra, Đầu Android ô tô chia đôi màn hình / màn hẹp):* Icon màu nhận diện bên trái + tần số lớn & thể loại gọn bên phải (`60dp`), loại bỏ 100% lỗi chữ tần số đè lên huy hiệu `AM/FM/GT`.
+    - *Thẻ Dọc đồng bộ Quốc tế (`≥ 86dp` — Điện thoại dọc, Màn hình gập Z Fold, Đầu Android ô tô màn rộng):* Cùng khung nền, viền bo, icon nhận diện 6 màu sắc/biểu tượng riêng biệt và chấm phát trực tiếp đồng bộ hệt dãy **Quốc tế 24/7** ngay bên dưới (tự thích ứng chuẩn cả Chế độ Tối và Sáng).
+  - **Tối ưu chiều cao Quốc tế 24/7 trên Điện thoại xoay ngang (`IntlStationAdapter.kt`):** Thu gọn thẻ Quốc tế xuống `92dp` khi xoay ngang điện thoại để thấy trọn vẹn cả 6 đài Việt Nam lẫn đầy đủ biểu tượng + tên + thể loại các đài Quốc tế ngay trong một khung hình mà không bị cắt chân.
+
 ## `v36.0` (`Build 36` · 2026-12-26)
 - **Vòng chuyển đài liên tục Việt Nam ↔ Quốc tế 24/7 (`RadioQueuePlanner` & `RadioPlaybackService`):**
   - Hợp nhất danh sách phát Radio (`6 đài Việt Nam → 6 đài Quốc tế 24/7 → quay lại Việt Nam`) ở chế độ `REPEAT_MODE_ALL`: bấm Next/Prev trên app, vuốt bìa Player, Widget hoặc phím vô-lăng đi hết 6 đài VN sẽ tự động chuyển tiếp sang đài Quốc tế và vòng lại đài VN mà không cần thoát ra chọn tay.

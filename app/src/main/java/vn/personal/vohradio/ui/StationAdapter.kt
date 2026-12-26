@@ -1,7 +1,6 @@
 package vn.personal.vohradio.ui
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.HapticFeedbackConstants
@@ -10,27 +9,30 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
-import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import vn.personal.vohradio.R
 import vn.personal.vohradio.data.RadioStation
+import vn.personal.vohradio.data.StationLayoutPolicy
+import vn.personal.vohradio.data.VnTileStyle
 import vn.personal.vohradio.databinding.ItemStationBinding
-import vn.personal.vohradio.service.ArtworkGenerator
 
+/**
+ * Unified, zero-overlap Vietnam radio station card styled cleanly alongside
+ * the International 24/7 cards. Automatically switches between Vertical Card
+ * (Portrait / Foldable / Spacious Car) and Horizontal Compact Card
+ * (Phone Landscape S23 Ultra / Split-Screen Car) via StationLayoutPolicy.
+ */
 class StationAdapter(
     private val onClick: (RadioStation) -> Unit
 ) : ListAdapter<RadioStation, StationAdapter.StationViewHolder>(DIFF_CALLBACK) {
 
     private var activeId: String? = null
     private var isPlaying: Boolean = false
-    private var wallpaperTheme: String = "midnight"
-    private var customBg: Bitmap? = null
     private var targetCoverHeightPx: Int = 0
     private var carLandscapeMode: Boolean = false
-    private var compactVectorMode: Boolean = false
 
     fun setCarLandscapeMode(enabled: Boolean) {
         if (carLandscapeMode != enabled) {
@@ -39,11 +41,9 @@ class StationAdapter(
         }
     }
 
+    /** Retained for backward-compatibility with callers; layout now adapts purely from cover height. */
     fun setCompactVectorMode(enabled: Boolean) {
-        if (compactVectorMode != enabled) {
-            compactVectorMode = enabled
-            notifyItemRangeChanged(0, itemCount)
-        }
+        // No-op: every screen size now renders crisp zero-overlap vector cards via StationLayoutPolicy.
     }
 
     fun setCoverHeightPx(px: Int) {
@@ -61,8 +61,7 @@ class StationAdapter(
     }
 
     fun updateWallpaper(theme: String, bitmap: Bitmap?) {
-        wallpaperTheme = theme
-        customBg = bitmap
+        // Cards adapt cleanly to Dark / Light / Car surface tokens while keeping station badge gradients crisp.
         notifyItemRangeChanged(0, itemCount)
     }
 
@@ -74,14 +73,11 @@ class StationAdapter(
     override fun onBindViewHolder(holder: StationViewHolder, position: Int) {
         val station = getItem(position)
         holder.bind(
-            station,
-            station.id == activeId,
-            station.id == activeId && isPlaying,
-            wallpaperTheme,
-            customBg,
-            targetCoverHeightPx,
-            carLandscapeMode,
-            compactVectorMode
+            station = station,
+            isSelected = station.id == activeId,
+            playing = station.id == activeId && isPlaying,
+            coverHeightPx = targetCoverHeightPx,
+            carLandscapeMode = carLandscapeMode
         )
 
         holder.itemView.setOnTouchListener { v, event ->
@@ -106,125 +102,147 @@ class StationAdapter(
             station: RadioStation,
             isSelected: Boolean,
             playing: Boolean,
-            wallpaperTheme: String,
-            customBg: Bitmap?,
             coverHeightPx: Int,
-            carLandscapeMode: Boolean,
-            compactVectorMode: Boolean
+            carLandscapeMode: Boolean
         ) {
-            val density = binding.root.resources.displayMetrics.density
-            if (coverHeightPx > 0) {
-                val frame = binding.stationInnerFrame
-                val lp = frame.layoutParams
-                if (lp != null && lp.height != coverHeightPx) {
-                    lp.height = coverHeightPx
-                    frame.layoutParams = lp
-                }
+            val ctx = binding.root.context
+            val density = ctx.resources.displayMetrics.density.coerceAtLeast(1f)
+            fun dp(v: Int): Int = (v * density).toInt()
+
+            val effectiveHeightPx = if (coverHeightPx > 0) coverHeightPx else dp(98)
+            val heightDp = (effectiveHeightPx / density).toInt()
+
+            val frame = binding.stationInnerFrame
+            val lp = frame.layoutParams
+            if (lp != null && lp.height != effectiveHeightPx) {
+                lp.height = effectiveHeightPx
+                frame.layoutParams = lp
             }
 
-            // Use sharp auto-sizing vector tiles on Car Cockpit OR compact wide/short grids
-            // so square 1:1 artwork bitmaps never get centerCrop-sliced at top/bottom!
-            val useVectorTile = carLandscapeMode || compactVectorMode ||
-                (coverHeightPx in 1 until (84f * density).toInt())
-            if (useVectorTile) {
-                binding.ivCover.visibility = View.GONE
-                binding.carTileOverlay.visibility = View.VISIBLE
-                val accent = try {
-                    Color.parseColor(station.color)
-                } catch (_: Exception) {
-                    Color.parseColor("#1B8DC4")
+            val spec = resolveStationVisualSpec(station)
+            val metrics = StationLayoutPolicy.computeVnTileMetrics(heightDp, carLandscapeMode)
+            val badgeBg = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor(spec.gradStart), Color.parseColor(spec.gradEnd))
+            ).apply {
+                cornerRadius = (if (metrics.logoDp <= 28) 8.5f else 10f) * density
+            }
+
+            if (metrics.style == VnTileStyle.VERTICAL_CARD) {
+                binding.vnCardVertical.visibility = View.VISIBLE
+                binding.vnCardHorizontal.visibility = View.GONE
+                binding.vnCardVertical.setPadding(
+                    dp(metrics.paddingHdp),
+                    dp(metrics.paddingVdp),
+                    dp(metrics.paddingHdp),
+                    dp(metrics.paddingVdp)
+                )
+
+                val logoPx = dp(metrics.logoDp)
+                binding.vnLogoBoxV.layoutParams = binding.vnLogoBoxV.layoutParams.apply {
+                    width = logoPx
+                    height = logoPx
                 }
-                val startColor = blendColors(accent, Color.parseColor("#0B111E"), 0.58f)
-                val endColor = blendColors(accent, Color.parseColor("#070A12"), 0.16f)
-                binding.carTileOverlay.background = GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(startColor, endColor)
-                ).apply {
-                    cornerRadius = 12f * density
+                binding.vnLogoBoxV.background = badgeBg
+                if (spec.monogram.isNotEmpty()) {
+                    binding.tvVnLogoMonogramV.visibility = View.VISIBLE
+                    binding.ivVnLogoIconV.visibility = View.GONE
+                    binding.tvVnLogoMonogramV.text = spec.monogram
+                } else {
+                    binding.tvVnLogoMonogramV.visibility = View.GONE
+                    binding.ivVnLogoIconV.visibility = View.VISIBLE
+                    val iconPx = dp(metrics.iconDp)
+                    binding.ivVnLogoIconV.layoutParams = binding.ivVnLogoIconV.layoutParams.apply {
+                        width = iconPx
+                        height = iconPx
+                    }
+                    binding.ivVnLogoIconV.setImageResource(spec.iconRes)
                 }
-                binding.carAccentStripe.background = GradientDrawable().apply {
-                    setColor(blendColors(accent, Color.WHITE, 0.28f))
-                    cornerRadius = 2f * density
-                }
-                binding.tvCarBadge.text = when (station.id) {
-                    "am610khz" -> "AM"
-                    "vovgthcm" -> "GT"
-                    else -> "FM"
-                }
-                binding.tvCarFreq.text = station.freq
-                binding.tvCarUnit.text = station.unit
-                binding.cardStation.contentDescription = station.title
-                updateBadgeGeometry(density, compact = true)
+
+                binding.tvVnBandPillV.text = spec.bandLabel
+                binding.tvVnBandPillV.visibility = if (metrics.showBandPill) View.VISIBLE else View.GONE
+                binding.tvVnFreqV.text = station.freq
+                binding.tvVnFreqV.textSize = metrics.freqSp
+                binding.tvVnUnitV.text = station.unit
+                binding.tvVnGenreV.text = spec.shortGenre
+                binding.tvVnGenreV.visibility = if (metrics.showSubtitle) View.VISIBLE else View.GONE
+                binding.liveDotV.visibility = if (isSelected && playing) View.VISIBLE else View.GONE
             } else {
-                binding.carTileOverlay.visibility = View.GONE
-                binding.ivCover.visibility = View.VISIBLE
-                val bytes = ArtworkGenerator.getStationArtworkBytes(station, wallpaperTheme, customBg)
-                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                if (bmp != null) binding.ivCover.setImageBitmap(bmp)
-                binding.ivCover.contentDescription = station.title
-                updateBadgeGeometry(density, compact = false)
+                binding.vnCardVertical.visibility = View.GONE
+                binding.vnCardHorizontal.visibility = View.VISIBLE
+                binding.vnCardHorizontal.setPadding(
+                    dp(metrics.paddingHdp),
+                    dp(metrics.paddingVdp),
+                    dp(metrics.paddingHdp),
+                    dp(metrics.paddingVdp)
+                )
+
+                val logoPx = dp(metrics.logoDp)
+                binding.vnLogoBoxH.layoutParams = binding.vnLogoBoxH.layoutParams.apply {
+                    width = logoPx
+                    height = logoPx
+                }
+                binding.vnLogoBoxH.background = badgeBg
+                if (spec.monogram.isNotEmpty()) {
+                    binding.tvVnLogoMonogramH.visibility = View.VISIBLE
+                    binding.ivVnLogoIconH.visibility = View.GONE
+                    binding.tvVnLogoMonogramH.text = spec.monogram
+                    binding.tvVnLogoMonogramH.textSize = if (metrics.logoDp <= 28) 10f else 11f
+                } else {
+                    binding.tvVnLogoMonogramH.visibility = View.GONE
+                    binding.ivVnLogoIconH.visibility = View.VISIBLE
+                    val iconPx = dp(metrics.iconDp)
+                    binding.ivVnLogoIconH.layoutParams = binding.ivVnLogoIconH.layoutParams.apply {
+                        width = iconPx
+                        height = iconPx
+                    }
+                    binding.ivVnLogoIconH.setImageResource(spec.iconRes)
+                }
+
+                binding.tvVnFreqH.text = station.freq
+                binding.tvVnSubH.text = "${station.unit} · ${spec.shortGenre}"
+                binding.liveDotH.visibility = if (isSelected && playing) View.VISIBLE else View.GONE
             }
 
-            val catIconRes = when {
-                station.id == "vovgthcm" -> R.drawable.ic_car
-                station.id == "fm956mhz" -> R.drawable.ic_cat_clock
-                station.category == "music" -> R.drawable.ic_tab_music
-                station.category == "traffic" -> R.drawable.ic_car
-                else -> R.drawable.ic_cat_news
-            }
-            binding.ivCatIcon.setImageResource(catIconRes)
-            binding.catIconBadge.visibility = if (station.id.startsWith("intl_")) View.GONE else View.VISIBLE
-
-            binding.cardStation.strokeColor = if (isSelected) {
-                ContextCompat.getColor(binding.root.context, R.color.fm_accent_cyan)
-            } else {
-                ContextCompat.getColor(binding.root.context, R.color.fm_card_stroke)
-            }
+            binding.cardStation.setCardBackgroundColor(
+                ContextCompat.getColor(
+                    ctx,
+                    if (carLandscapeMode) R.color.fm_car_card_bg else R.color.fm_card_bg
+                )
+            )
+            binding.cardStation.strokeColor = ContextCompat.getColor(
+                ctx,
+                if (isSelected) R.color.fm_accent_cyan else R.color.fm_card_stroke
+            )
             binding.cardStation.strokeWidth = if (isSelected) 4 else 2
-            binding.liveDotIndicator.visibility = if (isSelected && playing) View.VISIBLE else View.GONE
-        }
-
-        private fun updateBadgeGeometry(density: Float, compact: Boolean) {
-            val badgeSize = ((if (compact) 19 else 22) * density).toInt()
-            val badgeMargin = ((if (compact) 6 else 8) * density).toInt()
-            val iconSize = ((if (compact) 11 else 13) * density).toInt()
-            val dotTop = ((if (compact) 11 else 14) * density).toInt()
-            val dotEnd = ((if (compact) 29 else 35) * density).toInt()
-
-            (binding.catIconBadge.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-                if (lp.width != badgeSize || lp.topMargin != badgeMargin) {
-                    lp.width = badgeSize
-                    lp.height = badgeSize
-                    lp.topMargin = badgeMargin
-                    lp.marginEnd = badgeMargin
-                    binding.catIconBadge.layoutParams = lp
-                }
-            }
-            (binding.ivCatIcon.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-                if (lp.width != iconSize) {
-                    lp.width = iconSize
-                    lp.height = iconSize
-                    binding.ivCatIcon.layoutParams = lp
-                }
-            }
-            (binding.liveDotIndicator.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-                if (lp.topMargin != dotTop || lp.marginEnd != dotEnd) {
-                    lp.topMargin = dotTop
-                    lp.marginEnd = dotEnd
-                    binding.liveDotIndicator.layoutParams = lp
-                }
-            }
+            binding.cardStation.contentDescription = "${station.title}, ${spec.shortGenre}"
         }
     }
 
+    private data class VnVisualSpec(
+        val monogram: String,
+        val iconRes: Int,
+        val bandLabel: String,
+        val shortGenre: String,
+        val gradStart: String,
+        val gradEnd: String
+    )
+
     companion object {
-        private fun blendColors(c1: Int, c2: Int, ratioC1: Float): Int {
-            val r1 = ratioC1.coerceIn(0f, 1f)
-            val r2 = 1f - r1
-            return Color.rgb(
-                (Color.red(c1) * r1 + Color.red(c2) * r2).toInt(),
-                (Color.green(c1) * r1 + Color.green(c2) * r2).toInt(),
-                (Color.blue(c1) * r1 + Color.blue(c2) * r2).toInt()
+        private fun resolveStationVisualSpec(station: RadioStation): VnVisualSpec = when (station.id) {
+            "am610khz" -> VnVisualSpec("VOH", 0, "AM", "Thời sự", "#2563EB", "#1E3A8A")
+            "fm877mhz" -> VnVisualSpec("", R.drawable.ic_cat_news, "FM", "Nhịp sống", "#059669", "#064E3B")
+            "vovgthcm" -> VnVisualSpec("", R.drawable.ic_car, "GT", "Giao thông", "#E11D48", "#881337")
+            "fm925mhz" -> VnVisualSpec("", R.drawable.ic_tab_music, "FM", "Âm nhạc", "#7C3AED", "#4C1D95")
+            "fm956mhz" -> VnVisualSpec("", R.drawable.ic_cat_clock, "FM", "Đời sống", "#D97706", "#78350F")
+            "fm999mhz" -> VnVisualSpec("", R.drawable.ic_tab_radio, "FM", "Tổng hợp", "#0284C7", "#0C4A6E")
+            else -> VnVisualSpec(
+                monogram = "",
+                iconRes = R.drawable.ic_tab_radio,
+                bandLabel = station.unit.take(3).uppercase(),
+                shortGenre = station.subtitle.substringBefore("·").trim().ifBlank { station.unit },
+                gradStart = station.color,
+                gradEnd = "#0F172A"
             )
         }
 

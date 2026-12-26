@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import vn.personal.vohradio.R
 import vn.personal.vohradio.data.RadioStation
+import vn.personal.vohradio.data.StationLayoutPolicy
 import vn.personal.vohradio.databinding.ItemIntlStationBinding
 
 /**
@@ -28,11 +29,20 @@ class IntlStationAdapter(
     private var isPlaying: Boolean = false
     private var carLandscapeMode: Boolean = false
     private var carCardHeightPx: Int = 0
+    private var phoneLandscapeMode: Boolean = false
 
     fun setCarLandscapeMode(enabled: Boolean, cardHeightPx: Int = 0) {
         if (carLandscapeMode != enabled || (enabled && cardHeightPx > 0 && cardHeightPx != carCardHeightPx)) {
             carLandscapeMode = enabled
+            if (enabled) phoneLandscapeMode = false
             if (cardHeightPx > 0) carCardHeightPx = cardHeightPx
+            notifyItemRangeChanged(0, itemCount)
+        }
+    }
+
+    fun setPhoneLandscapeMode(enabled: Boolean) {
+        if (phoneLandscapeMode != enabled) {
+            phoneLandscapeMode = enabled
             notifyItemRangeChanged(0, itemCount)
         }
     }
@@ -56,7 +66,8 @@ class IntlStationAdapter(
             station.id == activeId,
             station.id == activeId && isPlaying,
             carLandscapeMode,
-            carCardHeightPx
+            carCardHeightPx,
+            phoneLandscapeMode
         )
 
         holder.itemView.setOnTouchListener { v, event ->
@@ -82,19 +93,24 @@ class IntlStationAdapter(
             isSelected: Boolean,
             playing: Boolean,
             carLandscapeMode: Boolean,
-            carCardHeightPx: Int
+            carCardHeightPx: Int,
+            phoneLandscapeMode: Boolean
         ) {
             val ctx = binding.root.context
-            val density = ctx.resources.displayMetrics.density
+            val density = ctx.resources.displayMetrics.density.coerceAtLeast(1f)
             fun dp(v: Int): Int = (v * density).toInt()
 
-            val targetH = if (carLandscapeMode) {
-                if (carCardHeightPx > 0) carCardHeightPx else dp(116)
-            } else dp(118)
+            val carHeightDp = if (carCardHeightPx > 0) (carCardHeightPx / density).toInt() else 116
+            val metrics = StationLayoutPolicy.computeIntlTileMetrics(
+                carLandscape = carLandscapeMode,
+                carCardHeightDp = carHeightDp,
+                phoneLandscape = phoneLandscapeMode
+            )
+            val targetH = if (carLandscapeMode && carCardHeightPx > 0) carCardHeightPx else dp(metrics.heightDp)
             (binding.cardIntl.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                val targetW = if (carLandscapeMode) ViewGroup.LayoutParams.MATCH_PARENT else dp(112)
+                val targetW = if (metrics.widthDp == 0) ViewGroup.LayoutParams.MATCH_PARENT else dp(metrics.widthDp)
                 val mStart = if (carLandscapeMode) dp(4) else 0
-                val mEnd = if (carLandscapeMode) dp(4) else dp(10)
+                val mEnd = if (carLandscapeMode) dp(4) else dp(if (phoneLandscapeMode) 8 else 10)
                 val mVert = if (carLandscapeMode) dp(3) else 0
                 if (lp.width != targetW || lp.height != targetH || lp.marginEnd != mEnd || lp.topMargin != mVert) {
                     lp.width = targetW
@@ -107,49 +123,25 @@ class IntlStationAdapter(
                 }
             }
             val spaciousCar = carLandscapeMode && targetH >= dp(112)
-            val ultraCompactCar = carLandscapeMode && targetH < dp(78)
-            val innerPad = when {
-                spaciousCar -> dp(11)
-                ultraCompactCar -> dp(6)
-                carLandscapeMode -> dp(7)
-                else -> dp(11)
-            }
+            val innerPad = dp(metrics.paddingDp)
             binding.intlInnerLayout.setPadding(innerPad, innerPad, innerPad, innerPad)
-            val logoSize = when {
-                spaciousCar -> dp(44)
-                ultraCompactCar -> dp(26)
-                carLandscapeMode -> dp(34)
-                else -> dp(42)
-            }
+            val logoSize = dp(metrics.logoDp)
             val logoLp = binding.logoContainer.layoutParams
             if (logoLp != null && logoLp.width != logoSize) {
                 logoLp.width = logoSize
                 logoLp.height = logoSize
                 binding.logoContainer.layoutParams = logoLp
             }
-            val iconSize = when {
-                spaciousCar -> dp(24)
-                ultraCompactCar -> dp(16)
-                else -> dp(21)
-            }
+            val iconSize = dp(metrics.iconDp)
             val iconLp = binding.ivLogoIcon.layoutParams
             if (iconLp != null && iconLp.width != iconSize) {
                 iconLp.width = iconSize
                 iconLp.height = iconSize
                 binding.ivLogoIcon.layoutParams = iconLp
             }
-            binding.tvIntlName.textSize = when {
-                spaciousCar -> 13.5f
-                ultraCompactCar -> 11.5f
-                carLandscapeMode -> 12f
-                else -> 12.5f
-            }
-            binding.tvIntlGenre.visibility = if (ultraCompactCar) View.GONE else View.VISIBLE
-            binding.tvIntlGenre.textSize = when {
-                spaciousCar -> 11.5f
-                carLandscapeMode -> 10f
-                else -> 10.5f
-            }
+            binding.tvIntlName.textSize = metrics.titleSp
+            binding.tvIntlGenre.visibility = if (metrics.showGenre) View.VISIBLE else View.GONE
+            binding.tvIntlGenre.textSize = metrics.genreSp
             binding.cardIntl.setCardBackgroundColor(
                 ContextCompat.getColor(
                     ctx,
