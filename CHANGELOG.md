@@ -4,7 +4,8 @@
 - **Vòng chuyển đài liên tục Việt Nam ↔ Quốc tế 24/7 (`RadioQueuePlanner` & `RadioPlaybackService`):**
   - Hợp nhất danh sách phát Radio (`6 đài Việt Nam → 6 đài Quốc tế 24/7 → quay lại Việt Nam`) ở chế độ `REPEAT_MODE_ALL`: bấm Next/Prev trên app, vuốt bìa Player, Widget hoặc phím vô-lăng đi hết 6 đài VN sẽ tự động chuyển tiếp sang đài Quốc tế và vòng lại đài VN mà không cần thoát ra chọn tay.
   - Tự động đọc thông báo ngắn bằng giọng nói khi bước từ đài VN sang Quốc tế (và đọc lại tên tần số chuẩn studio khi quay về đài VN); ghi nhớ chính xác đài nghe gần nhất (kể cả đài Quốc tế) khi chuyển sang Nhạc Offline hoặc mở lại app.
-  - Giữ **Nhạc Offline** tách biệt khỏi vòng Next đài để khi lướt kênh không bị trôi nhầm vào hàng trăm bài hát (chuyển nhanh qua *Tab Music*, nút *Nhạc máy* trên Android Auto, *Bấm 3 lần Play/Pause* trên vô-lăng/tai nghe, hoặc *Tự động khi mất mạng*).
+  - Giữ **Nhạc Offline** tách biệt khỏi vòng Next đài để khi lướt kênh không bị trôi nhầm vào hàng trăm bài hát.
+  - **Nút chuyển nhanh Radio ↔ Nhạc máy 1 chạm trên Media Bar & Studio Player (`btnMiniToggleMode`, `btnCarMiniToggleMode`, `btnStudioToggleMode`):** Chạm 1 lần ngay bên cạnh nút Next trên **Mini Media Bar** (Điện thoại), **Car Unified Bar** (Đầu Android ô tô) hoặc ngay hàng nút **Studio Player** (Màn gập/Ngang) để bật thẳng bài Nhạc Offline đang nghe dở (Smart Resume) và chạm lại đúng vị trí đó để quay về đài Radio gần nhất.
 
 ## `v35.0` (`Build 35` · 2026-12-26)
 - **Tinh giản chuyên sâu tập trung Nghe Đài, Podcast, Nhạc Offline & Tiện ích thiết yếu:**

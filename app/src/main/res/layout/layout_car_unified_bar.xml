@@ -205,5 +205,17 @@
             android:contentDescription="Kênh sau"
             android:src="@drawable/ic_next"
             app:tint="@color/fm_text_primary" />
+
+        <ImageButton
+            android:id="@+id/btnCarMiniToggleMode"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="2dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_switch_to_music"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_tab_music"
+            app:tint="@color/fm_accent_cyan" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

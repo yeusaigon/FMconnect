@@ -93,7 +93,11 @@
     <string name="guide_s2_title">2. Tìm kiếm Cài đặt &amp; Đa ngôn ngữ</string>
     <string name="guide_s2_body">• Gõ từ khóa tiếng Việt có dấu, không dấu, hoặc tiếng Anh (gõ gần đúng vẫn ra) vào ô Tìm kiếm đầu Cài đặt để nhảy thẳng tới chức năng cần chỉnh.\n• Đổi ngôn ngữ Tiếng Việt ↔ English ngay trong Giao diện &amp; Ngôn ngữ.</string>
     <string name="guide_s3_title">3. Giọng nói Gemini &amp; Phím Vô-lăng</string>
-    <string name="guide_s3_body">• Ra lệnh: &quot;Mở đài / Mở 91.0 / Mở nhạc trên FM Connect&quot;.\n• Bấm nhanh nút Play/Pause trên vô-lăng hoặc tai nghe 3 lần để chuyển ngay Radio ↔ Nhạc máy (hoặc chạm tab Music / nút Nhạc máy trên Android Auto).\n• Trong Player Nhạc, bấm nút Về Radio hoặc Hẹn giờ cân xứng ngay dưới thanh phát.</string>
+    <string name="cd_switch_to_music">Chuyển sang Nhạc máy</string>
+    <string name="cd_switch_to_radio">Quay lại Radio</string>
+    <string name="btn_studio_to_music">Nhạc máy</string>
+    <string name="btn_studio_to_radio">Về Radio</string>
+    <string name="guide_s3_body">• Ra lệnh: &quot;Mở đài / Mở 91.0 / Mở nhạc trên FM Connect&quot;.\n• Chạm nút Nhạc máy / Về Radio ngay trên thanh Media Bar hoặc trong Studio Player để đổi nhanh 1 chạm; hoặc bấm Play/Pause trên vô-lăng 3 lần.\n• Trong Player Nhạc, bấm nút Về Radio hoặc Hẹn giờ cân xứng ngay dưới thanh phát.</string>
     <string name="guide_s4_title">4. Quản lý Nguồn Podcast &amp; Nhạc máy</string>
     <string name="guide_s4_body">• Chạm &quot;Nguồn ›&quot; ở mục Podcast để dán link RSS, Apple Podcasts hoặc gõ tên kênh tự tìm; chọn số lượng hiện ngoài trang chủ (Ẩn / 2 / 4 / 6 / Tất cả) để khỏi rối.\n• Tab Music tự quét nhạc ≥ 3 phút, tự trộn &amp; nhớ đúng giây nghe dở (Smart Resume).</string>
     <string name="guide_s5_title">5. Lái xe an toàn &amp; Cảnh báo thông minh</string>

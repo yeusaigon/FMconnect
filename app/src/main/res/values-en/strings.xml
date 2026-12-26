@@ -93,7 +93,11 @@
     <string name="guide_s2_title">2. Fuzzy Settings Search &amp; Bilingual UI</string>
     <string name="guide_s2_body">• Search Settings using English, Vietnamese (with or without accents), or typos to jump straight to any highlighted control.\n• Switch Vietnamese ↔ English anytime inside Appearance &amp; Language.</string>
     <string name="guide_s3_title">3. Gemini Voice &amp; Steering Wheel</string>
-    <string name="guide_s3_body">• Say &quot;Play 91.0&quot; or &quot;Play music on FM Connect&quot; via Assistant.\n• Triple-press Play/Pause on your steering wheel or headset to switch Radio ↔ Offline Music (or use Music tab / Android Auto Music button).\n• In Offline Music Player, tap the balanced Back to Radio or Timer pill right below transport controls.</string>
+    <string name="cd_switch_to_music">Switch to Offline Music</string>
+    <string name="cd_switch_to_radio">Back to Radio</string>
+    <string name="btn_studio_to_music">Music</string>
+    <string name="btn_studio_to_radio">Radio</string>
+    <string name="guide_s3_body">• Say &quot;Play 91.0&quot; or &quot;Play music on FM Connect&quot; via Assistant.\n• Tap the 1-tap Music / Radio switch right on the Media Bar or Studio Player, or triple-press Play/Pause on your steering wheel.\n• In Offline Music Player, tap the balanced Back to Radio or Timer pill right below transport controls.</string>
     <string name="guide_s4_title">4. Custom Podcast Sources &amp; Offline Music</string>
     <string name="guide_s4_body">• Tap &quot;Sources ›&quot; on Podcast section to paste RSS / Apple Podcasts links or search by show name; limit home display (Hidden / 2 / 4 / 6 / All) cleanly.\n• Music tab auto-scans tracks ≥ 3 min with Smart Resume.</string>
     <string name="guide_s5_title">5. Safe Driving &amp; Sensor-Aware Alerts</string>

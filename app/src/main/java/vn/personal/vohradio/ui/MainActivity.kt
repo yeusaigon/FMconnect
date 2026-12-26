@@ -1152,7 +1152,7 @@ class MainActivity : AppCompatActivity() {
         stage.btnStudioQuickRadio.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             val curId = controller?.currentMediaItem?.mediaId
-            if (curId?.startsWith("local_") == true || PodcastRepository.isPodcastId(curId)) {
+            if (PodcastRepository.isPodcastId(curId)) {
                 sendServiceCommand(RadioPlaybackService.CMD_JUMP_LAST_RADIO)
             } else {
                 val targetId = if (curId == "vovgthcm") "fm999mhz" else "vovgthcm"
@@ -1166,6 +1166,11 @@ class MainActivity : AppCompatActivity() {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             binding.btnSheetSleepTimer.performClick()
         }
+        val toggleMode = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            toggleRadioOfflineMusicDirect()
+        }
+        stage.btnStudioToggleMode.setOnClickListener(toggleMode)
         stage.btnStudioTimer.setOnClickListener(cycleTimer)
         stage.btnFlexTimer.setOnClickListener(cycleTimer)
 
@@ -1284,7 +1289,7 @@ class MainActivity : AppCompatActivity() {
 
         listOf(
             stage.btnStudioPrev, stage.btnStudioPlay, stage.btnStudioNext,
-            stage.btnStudioQuickRadio, stage.btnStudioTimer,
+            stage.btnStudioQuickRadio, stage.btnStudioToggleMode, stage.btnStudioTimer,
             stage.btnFlexPrev, stage.btnFlexPlay, stage.btnFlexNext,
             stage.btnFlexMusic, stage.btnFlexTimer, stage.btnFlexIntl, stage.btnFlexPodcast,
             fCard.btnProfileAuto, fCard.btnProfileCar, fCard.btnProfileTablet
@@ -1472,6 +1477,7 @@ class MainActivity : AppCompatActivity() {
 
             val actionRowLp = stage.studioActionRow.layoutParams as? LinearLayout.LayoutParams
             val quickBtnLp = stage.btnStudioQuickRadio.layoutParams
+            val modeBtnLp = stage.btnStudioToggleMode.layoutParams
             val timerBtnLp = stage.btnStudioTimer.layoutParams
 
             if (isPhoneLand) {
@@ -1493,6 +1499,7 @@ class MainActivity : AppCompatActivity() {
                 deckLp.topMargin = dp(6)
                 actionRowLp?.topMargin = dp(8)
                 quickBtnLp.height = dp(35)
+                modeBtnLp.height = dp(35)
                 timerBtnLp.height = dp(35)
                 aiLp.height = dp(32)
                 stage.studioDriverDock.visibility = View.GONE
@@ -1517,12 +1524,14 @@ class MainActivity : AppCompatActivity() {
                 deckLp.topMargin = dp(8)
                 actionRowLp?.topMargin = dp(10)
                 quickBtnLp.height = dp(38)
+                modeBtnLp.height = dp(38)
                 timerBtnLp.height = dp(38)
                 aiLp.height = dp(68)
                 stage.studioDriverDock.visibility = if (showDock && tallEnough) View.VISIBLE else View.GONE
             }
             if (actionRowLp != null) stage.studioActionRow.layoutParams = actionRowLp
             stage.btnStudioQuickRadio.layoutParams = quickBtnLp
+            stage.btnStudioToggleMode.layoutParams = modeBtnLp
             stage.btnStudioTimer.layoutParams = timerBtnLp
             stage.ivStudioArt.layoutParams = artLp
             stage.studioTextStack.layoutParams = stackLp
@@ -2769,6 +2778,13 @@ class MainActivity : AppCompatActivity() {
         binding.carUnifiedBar.btnCarMiniNext.setOnClickListener(goNext)
         binding.btnSheetNext.setOnClickListener(goNext)
 
+        val toggleRadioMusic = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            toggleRadioOfflineMusicDirect()
+        }
+        binding.btnMiniToggleMode.setOnClickListener(toggleRadioMusic)
+        binding.carUnifiedBar.btnCarMiniToggleMode.setOnClickListener(toggleRadioMusic)
+
         // Smart quick-jump button: 91.0 HCM <-> 99.9 MHz when already on 91.0!
         binding.btnSheetJumpVovgt.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -2851,8 +2867,8 @@ class MainActivity : AppCompatActivity() {
 
         // Consistent tactile press feedback across all primary transport & action buttons
         listOf(
-            binding.btnMiniPrev, binding.btnMiniPlayPause, binding.btnMiniNext,
-            binding.carUnifiedBar.btnCarMiniPrev, binding.carUnifiedBar.btnCarMiniPlayPause, binding.carUnifiedBar.btnCarMiniNext,
+            binding.btnMiniPrev, binding.btnMiniPlayPause, binding.btnMiniNext, binding.btnMiniToggleMode,
+            binding.carUnifiedBar.btnCarMiniPrev, binding.carUnifiedBar.btnCarMiniPlayPause, binding.carUnifiedBar.btnCarMiniNext, binding.carUnifiedBar.btnCarMiniToggleMode,
             binding.btnSheetPrev, binding.btnSheetPlayPause, binding.btnSheetNext,
             binding.btnSheetShuffle, binding.btnSheetRepeat,
             binding.btnSheetJumpVovgt, binding.btnSheetJumpLastRadio,
@@ -2877,6 +2893,58 @@ class MainActivity : AppCompatActivity() {
                 controller?.seekTo(targetMs)
             }
         })
+    }
+
+    private fun toggleRadioOfflineMusicDirect() {
+        val curId = controller?.currentMediaItem?.mediaId
+        if (curId?.startsWith("local_") == true) {
+            sendServiceCommand(RadioPlaybackService.CMD_JUMP_LAST_RADIO)
+            return
+        }
+        if (!musicRepository.hasAudioPermission()) {
+            binding.bottomNav.selectedItemId = R.id.nav_music
+            audioPermissionLauncher.launch(musicRepository.requiredPermission())
+            Toast.makeText(
+                this,
+                if (isEnglishUi()) "Grant music permission to play offline tracks" else "Cấp quyền đọc nhạc để phát nhạc offline",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        if (allTracks.isNotEmpty()) {
+            val lastId = repository.getLastLocalTrackId()
+                ?.takeIf { id -> allTracks.any { it.id == id } }
+                ?: allTracks.first().id
+            val pos = if (lastId == repository.getLastLocalTrackId()) repository.getLastLocalPositionMs() else 0L
+            sendServiceCommand(
+                RadioPlaybackService.CMD_PLAY_LOCAL_TRACK,
+                Bundle().apply {
+                    putString(RadioPlaybackService.EXTRA_TRACK_ID, lastId)
+                    putBoolean(RadioPlaybackService.EXTRA_SHUFFLE, repository.isMusicShuffleEnabled())
+                    putLong(RadioPlaybackService.EXTRA_RESUME_MS, pos)
+                }
+            )
+        } else {
+            sendServiceCommand(RadioPlaybackService.CMD_TOGGLE_RADIO_MUSIC)
+            Toast.makeText(
+                this,
+                if (isEnglishUi()) "No offline tracks ≥ 3 min found on device" else "Chưa tìm thấy file nhạc ≥ 3 phút trong máy",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun updateModeToggleButtons(isLocal: Boolean) {
+        val miniIcon = if (isLocal) R.drawable.ic_tab_radio else R.drawable.ic_tab_music
+        val miniCd = getString(if (isLocal) R.string.cd_switch_to_radio else R.string.cd_switch_to_music)
+        listOf(binding.btnMiniToggleMode, binding.carUnifiedBar.btnCarMiniToggleMode).forEach { btn ->
+            btn.setImageResource(miniIcon)
+            btn.contentDescription = miniCd
+        }
+        val studioBtn = binding.foldableStage.btnStudioToggleMode
+        studioBtn.setText(if (isLocal) R.string.btn_studio_to_radio else R.string.btn_studio_to_music)
+        studioBtn.setIconResource(miniIcon)
+        studioBtn.contentDescription = miniCd
     }
 
     private fun applyVisualizerStyle(style: String) {
@@ -4290,6 +4358,7 @@ class MainActivity : AppCompatActivity() {
         binding.foldableStage.btnFlexPlay.setImageResource(iconRes)
 
         updateSleepTimerUi(player)
+        updateModeToggleButtons(isLocal)
         val stage = binding.foldableStage
 
         if (isLocal) {
@@ -4360,7 +4429,7 @@ class MainActivity : AppCompatActivity() {
             stage.tvStudioTitle.text = title
             stage.tvStudioSubtitle.text = sheetSub
             stage.studioSeekRow.visibility = View.VISIBLE
-            stage.btnStudioQuickRadio.text = lastLabel
+            stage.btnStudioQuickRadio.text = "91.0 HCM"
             stage.tvFlexTitle.text = title
             stage.tvFlexSubtitle.text = subText
 
