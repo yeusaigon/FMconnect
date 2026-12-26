@@ -62,6 +62,7 @@ import vn.personal.vohradio.data.LocalMusicRepository
 import vn.personal.vohradio.data.LocalTrack
 import vn.personal.vohradio.data.MorningWeatherService
 import vn.personal.vohradio.data.PodcastRepository
+import vn.personal.vohradio.data.RadioQueuePlanner
 import vn.personal.vohradio.data.RadioStation
 import vn.personal.vohradio.data.StationRepository
 import vn.personal.vohradio.data.VoiceIntentParser
@@ -449,16 +450,13 @@ class RadioPlaybackService : MediaLibraryService() {
 
         mediaLibrarySession?.setCustomLayout(buildCustomActions())
 
-        val startupId = repository.resolveStartupStationId(stations)
-        if (InternationalCatalog.isInternationalId(startupId)) {
-            val intlIdx = internationalStations.indexOfFirst { it.id == startupId }.coerceAtLeast(0)
-            lastAnnouncedStationId = internationalStations.getOrNull(intlIdx)?.id
-            player.setMediaItems(buildStationMediaItems(internationalStations), intlIdx, C.TIME_UNSET)
-        } else {
-            val initialIndex = findLastStationIndex()
-            lastAnnouncedStationId = stations.getOrNull(initialIndex)?.id
-            player.setMediaItems(buildPlayableMediaItems(), initialIndex, C.TIME_UNSET)
-        }
+        val unifiedStations = buildUnifiedRadioStations()
+        val unifiedItems = buildStationMediaItems(unifiedStations)
+        val initialIndex = RadioQueuePlanner.indexOfStation(unifiedStations, resolveLastRadioStationId())
+        lastAnnouncedStationId = unifiedStations.getOrNull(initialIndex)?.id
+        player.shuffleModeEnabled = false
+        player.repeatMode = Player.REPEAT_MODE_ALL
+        player.setMediaItems(unifiedItems, initialIndex, C.TIME_UNSET)
 
         registerNetworkCallback()
         // Restore or clean up persisted sleep timer countdown across process restarts
@@ -632,7 +630,7 @@ class RadioPlaybackService : MediaLibraryService() {
             liveBtCarConnected = true
             ensureWidgetForegroundNotification()
             VehicleReminderNotifier.checkAndNotifyDue(this)
-            val target = repository.resolveStartupStationId(stations) ?: resolveLastRadioStationId()
+            val target = resolveLastRadioStationId()
             if (target != null) switchToRadioQueue(target)
             pushWidgetUpdate()
             return super.onStartCommand(intent, flags, startId)
@@ -695,9 +693,17 @@ class RadioPlaybackService : MediaLibraryService() {
         return super.onStartCommand(intent, flags, startId)
     }
 
-    private fun announceChannel(stationId: String?) {
+    private fun announceChannel(stationId: String?, prevStationId: String? = null) {
         if (!repository.isVoiceAnnounceEnabled() || stationId == null) return
-        if (InternationalCatalog.isInternationalId(stationId) || PodcastRepository.isPodcastId(stationId)) return
+        if (PodcastRepository.isPodcastId(stationId) || isLocalMediaId(stationId)) return
+        if (InternationalCatalog.isInternationalId(stationId)) {
+            if (RadioQueuePlanner.didCrossIntoInternational(prevStationId, stationId)) {
+                val title = internationalStations.firstOrNull { it.id == stationId }?.title.orEmpty()
+                val text = if (title.isNotBlank()) "Chuyển sang đài quốc tế, $title" else "Chuyển sang đài quốc tế"
+                voicePlayer.speakDynamicText(text)
+            }
+            return
+        }
         voicePlayer.playFrequency(repository.getVoiceId(), stationId)
     }
 
@@ -777,10 +783,15 @@ class RadioPlaybackService : MediaLibraryService() {
             .build()
     }
 
+    private fun buildUnifiedRadioStations(): List<RadioStation> =
+        RadioQueuePlanner.buildUnifiedStations(stations, internationalStations)
+
+    private fun buildUnifiedRadioMediaItems(): List<MediaItem> =
+        buildStationMediaItems(buildUnifiedRadioStations())
+
     private fun resolveLastRadioStationId(): String? {
-        return repository.getLastStationId()?.takeIf { id -> stations.any { it.id == id } }
-            ?: repository.resolveStartupStationId(stations)
-            ?: stations.firstOrNull()?.id
+        val unified = buildUnifiedRadioStations()
+        return RadioQueuePlanner.resolveStartupStationId(unified, repository.getLastStationId())
     }
 
     private fun buildCustomActions(): List<CommandButton> {
@@ -804,7 +815,7 @@ class RadioPlaybackService : MediaLibraryService() {
         }
         if (isLocalQueueActive) {
             val lastId = resolveLastRadioStationId()
-            val lastStation = stations.firstOrNull { it.id == lastId }
+            val lastStation = buildUnifiedRadioStations().firstOrNull { it.id == lastId }
             val shortLabel = if (lastStation != null) "Radio ${lastStation.freq}" else "Về Radio"
             val backRadioButton = CommandButton.Builder()
                 .setDisplayName(shortLabel)
@@ -1117,9 +1128,9 @@ class RadioPlaybackService : MediaLibraryService() {
         if (isLocalQueueActive) persistCurrentLocalPosition()
         val wasLocal = isLocalQueueActive
         val wasPodcast = isPodcastQueueActive
-        val isIntl = InternationalCatalog.isInternationalId(targetStationId)
-        val targetList = if (isIntl) internationalStations else stations
-        val idx = targetList.indexOfFirst { it.id == targetStationId }
+        val prevRadioId = if (!wasLocal && !wasPodcast) player.currentMediaItem?.mediaId else null
+        val unifiedList = buildUnifiedRadioStations()
+        val idx = unifiedList.indexOfFirst { it.id == targetStationId }
         if (idx < 0) return
         switchedToOfflineDueToOutage = false
         announcedRadioBackForOutage = false
@@ -1134,15 +1145,20 @@ class RadioPlaybackService : MediaLibraryService() {
         player.shuffleModeEnabled = false
         player.repeatMode = Player.REPEAT_MODE_ALL
         val curFirstId = if (player.mediaItemCount > 0) player.getMediaItemAt(0).mediaId else null
-        val curIsIntl = InternationalCatalog.isInternationalId(curFirstId)
-        if (wasLocal || wasPodcast || player.mediaItemCount == 0 || isLocalMediaId(curFirstId) || curIsIntl != isIntl) {
-            player.setMediaItems(buildStationMediaItems(targetList), idx, C.TIME_UNSET)
+        val needsQueueRebuild = wasLocal || wasPodcast ||
+            player.mediaItemCount != unifiedList.size ||
+            isLocalMediaId(curFirstId) ||
+            isPodcastMediaId(curFirstId)
+        if (needsQueueRebuild) {
+            player.setMediaItems(buildStationMediaItems(unifiedList), idx, C.TIME_UNSET)
             lastAnnouncedStationId = targetStationId
-            if (!suppressVoiceAnnounce) announceChannel(targetStationId)
+            if (!suppressVoiceAnnounce) announceChannel(targetStationId, prevStationId = prevRadioId)
         } else {
             val sameStation = player.currentMediaItem?.mediaId == targetStationId
             player.seekToDefaultPosition(idx)
-            if (sameStation && allowAnnounceSame && !suppressVoiceAnnounce) announceChannel(targetStationId)
+            if (sameStation && allowAnnounceSame && !suppressVoiceAnnounce) {
+                announceChannel(targetStationId, prevStationId = prevRadioId)
+            }
         }
         player.prepare()
         player.play()
@@ -1168,8 +1184,7 @@ class RadioPlaybackService : MediaLibraryService() {
     }
 
     private fun findLastStationIndex(): Int {
-        val resolvedId = repository.resolveStartupStationId(stations) ?: return 0
-        return stations.indexOfFirst { it.id == resolvedId }.coerceAtLeast(0)
+        return RadioQueuePlanner.indexOfStation(buildUnifiedRadioStations(), resolveLastRadioStationId())
     }
 
     private fun buildPlayableMediaItems(filterCategory: String? = null): List<MediaItem> {
@@ -1276,10 +1291,12 @@ class RadioPlaybackService : MediaLibraryService() {
         ArtworkGenerator.clearCache()
         stations = repository.loadConfig().stations
         player.setAudioAttributes(buildAudioAttributes(), true)
-        if (!wasLocal && !isPodcastQueueActive && !InternationalCatalog.isInternationalId(currentId)) {
-            val items = buildPlayableMediaItems()
+        if (!wasLocal && !isPodcastQueueActive) {
+            val items = buildUnifiedRadioMediaItems()
             val idx = items.indexOfFirst { it.mediaId == currentId }.coerceAtLeast(0)
             lastAnnouncedStationId = items.getOrNull(idx)?.mediaId
+            player.shuffleModeEnabled = false
+            player.repeatMode = Player.REPEAT_MODE_ALL
             player.setMediaItems(items, idx, C.TIME_UNSET)
             if (wasPlaying) {
                 player.prepare()
@@ -1310,7 +1327,7 @@ class RadioPlaybackService : MediaLibraryService() {
             if (wasLocal && isLocalQueueActive && pendingAutoReturnRadio &&
                 reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && hasActiveInternet()
             ) {
-                val targetId = repository.resolveStartupStationId(stations) ?: stations.firstOrNull()?.id
+                val targetId = resolveLastRadioStationId()
                 if (targetId != null) {
                     mainHandler.post { switchToRadioQueue(targetId) }
                     return
@@ -1325,12 +1342,11 @@ class RadioPlaybackService : MediaLibraryService() {
                 pushWidgetUpdate()
                 return
             }
-            if (!InternationalCatalog.isInternationalId(newId)) {
-                repository.setLastStationId(newId)
-            }
-            if (userWantsPlayback && newId != lastAnnouncedStationId) {
+            val prevStationId = lastAnnouncedStationId
+            repository.setLastStationId(newId)
+            if (userWantsPlayback && newId != prevStationId) {
                 lastAnnouncedStationId = newId
-                announceChannel(newId)
+                announceChannel(newId, prevStationId = prevStationId)
             } else {
                 lastAnnouncedStationId = newId
             }
@@ -2055,18 +2071,20 @@ class RadioPlaybackService : MediaLibraryService() {
                         )
                     }
                 }
-                val isIntl = InternationalCatalog.isInternationalId(targetId)
-                val allItems = if (isIntl) buildStationMediaItems(internationalStations) else buildPlayableMediaItems()
+                val allItems = buildUnifiedRadioMediaItems()
                 val idx = allItems.indexOfFirst { it.mediaId == targetId }.let {
-                    if (it >= 0) it else if (isIntl) 0 else findLastStationIndex()
+                    if (it >= 0) it else findLastStationIndex()
                 }
                 isLocalQueueActive = false
                 isPodcastQueueActive = false
                 userWantsPlayback = true
+                player.shuffleModeEnabled = false
+                player.repeatMode = Player.REPEAT_MODE_ALL
                 val resolvedId = allItems.getOrNull(idx)?.mediaId
-                if (resolvedId != null && resolvedId != lastAnnouncedStationId) {
+                val prevId = lastAnnouncedStationId
+                if (resolvedId != null && resolvedId != prevId) {
                     lastAnnouncedStationId = resolvedId
-                    mainHandler.post { announceChannel(resolvedId) }
+                    mainHandler.post { announceChannel(resolvedId, prevStationId = prevId) }
                 }
                 mainHandler.post { updateCustomActions() }
                 return Futures.immediateFuture(
@@ -2117,27 +2135,20 @@ class RadioPlaybackService : MediaLibraryService() {
                     )
                 }
             }
-            if (InternationalCatalog.isInternationalId(requestedId)) {
-                val intlItems = buildStationMediaItems(internationalStations)
-                val idx = intlItems.indexOfFirst { it.mediaId == requestedId }.coerceAtLeast(0)
-                isLocalQueueActive = false
-                isPodcastQueueActive = false
-                userWantsPlayback = true
-                return Futures.immediateFuture(
-                    MediaSession.MediaItemsWithStartPosition(intlItems, idx, C.TIME_UNSET)
-                )
-            }
-            val allItems = buildPlayableMediaItems()
+            val allItems = buildUnifiedRadioMediaItems()
             val resolvedIndex = allItems.indexOfFirst { it.mediaId == requestedId }.let {
                 if (it >= 0) it else findLastStationIndex()
             }
             isLocalQueueActive = false
             isPodcastQueueActive = false
             userWantsPlayback = true
+            player.shuffleModeEnabled = false
+            player.repeatMode = Player.REPEAT_MODE_ALL
             val resolvedId = allItems.getOrNull(resolvedIndex)?.mediaId
-            if (resolvedId != null && resolvedId != lastAnnouncedStationId) {
+            val prevId = lastAnnouncedStationId
+            if (resolvedId != null && resolvedId != prevId) {
                 lastAnnouncedStationId = resolvedId
-                mainHandler.post { announceChannel(resolvedId) }
+                mainHandler.post { announceChannel(resolvedId, prevStationId = prevId) }
             }
             return Futures.immediateFuture(
                 MediaSession.MediaItemsWithStartPosition(allItems, resolvedIndex, C.TIME_UNSET)
@@ -2148,11 +2159,13 @@ class RadioPlaybackService : MediaLibraryService() {
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            val allItems = buildPlayableMediaItems()
+            val allItems = buildUnifiedRadioMediaItems()
             val autoPlay = repository.isAutoPlayEnabled()
             isLocalQueueActive = false
             isPodcastQueueActive = false
             userWantsPlayback = autoPlay
+            player.shuffleModeEnabled = false
+            player.repeatMode = Player.REPEAT_MODE_ALL
             return Futures.immediateFuture(
                 MediaSession.MediaItemsWithStartPosition(allItems, findLastStationIndex(), C.TIME_UNSET)
             )

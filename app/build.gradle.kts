@@ -24,8 +24,8 @@ android {
         applicationId = "vn.personal.vohradio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "35.0"
+        versionCode = 36
+        versionName = "36.0"
         val buildDateStr = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
         }.format(Date())

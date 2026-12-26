@@ -1,5 +1,11 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v36.0` (`Build 36` · 2026-12-26)
+- **Vòng chuyển đài liên tục Việt Nam ↔ Quốc tế 24/7 (`RadioQueuePlanner` & `RadioPlaybackService`):**
+  - Hợp nhất danh sách phát Radio (`6 đài Việt Nam → 6 đài Quốc tế 24/7 → quay lại Việt Nam`) ở chế độ `REPEAT_MODE_ALL`: bấm Next/Prev trên app, vuốt bìa Player, Widget hoặc phím vô-lăng đi hết 6 đài VN sẽ tự động chuyển tiếp sang đài Quốc tế và vòng lại đài VN mà không cần thoát ra chọn tay.
+  - Tự động đọc thông báo ngắn bằng giọng nói khi bước từ đài VN sang Quốc tế (và đọc lại tên tần số chuẩn studio khi quay về đài VN); ghi nhớ chính xác đài nghe gần nhất (kể cả đài Quốc tế) khi chuyển sang Nhạc Offline hoặc mở lại app.
+  - Giữ **Nhạc Offline** tách biệt khỏi vòng Next đài để khi lướt kênh không bị trôi nhầm vào hàng trăm bài hát (chuyển nhanh qua *Tab Music*, nút *Nhạc máy* trên Android Auto, *Bấm 3 lần Play/Pause* trên vô-lăng/tai nghe, hoặc *Tự động khi mất mạng*).
+
 ## `v35.0` (`Build 35` · 2026-12-26)
 - **Tinh giản chuyên sâu tập trung Nghe Đài, Podcast, Nhạc Offline & Tiện ích thiết yếu:**
   - **Loại bỏ 3 nhóm tính năng dư thừa để app gọn nhẹ & nhanh hơn:** Gỡ bỏ hoàn toàn *Đồng hồ & Cảnh báo Tốc độ GPS / Cao tốc OSM*, *Chế độ Im lặng để ngủ (Không làm phiền)*, *Giờ cao điểm tự ưu tiên 91.0 HCM*, và *Thư giãn buổi tối (21:00–05:00)*. Toàn bộ các tiện ích cốt lõi (Nhắc hạn Đăng kiểm/Bảo hiểm/Nhớt, Cứu hộ Offline & Tọa độ GPS, Maps Về Nhà/Đi Làm, Thời tiết sáng, Giảm chói đêm, Hẹn giờ tắt) tiếp tục hoạt động trọn vẹn.

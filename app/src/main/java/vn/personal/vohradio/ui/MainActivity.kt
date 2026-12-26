@@ -4299,9 +4299,10 @@ class MainActivity : AppCompatActivity() {
             binding.btnSheetSeekBack15.visibility = View.GONE
             binding.btnSheetPodcastSpeed.visibility = View.GONE
             binding.btnSheetSeekFwd30.visibility = View.GONE
-            val lastRadioId = repository.getLastStationId()?.takeIf { id -> allStations.any { it.id == id } }
+            val allLiveRadio = allStations + InternationalCatalog.stations
+            val lastRadioId = repository.getLastStationId()?.takeIf { id -> allLiveRadio.any { it.id == id } }
                 ?: repository.resolveStartupStationId(allStations)
-            val lastRadio = allStations.firstOrNull { it.id == lastRadioId }
+            val lastRadio = allLiveRadio.firstOrNull { it.id == lastRadioId }
             val lastLabel = if (lastRadio != null) {
                 getString(R.string.sheet_back_radio, lastRadio.freq)
             } else {
@@ -4467,9 +4468,10 @@ class MainActivity : AppCompatActivity() {
             } else currentSheetBaseSub
             binding.tvSheetSub.text = podSheetSub
 
-            val lastRadioId = repository.getLastStationId()?.takeIf { id -> allStations.any { it.id == id } }
+            val allLiveRadio = allStations + InternationalCatalog.stations
+            val lastRadioId = repository.getLastStationId()?.takeIf { id -> allLiveRadio.any { it.id == id } }
                 ?: repository.resolveStartupStationId(allStations)
-            val lastRadio = allStations.firstOrNull { it.id == lastRadioId }
+            val lastRadio = allLiveRadio.firstOrNull { it.id == lastRadioId }
             styleStudioBadgeDefault(stage.tvStudioLiveBadge)
             stage.tvStudioLiveBadge.text = "PODCAST · ${formatSpeedLabel(repository.getPodcastSpeed())}"
             stage.tvStudioTitle.text = title
