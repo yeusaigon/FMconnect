@@ -87,32 +87,4 @@ class DriverToolsTest {
         assertTrue(report.spokenVi.contains("TP.HCM"))
         assertTrue(report.spokenVi.contains("70 phần trăm"))
     }
-
-    @Test
-    fun roadSpeedEstimator_prefersExplicitMaxspeedAndFlagsClassDefaults() {
-        val explicitJson = """
-            {
-              "elements": [
-                { "tags": { "highway": "primary", "name": "QL1A" } },
-                { "tags": { "highway": "trunk", "maxspeed": "80;60", "name": "Xa lo Ha Noi" } }
-              ]
-            }
-        """.trimIndent()
-        val est1 = RoadSpeedEstimator.parseOverpassResponse(explicitJson)
-        assertNotNull(est1)
-        assertEquals(80, est1!!.limitKmh)
-        assertFalse(est1.isEstimatedByClass)
-
-        val fallbackJson = """
-            {
-              "elements": [
-                { "tags": { "highway": "motorway", "name": "Cao toc Long Thanh" } }
-              ]
-            }
-        """.trimIndent()
-        val est2 = RoadSpeedEstimator.parseOverpassResponse(fallbackJson)
-        assertNotNull(est2)
-        assertEquals(100, est2!!.limitKmh)
-        assertTrue(est2.isEstimatedByClass)
-    }
 }

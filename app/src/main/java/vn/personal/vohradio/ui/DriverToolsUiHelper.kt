@@ -86,48 +86,6 @@ object DriverToolsUiHelper {
         }
     }
 
-    fun makeQuietIconButton(
-        context: Context,
-        active: Boolean,
-        english: Boolean,
-        sizeDp: Int = 32,
-        onToggle: () -> Unit
-    ): ImageButton {
-        val explain = if (english) {
-            "Quiet Sleep: 50% volume, EQ Night, mute voice prompts & warm screen dim"
-        } else {
-            "Im lặng để ngủ: Hạ 50% âm lượng, bật EQ đêm, tắt giọng đọc & dịu mắt"
-        }
-        return ImageButton(context).apply {
-            val px = dp(context, sizeDp)
-            layoutParams = LinearLayout.LayoutParams(px, px)
-            setImageResource(R.drawable.ic_quiet_moon)
-            val pad = dp(context, if (sizeDp <= 32) 7 else 8)
-            setPadding(pad, pad, pad, pad)
-            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            contentDescription = explain
-            TooltipCompat.setTooltipText(this, explain)
-            styleQuietIconButton(context, this, active, sizeDp)
-            setOnClickListener { onToggle() }
-            setOnLongClickListener {
-                Toast.makeText(context, explain, Toast.LENGTH_LONG).show()
-                true
-            }
-        }
-    }
-
-    fun styleQuietIconButton(context: Context, btn: ImageButton, active: Boolean, sizeDp: Int = 32) {
-        val bgHex = if (active) "#4C1D95" else "#1E293B"
-        val strokeHex = if (active) "#C084FC" else "#475569"
-        val tintHex = if (active) "#F3E8FF" else "#CBD5E1"
-        btn.background = GradientDrawable().apply {
-            setColor(Color.parseColor(bgHex))
-            setStroke(dp(context, 1), Color.parseColor(strokeHex))
-            cornerRadius = dp(context, sizeDp).toFloat()
-        }
-        btn.setColorFilter(Color.parseColor(tintHex))
-    }
-
     fun makeActionPill(
         context: Context,
         label: String,
@@ -685,23 +643,6 @@ object DriverToolsUiHelper {
         }
         root.addView(swWeather)
 
-        val swAutoOsm = MaterialSwitch(context).apply {
-            text = if (english) "Auto road speed limit (OSM estimate)" else "Tự dò tốc độ đoạn đường (OpenStreetMap)"
-            isChecked = toolsRepo.isSpeedAutoOsmEnabled()
-            setPadding(0, dp(context, 8), 0, dp(context, 2))
-        }
-        root.addView(swAutoOsm)
-        root.addView(TextView(context).apply {
-            text = if (english) {
-                "Note: Free OSM coverage in Vietnam is partial (<20% explicit signs). Estimated limits show ~ and you must obey actual road signs."
-            } else {
-                "Lưu ý: Dữ liệu tốc độ OSM miễn phí ở Việt Nam mới phủ ~<20% biển báo thực tế. Số ước lượng luôn kèm dấu ~ — hãy luôn tuân thủ biển báo trên đường."
-            }
-            textSize = 11f
-            setTextColor(Color.parseColor("#FBBF24"))
-            setPadding(0, 0, 0, dp(context, 10))
-        })
-
         val previewTv = TextView(context).apply {
             text = toolsRepo.getCachedWeatherSpeech().ifBlank {
                 if (english) "Uses free Open-Meteo (no API key). Cached 3 hours." else "Dùng nguồn Open-Meteo miễn phí (không cần khóa API, lưu đệm 3 giờ)."
@@ -763,13 +704,12 @@ object DriverToolsUiHelper {
         root.addView(btnTestWeather)
 
         MaterialAlertDialogBuilder(context)
-            .setTitle(if (english) "Morning Weather & Auto Speed" else "Thời tiết sáng & Tốc độ OSM")
+            .setTitle(if (english) "Morning Weather" else "Thời tiết buổi sáng")
             .setView(scroll)
             .setNegativeButton(if (english) "Cancel" else "Hủy", null)
             .setPositiveButton(if (english) "Save" else "Lưu") { _, _ ->
                 toolsRepo.setWeatherGreetingEnabled(swWeather.isChecked)
                 toolsRepo.setWeatherCityKey(chosenCityKey)
-                toolsRepo.setSpeedAutoOsmEnabled(swAutoOsm.isChecked)
                 onSaved()
             }
             .show()

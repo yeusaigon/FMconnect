@@ -2,7 +2,7 @@ package vn.personal.vohradio.data
 
 enum class ScenarioCategory(val labelVi: String, val labelEn: String) {
     NETWORK("Mạng & Hầm", "Network & Tunnels"),
-    SPEED_HIGHWAY("Tốc độ & Cao tốc", "Speed & Highway"),
+    DRIVE_SAFETY("Lái xe & Tiện ích", "Driving & Safety"),
     NIGHT_EYECARE("Ban đêm & Ánh sáng", "Night & Eye Care"),
     CALENDAR_ROUTINE("Lịch & Giờ giấc", "Calendar & Routines"),
     AUTO_SCREEN("Đầu xe & Màn hình", "Car Auto & Screens"),
@@ -16,13 +16,11 @@ enum class ScenarioCategory(val labelVi: String, val labelEn: String) {
 enum class ScenarioAction {
     NONE,
     OPEN_MUSIC_PERMISSION,
-    OPEN_GPS_SETTINGS,
     OPEN_BLUETOOTH_SETTINGS,
     OPEN_PODCAST_SETTINGS,
     OPEN_THEME_SETTINGS,
     OPEN_VOICE_SETTINGS,
     OPEN_PLAYBACK_SETTINGS,
-    SWITCH_TO_910,
     SWITCH_TO_MUSIC,
     SWITCH_TO_RADIO,
     TRIGGER_RECONNECT,
@@ -93,20 +91,11 @@ data class LiveScenarioContext(
     val offlineSeconds: Int = 0,
     val phantomNetworkSeconds: Int = 0,
     val streamErrorCount: Int = 0,
-    val speedKmh: Int = 0,
-    val speedLimitKmh: Int = 80,
-    val isOverSpeedLimit: Boolean = false,
-    val isHighway: Boolean = false,
-    val recentPeakSpeedKmh: Int = 0,
-    val recentSpeedDropKmh: Int = 0,
-    val slowTrafficSustained: Boolean = false,
     val continuousDriveMinutes: Int = 0,
     val restLimitMinutes: Int = 120,
     val isDarkAmbient: Boolean = false,
     val isNightDimEnabled: Boolean = false,
     val hourOfDay: Int = 12,
-    val isRushHourNow: Boolean = false,
-    val rushHour910AutoEnabled: Boolean = false,
     val isTetWindow: Boolean = false,
     val isNewYearsEve: Boolean = false,
     val isTetFirst3Days: Boolean = false,
@@ -120,13 +109,9 @@ data class LiveScenarioContext(
     val hasRealBattery: Boolean = true,
     val isCharging: Boolean = false,
     val sensorVehicleMoving: Boolean = false,
-    val harshBrakingRecent: Boolean = false,
     val appUptimeSeconds: Long = 30L,
     val hasMusicPermission: Boolean = true,
     val localTracksCount: Int = 10,
-    val hasLocationPermission: Boolean = true,
-    val speedHudEnabled: Boolean = false,
-    val highwayBoostEnabled: Boolean = true,
     val isEqManualOff: Boolean = true,
     val offlineFallbackEnabled: Boolean = true,
     val switchedToOfflineByRescue: Boolean = false,
@@ -216,56 +201,56 @@ object SmartScenarioEngine {
             ScenarioAction.NONE, null, null, 40, 30 * MIN,
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_ALL),
 
-        // 2. SPEED & HIGHWAY (S011 - S020)
-        SmartScenario("S011", ScenarioCategory.SPEED_HIGHWAY, "Cảnh báo vượt ngưỡng tốc độ GPS", "GPS Speed Limit Exceeded",
-            "Tốc độ GPS thực đang vượt ngưỡng cài đặt — chú ý giữ tốc độ an toàn!",
-            "Verified GPS speed exceeded your configured limit — drive safely!",
-            ScenarioAction.NONE, null, null, 99, 2 * MIN,
-            ScenarioTriggerKind.LIVE_CONTEXT, SmartScenario.MODE_PHONE_AND_HEAD_UNIT, allowWhileMoving = true),
-        SmartScenario("S012", ScenarioCategory.SPEED_HIGHWAY, "Chế độ Cao tốc (≥ 75 km/h)", "Highway Mode Active (>= 75 km/h)",
-            "Tốc độ cao tốc ổn định — tự tăng độ rõ giọng nói để át tiếng ồn gió/lốp.",
-            "Sustained highway speed — boosting vocal clarity over cabin road noise.",
-            ScenarioAction.NONE, null, null, 80, 60 * MIN,
-            ScenarioTriggerKind.LIVE_CONTEXT, SmartScenario.MODE_PHONE_AND_HEAD_UNIT, allowWhileMoving = true),
-        SmartScenario("S013", ScenarioCategory.SPEED_HIGHWAY, "Nhắc nghỉ lái đường dài", "Long-Drive Rest Reminder",
+        // 2. DRIVING & SAFETY (S011 - S020)
+        SmartScenario("S011", ScenarioCategory.DRIVE_SAFETY, "Sổ nhắc hạn Đăng kiểm & Bảo hiểm", "Vehicle Inspection & Insurance Tracker",
+            "Theo dõi hạn đăng kiểm, bảo hiểm TNDS và thay nhớt hoàn toàn offline.",
+            "Track inspection, insurance and oil service reminders 100% offline.",
+            ScenarioAction.NONE, null, null, 30, DAY,
+            ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_PHONE_AND_HEAD_UNIT),
+        SmartScenario("S012", ScenarioCategory.DRIVE_SAFETY, "Cứu hộ & Gọi khẩn cấp 1 chạm", "1-Tap Offline Emergency Hotlines",
+            "Lưu sẵn đầu số 113/114/115, Cục CSGT, VETC/ePass cùng số Garage và Bảo hiểm riêng.",
+            "Instant dial 113/114/115, Traffic Police, VETC/ePass plus personal garage contacts.",
+            ScenarioAction.NONE, null, null, 32, DAY,
+            ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_PHONE_AND_HEAD_UNIT),
+        SmartScenario("S013", ScenarioCategory.DRIVE_SAFETY, "Nhắc nghỉ lái đường dài", "Long-Drive Rest Reminder",
             "Đã lái xe liên tục chạm mốc nghỉ ngơi — hãy tìm trạm dừng thư giãn nhé!",
             "Continuous driving reached your rest interval — pull over for a short break!",
             ScenarioAction.NONE, null, null, 95, 30 * MIN,
             ScenarioTriggerKind.LIVE_CONTEXT, SmartScenario.MODE_PHONE_AND_HEAD_UNIT, allowWhileMoving = true),
-        SmartScenario("S014", ScenarioCategory.SPEED_HIGHWAY, "Bật GPS HUD nhưng thiếu quyền Vị trí", "Speed HUD Needs Location Permission",
-            "Bạn đang bật đồng hồ tốc độ nhưng chưa cấp quyền Vị trí chính xác.",
-            "Speed HUD is enabled without Location permission. Grant to measure speed.",
-            ScenarioAction.OPEN_GPS_SETTINGS, "Cấp quyền", "Grant", 70, DAY,
-            ScenarioTriggerKind.LIVE_CONTEXT, SmartScenario.MODE_PHONE_AND_HEAD_UNIT, allowWhileMoving = false),
-        SmartScenario("S015", ScenarioCategory.SPEED_HIGHWAY, "Xe đang dừng an toàn (0 km/h)", "Vehicle Stationary (0 km/h)",
-            "Xe đang dừng — cho phép thao tác tìm kiếm và quản lý nguồn Podcast đầy đủ.",
-            "Vehicle stopped — full settings search and podcast management available.",
-            ScenarioAction.NONE, null, null, 20, HOUR,
+        SmartScenario("S014", ScenarioCategory.DRIVE_SAFETY, "Gửi SMS tọa độ GPS khi cần cứu hộ", "Offline GPS Rescue Coordinates",
+            "Sao chép hoặc mở SMS gắn sẵn vĩ độ/kinh độ chính xác khi xe gặp sự cố.",
+            "Copy or compose SMS with exact GPS latitude/longitude for roadside rescue.",
+            ScenarioAction.NONE, null, null, 28, DAY,
+            ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_PHONE_AND_HEAD_UNIT),
+        SmartScenario("S015", ScenarioCategory.DRIVE_SAFETY, "Mở nhanh Maps Về Nhà / Đi Làm", "1-Tap Home & Work Maps Navigation",
+            "Gắn nút dẫn đường 1 chạm ngay trên thanh lái xe không cần gõ địa chỉ lại.",
+            "Pin 1-tap Home and Work Google Maps shortcuts right on your driver dock.",
+            ScenarioAction.NONE, null, null, 25, DAY,
+            ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_PHONE_AND_HEAD_UNIT),
+        SmartScenario("S016", ScenarioCategory.DRIVE_SAFETY, "Chuyển nhanh Giao thông 91.0 & 99.9", "Instant 91.0 <-> 99.9 Traffic Toggle",
+            "Bấm nút chuyển nhanh trên trình phát để nghe tin giao thông đô thị bất kỳ lúc nào.",
+            "Use the quick player pill anytime to toggle between Traffic 91.0 and 99.9.",
+            ScenarioAction.NONE, null, null, 24, DAY,
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_ALL),
-        SmartScenario("S016", ScenarioCategory.SPEED_HIGHWAY, "Di chuyển chậm nội đô giờ cao điểm", "Slow Rush-Hour Urban Traffic",
-            "Đang di chuyển chậm kéo dài — chuyển nhanh VOV Giao thông 91.0 để xem kẹt xe?",
-            "Sustained slow urban traffic — switch to 91.0 Traffic Radio for road updates?",
-            ScenarioAction.SWITCH_TO_910, "Mở 91.0", "Open 91.0", 81, 4 * HOUR,
-            ScenarioTriggerKind.LIVE_CONTEXT, SmartScenario.MODE_PHONE_AND_HEAD_UNIT, allowWhileMoving = true),
-        SmartScenario("S017", ScenarioCategory.SPEED_HIGHWAY, "Phát hiện phanh gấp ở tốc độ cao", "Hard Braking Verified (GPS + IMU)",
-            "Ghi nhận giảm tốc gấp — chú ý giữ khoảng cách an toàn với xe trước!",
-            "Hard deceleration verified by GPS & sensors — keep safe following distance!",
-            ScenarioAction.NONE, null, null, 94, 10 * MIN,
-            ScenarioTriggerKind.LIVE_CONTEXT, SmartScenario.MODE_PHONE_AND_HEAD_UNIT, allowWhileMoving = true),
-        SmartScenario("S018", ScenarioCategory.SPEED_HIGHWAY, "Lọc nhiễu tín hiệu GPS trong hầm/nhà", "Indoor & Tunnel GPS Noise Filtered",
-            "Tự động bỏ qua các xung nhảy tốc độ GPS ảo khi mất vệ tinh hoặc ở trong nhà.",
-            "Automatically rejects multipath GPS speed spikes indoors or inside tunnels.",
-            ScenarioAction.NONE, null, null, 30, HOUR,
+        SmartScenario("S017", ScenarioCategory.DRIVE_SAFETY, "Lọc rung lắc xe bằng cảm biến", "Hardware Sensor Motion Filtering",
+            "Phân biệt trạng thái đầu xe ô tô thật với cầm điện thoại xoay trên tay.",
+            "Distinguishes genuine car head-unit motion from handheld phone rotation.",
+            ScenarioAction.NONE, null, null, 22, DAY,
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_ALL),
-        SmartScenario("S019", ScenarioCategory.SPEED_HIGHWAY, "Giảm tốc rời cao tốc vào nội đô", "Exited Highway Speed",
-            "Tốc độ đã hạ ổn định dưới 55 km/h — khôi phục EQ âm thanh tiêu chuẩn.",
-            "Speed settled below 55 km/h — restored standard audio EQ profile.",
-            ScenarioAction.NONE, null, null, 25, HOUR,
-            ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_ALL),
-        SmartScenario("S020", ScenarioCategory.SPEED_HIGHWAY, "Đặt lại đồng hồ quãng đường chuyến", "Trip Odometer Reset",
-            "Nhấn giữ chip tốc độ GPS ở góc trên bất kỳ lúc nào để đặt lại số km về 0.0.",
-            "Long-press the GPS speed pill anytime to reset trip distance to 0.0 km.",
-            ScenarioAction.NONE, null, null, 15, DAY,
+        SmartScenario("S018", ScenarioCategory.DRIVE_SAFETY, "Bố cục không cần cuộn khi lái xe", "Zero-Scroll Car Head-Unit Cockpit",
+            "Hiển thị đủ 18 kênh Radio & Podcast trên một màn hình ngang đầu xe.",
+            "Displays all 18 Radio & Podcast channels cleanly on landscape head-units.",
+            ScenarioAction.NONE, null, null, 26, DAY,
+            ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_HEAD_UNIT_ONLY),
+        SmartScenario("S019", ScenarioCategory.DRIVE_SAFETY, "Phân biệt Đầu Android & Tablet", "Car Stereo vs Tablet Detection",
+            "Tự động tránh chèn 2 thanh bên trên đầu Android ô tô mọi kích cỡ & chia đôi.",
+            "Prevents double side rails on compact, wide or split-screen car head-units.",
+            ScenarioAction.NONE, null, null, 24, DAY,
+            ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_PHONE_AND_HEAD_UNIT),
+        SmartScenario("S020", ScenarioCategory.DRIVE_SAFETY, "Thời tiết buổi sáng tích hợp", "Open-Meteo Morning Weather Briefing",
+            "Tự lấy dự báo Open-Meteo miễn phí đọc nối tiếp lời chào buổi sáng đầu ngày.",
+            "Appends free Open-Meteo weather updates cleanly to your morning greeting.",
+            ScenarioAction.NONE, null, null, 20, DAY,
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_PHONE_AND_HEAD_UNIT),
 
         // 3. NIGHT & EYE CARE (S021 - S030)
@@ -284,9 +269,9 @@ object SmartScenarioEngine {
             "Driving during late-night fatigue hours — pull over immediately if drowsy!",
             ScenarioAction.NONE, null, null, 92, 3 * HOUR,
             ScenarioTriggerKind.LIVE_CONTEXT, SmartScenario.MODE_PHONE_AND_HEAD_UNIT, allowWhileMoving = true),
-        SmartScenario("S024", ScenarioCategory.NIGHT_EYECARE, "Khung giờ thư giãn sau 21h tối", "Evening Relax Routine (After 21:00)",
-            "Tự động mở kênh Jazz / Acoustic êm dịu khi khởi động buổi tối (nếu bật).",
-            "Automatically starts soothing Jazz or Acoustic stations on evening drives.",
+        SmartScenario("S024", ScenarioCategory.NIGHT_EYECARE, "Tùy chọn nền tối OLED sâu", "Deep OLED Dark Mode Support",
+            "Nền đen sâu giảm lóa kính lái khi chạy đường trường không đèn đường.",
+            "Pure OLED dark palette reduces cabin glare on unlit rural highways.",
             ScenarioAction.NONE, null, null, 35, 12 * HOUR,
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_ALL),
         SmartScenario("S025", ScenarioCategory.NIGHT_EYECARE, "Tự nhả lớp chống chói khi ra nắng", "Daylight Brightness Restored",
@@ -321,11 +306,11 @@ object SmartScenarioEngine {
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_PHONE_AND_HEAD_UNIT),
 
         // 4. CALENDAR & ROUTINES (S031 - S040)
-        SmartScenario("S031", ScenarioCategory.CALENDAR_ROUTINE, "Giờ cao điểm trên đầu xe — mở nhanh 91.0?", "Rush Hour on Head-Unit — Open 91.0?",
-            "Đang giờ cao điểm (T2–T6) — chạm chuyển sang VOV Giao thông 91.0 trước khi lăn bánh?",
-            "Weekday rush hour — tap to switch to 91.0 Traffic Radio before pulling out?",
-            ScenarioAction.SWITCH_TO_910, "Nghe 91.0", "Listen 91.0", 78, 6 * HOUR,
-            ScenarioTriggerKind.LIVE_CONTEXT, SmartScenario.MODE_HEAD_UNIT_ONLY, allowWhileMoving = false),
+        SmartScenario("S031", ScenarioCategory.CALENDAR_ROUTINE, "Nhớ đài yêu thích khi khởi động", "Default Station Resume",
+            "Mở lại đúng đài cuối cùng bạn vừa nghe hoặc phát thẳng đài mặc định bạn chọn.",
+            "Resumes your last played channel or jumps straight to your chosen default station.",
+            ScenarioAction.NONE, null, null, 30, DAY,
+            ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_ALL),
         SmartScenario("S032", ScenarioCategory.CALENDAR_ROUTINE, "Chúc mừng Năm mới Xuân Bính Ngọ / Đinh Mùi", "Happy Lunar New Year",
             "Chúc bạn và gia đình vạn dặm bình an, thượng lộ bình an trên mọi hành trình đầu xuân!",
             "Wishing you and your family safe, joyful journeys this Lunar New Year!",
@@ -341,9 +326,9 @@ object SmartScenarioEngine {
             "Lunar New Year's Eve — drive safely home to celebrate with loved ones!",
             ScenarioAction.NONE, null, null, 83, DAY,
             ScenarioTriggerKind.LIVE_CONTEXT, SmartScenario.MODE_PHONE_AND_HEAD_UNIT, allowWhileMoving = false),
-        SmartScenario("S035", ScenarioCategory.CALENDAR_ROUTINE, "Cuối tuần T7/CN tạm nghỉ chuyển 91.0", "Weekend Rush-Hour Auto-Switch Paused",
-            "Thứ Bảy và Chủ Nhật tự tắt ưu tiên 91.0 giờ cao điểm để bạn nghe nhạc thư giãn.",
-            "Automatically pauses weekday 91.0 rush-hour redirect on Saturdays and Sundays.",
+        SmartScenario("S035", ScenarioCategory.CALENDAR_ROUTINE, "Hỗ trợ chọn thủ công Đầu xe / Tablet", "Manual Head-Unit vs Tablet Profile",
+            "Cho phép chọn cứng Đầu Android xe trong Cài đặt khi đầu xe có tỷ lệ màn hình lạ.",
+            "Lets drivers lock Car Head-Unit layout manually on custom-aspect car stereos.",
             ScenarioAction.NONE, null, null, 15, DAY,
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_ALL),
         SmartScenario("S036", ScenarioCategory.CALENDAR_ROUTINE, "Lời chào đầu ngày theo lịch Âm Dương", "Solar & Lunar Morning Briefing",
@@ -695,8 +680,6 @@ object SmartScenarioEngine {
      * 1. Zero [ScenarioTriggerKind.SILENT_PROTECTION] or [ScenarioTriggerKind.DISCRETE_EVENT] leaks.
      * 2. Zero cross-mode mismatches (e.g. no Bluetooth car-pair prompt on head-units, no phone UI banners on Auto Wi-Fi,
      *    no head-unit dock tips on rotated phones/foldables/tablets, no Auto Wi-Fi mistaken for captive or home Wi-Fi).
-     * 3. Dual-sensor physics verification for harsh braking (S017): sustained IMU deceleration with stable orientation
-     *    PLUS real GPS speed drop (>= 15 km/h from >= 35 km/h).
      */
     fun evaluateLiveContext(
         ctx: LiveScenarioContext,
@@ -704,26 +687,9 @@ object SmartScenarioEngine {
     ): SmartScenario? {
         val triggeredIds = mutableListOf<String>()
         val anyAudioPlaying = ctx.isPlayingRadio || ctx.isPlayingLocalMusic || ctx.isPlayingPodcast
-        val gpsRoadActive = ctx.hasLocationPermission && ctx.speedHudEnabled &&
-            (ctx.speedKmh >= 10 || (ctx.slowTrafficSustained && ctx.speedKmh in 5..22))
-        val gpsCruising = ctx.hasLocationPermission && ctx.speedHudEnabled && ctx.speedKmh >= 18
-        // Only a true Direct Head-Unit may infer motion from chassis vibration when GPS is off;
-        // rotated phones, foldables, and tablets (STANDALONE_PHONE) strictly require GPS confirmation!
-        val inVehicleMoving = gpsRoadActive ||
-            (ctx.deviceMode == DeviceRunMode.DIRECT_HEAD_UNIT && ctx.sensorVehicleMoving)
+        val inVehicleMoving = ctx.deviceMode == DeviceRunMode.DIRECT_HEAD_UNIT && ctx.sensorVehicleMoving
 
         // --- A. CRITICAL SAFETY & HARDWARE ALERTS ---
-        // S011: Verified GPS speed over limit (suppressed on phone screen when projecting Android Auto)
-        if (ctx.deviceMode != DeviceRunMode.ANDROID_AUTO_PROJECTION &&
-            ctx.speedHudEnabled &&
-            ctx.hasLocationPermission &&
-            ctx.isOverSpeedLimit &&
-            ctx.speedLimitKmh > 0 &&
-            ctx.speedKmh > ctx.speedLimitKmh
-        ) {
-            triggeredIds.add("S011")
-        }
-
         // S083: Real phone battery thermal overheat >= 45°C (never on 12V battery-less car head-units!)
         if (ctx.deviceMode != DeviceRunMode.DIRECT_HEAD_UNIT &&
             ctx.hasRealBattery &&
@@ -732,35 +698,21 @@ object SmartScenarioEngine {
             triggeredIds.add("S083")
         }
 
-        // S017: Harsh braking — requires BOTH sustained IMU braking (orientation-locked) AND real GPS speed drop!
-        val harshBrakePhysicsVerified = ctx.deviceMode != DeviceRunMode.ANDROID_AUTO_PROJECTION &&
-            ctx.harshBrakingRecent &&
-            ctx.hasLocationPermission &&
-            ctx.speedHudEnabled &&
-            ctx.recentPeakSpeedKmh >= 35 &&
-            ctx.recentSpeedDropKmh >= 15
-        if (harshBrakePhysicsVerified) {
-            triggeredIds.add("S017")
-        }
-
-        // S013: Continuous driving rest reminder (never fires when sitting at home on a phone at 0 km/h!)
-        if (ctx.deviceMode != DeviceRunMode.ANDROID_AUTO_PROJECTION &&
+        // S013: Continuous driving rest reminder (head-unit chassis motion only — never fires sitting at home!)
+        if (ctx.deviceMode == DeviceRunMode.DIRECT_HEAD_UNIT &&
             ctx.restLimitMinutes > 0 &&
             ctx.continuousDriveMinutes >= ctx.restLimitMinutes &&
-            (ctx.deviceMode == DeviceRunMode.DIRECT_HEAD_UNIT || gpsCruising)
+            ctx.sensorVehicleMoving
         ) {
             triggeredIds.add("S013")
         }
 
-        // S023: Late-night fatigue window (00:00–04:00) — requires real vehicle movement on phones!
-        val lateNightDrivingValid = ctx.deviceMode != DeviceRunMode.ANDROID_AUTO_PROJECTION &&
+        // S023: Late-night fatigue window (00:00–04:00) on moving Direct Head-Unit
+        if (ctx.deviceMode == DeviceRunMode.DIRECT_HEAD_UNIT &&
             ctx.hourOfDay in 0..4 &&
             anyAudioPlaying &&
-            (
-                (gpsCruising && ctx.speedKmh >= 20) ||
-                    (ctx.deviceMode == DeviceRunMode.DIRECT_HEAD_UNIT && (!ctx.speedHudEnabled || !ctx.hasLocationPermission))
-                )
-        if (lateNightDrivingValid) {
+            ctx.sensorVehicleMoving
+        ) {
             triggeredIds.add("S023")
         }
 
@@ -829,30 +781,9 @@ object SmartScenarioEngine {
             triggeredIds.add("S082")
         }
 
-        // --- B. VERIFIED IN-MOTION DRIVING ASSISTS ---
-        if (gpsRoadActive && ctx.deviceMode != DeviceRunMode.ANDROID_AUTO_PROJECTION) {
-            if (gpsCruising && ctx.isHighway && ctx.speedKmh >= 75 && ctx.highwayBoostEnabled && ctx.isEqManualOff) {
-                triggeredIds.add("S012")
-            }
-            if (gpsCruising && ctx.isDarkAmbient && !ctx.isNightDimEnabled) {
-                triggeredIds.add("S021")
-            }
-            if (ctx.isRushHourNow &&
-                ctx.slowTrafficSustained &&
-                ctx.speedKmh in 5..22 &&
-                ctx.isPlayingRadio &&
-                ctx.currentStationId != "vovgthcm"
-            ) {
-                triggeredIds.add("S016")
-            }
-        }
-
-        // --- C. STATIONARY / PARKED SETUP & CABIN CHECKS (suppressed in first 20s and while moving) ---
+        // --- B. STATIONARY / CABIN SETUP CHECKS (suppressed while moving) ---
         if (!inVehicleMoving && ctx.appUptimeSeconds >= 20L) {
             if (ctx.deviceMode != DeviceRunMode.ANDROID_AUTO_PROJECTION) {
-                if (ctx.speedHudEnabled && !ctx.hasLocationPermission) {
-                    triggeredIds.add("S014")
-                }
                 if (ctx.isOnMusicTab && ctx.hasMusicPermission && ctx.localTracksCount == 0) {
                     triggeredIds.add("S072")
                 }
@@ -888,7 +819,6 @@ object SmartScenarioEngine {
                 if (ctx.isOnline &&
                     ctx.isUnmeteredWifi &&
                     !ctx.isAutoWifiLink &&
-                    ctx.speedKmh == 0 &&
                     ctx.isPlayingPodcast &&
                     ctx.podcastCachedCount == 0 &&
                     !ctx.podcastWifiAutoCacheEnabled &&
@@ -902,13 +832,6 @@ object SmartScenarioEngine {
             if (ctx.deviceMode == DeviceRunMode.DIRECT_HEAD_UNIT) {
                 if (ctx.isDarkAmbient && !ctx.isNightDimEnabled) {
                     triggeredIds.add("S021")
-                }
-                if (ctx.isRushHourNow &&
-                    !ctx.rushHour910AutoEnabled &&
-                    ctx.isPlayingRadio &&
-                    ctx.currentStationId != "vovgthcm"
-                ) {
-                    triggeredIds.add("S031")
                 }
                 if (ctx.voicePromptsEnabled && ctx.voiceVolumePercent in 1..15) {
                     triggeredIds.add("S059")

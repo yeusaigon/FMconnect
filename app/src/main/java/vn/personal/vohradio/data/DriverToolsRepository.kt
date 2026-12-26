@@ -1,19 +1,16 @@
 package vn.personal.vohradio.data
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.Uri
+import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
-
-data class QuietCabinSnapshot(
-    val active: Boolean,
-    val prevEqPreset: String = "off",
-    val prevNightDimMode: String = "off",
-    val prevVoiceAnnounce: Boolean = true
-)
 
 data class VehicleCareInfo(
     val plateLabel: String = "",
@@ -201,37 +198,16 @@ object VehicleCareEvaluator {
 }
 
 /**
- * Local SharedPreferences storage for all v32.0 driver utilities:
- * 1. "Im lặng để ngủ" (Quiet Cabin mode) + state snapshot
- * 2. Vehicle expiry reminder book (100% offline)
- * 3. Custom emergency hotlines (garage & insurance)
- * 4. Google Maps 1-tap Home / Work destinations
- * 5. Morning greeting weather settings
- * 6. Opt-in OpenStreetMap road speed limit auto-estimation toggle
+ * Local SharedPreferences storage for driver utilities:
+ * 1. Vehicle expiry reminder book (100% offline)
+ * 2. Custom emergency hotlines (garage & insurance)
+ * 3. Google Maps 1-tap Home / Work destinations
+ * 4. Morning greeting weather settings
  */
 class DriverToolsRepository(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    // ---- 1. "Im lặng để ngủ" (Quiet Cabin Mode) ----
-    fun getQuietCabinSnapshot(): QuietCabinSnapshot = QuietCabinSnapshot(
-        active = prefs.getBoolean(KEY_QUIET_ACTIVE, false),
-        prevEqPreset = prefs.getString(KEY_QUIET_PREV_EQ, "off") ?: "off",
-        prevNightDimMode = prefs.getString(KEY_QUIET_PREV_DIM, "off") ?: "off",
-        prevVoiceAnnounce = prefs.getBoolean(KEY_QUIET_PREV_VOICE, true)
-    )
-
-    fun isQuietCabinActive(): Boolean = prefs.getBoolean(KEY_QUIET_ACTIVE, false)
-
-    fun setQuietCabinState(snapshot: QuietCabinSnapshot) {
-        prefs.edit()
-            .putBoolean(KEY_QUIET_ACTIVE, snapshot.active)
-            .putString(KEY_QUIET_PREV_EQ, snapshot.prevEqPreset)
-            .putString(KEY_QUIET_PREV_DIM, snapshot.prevNightDimMode)
-            .putBoolean(KEY_QUIET_PREV_VOICE, snapshot.prevVoiceAnnounce)
-            .apply()
-    }
-
-    // ---- 2. Sổ Nhắc Hạn Xe ----
+    // ---- 1. Sổ Nhắc Hạn Xe ----
     fun loadVehicleCare(): VehicleCareInfo = VehicleCareInfo(
         plateLabel = prefs.getString(KEY_VEH_PLATE, "") ?: "",
         inspectionDate = prefs.getString(KEY_VEH_INSPECTION, "") ?: "",
@@ -301,18 +277,26 @@ class DriverToolsRepository(context: Context) {
             .apply()
     }
 
-    // ---- 6. Auto OSM Road Speed Limit Mode (opt-in best-effort estimate) ----
-    fun isSpeedAutoOsmEnabled(): Boolean = prefs.getBoolean(KEY_SPEED_AUTO_OSM, false)
-    fun setSpeedAutoOsmEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SPEED_AUTO_OSM, enabled).apply()
-    }
-
     companion object {
         private const val PREFS_NAME = "fm_connect_driver_tools"
-        private const val KEY_QUIET_ACTIVE = "quiet_cabin_active"
-        private const val KEY_QUIET_PREV_EQ = "quiet_prev_eq"
-        private const val KEY_QUIET_PREV_DIM = "quiet_prev_dim"
-        private const val KEY_QUIET_PREV_VOICE = "quiet_prev_voice"
+
+        fun captureLastKnownLocation(context: Context): Pair<Double, Double>? {
+            val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!hasFine && !hasCoarse) return null
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+            return try {
+                val gps = if (hasFine) lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) else null
+                val net = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                val best = when {
+                    gps != null && net != null -> if (gps.time >= net.time) gps else net
+                    else -> gps ?: net
+                }
+                best?.let { it.latitude to it.longitude }
+            } catch (_: Throwable) {
+                null
+            }
+        }
 
         private const val KEY_VEH_PLATE = "veh_plate"
         private const val KEY_VEH_INSPECTION = "veh_inspection_date"
@@ -333,7 +317,5 @@ class DriverToolsRepository(context: Context) {
         private const val KEY_WEATHER_CITY = "weather_city_key"
         private const val KEY_WEATHER_CACHE_TEXT = "weather_cache_text"
         private const val KEY_WEATHER_CACHE_AT = "weather_cache_at_ms"
-
-        private const val KEY_SPEED_AUTO_OSM = "speed_auto_osm_enabled"
     }
 }

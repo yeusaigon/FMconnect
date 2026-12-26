@@ -76,6 +76,7 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.launch
+import vn.personal.vohradio.BuildConfig
 import vn.personal.vohradio.R
 import vn.personal.vohradio.data.AmbientLightMonitor
 import vn.personal.vohradio.data.AppShortcutRepository
@@ -87,13 +88,10 @@ import vn.personal.vohradio.data.DriverAppEntry
 import vn.personal.vohradio.data.DriverMapsHelper
 import vn.personal.vohradio.data.DriverToolsRepository
 import vn.personal.vohradio.data.DrivingSensorFusion
-import vn.personal.vohradio.data.RoadSpeedEstimate
-import vn.personal.vohradio.data.RoadSpeedEstimator
 import vn.personal.vohradio.data.VehicleCareEvaluator
 import vn.personal.vohradio.data.FoldablePostureClassifier
 import vn.personal.vohradio.data.GitHubReleaseInfo
 import vn.personal.vohradio.data.GitHubUpdateChecker
-import vn.personal.vohradio.data.GpsTelemetrySnapshot
 import vn.personal.vohradio.data.HardwareSensorSnapshot
 import vn.personal.vohradio.data.InternationalCatalog
 import vn.personal.vohradio.data.LocalMusicRepository
@@ -111,7 +109,6 @@ import vn.personal.vohradio.data.SettingsSearchEngine
 import vn.personal.vohradio.data.SettingsSearchItem
 import vn.personal.vohradio.data.SmartScenario
 import vn.personal.vohradio.data.SmartScenarioEngine
-import vn.personal.vohradio.data.SpeedMonitorHelper
 import vn.personal.vohradio.data.StationRepository
 import vn.personal.vohradio.data.UiPostureMode
 import vn.personal.vohradio.data.VietnamCalendar
@@ -143,18 +140,11 @@ class MainActivity : AppCompatActivity() {
     private var ambientLightMonitor: AmbientLightMonitor? = null
     private var drivingSensorFusion: DrivingSensorFusion? = null
     private var sensorDarkNow: Boolean = false
-    private var speedMonitor: SpeedMonitorHelper? = null
-    private var lastGpsSnapshot: GpsTelemetrySnapshot? = null
-    private val roadSpeedEstimator = RoadSpeedEstimator()
-    private var lastRoadSpeedEstimate: RoadSpeedEstimate? = null
     private var pendingNotifCallback: (() -> Unit)? = null
-    private var quietModeSwitchInHub: com.google.android.material.materialswitch.MaterialSwitch? = null
-    private var quietModeBtnSheet: android.widget.ImageButton? = null
-    private var quietModeBtnStudio: android.widget.ImageButton? = null
     private var vehicleCareSummaryTv: TextView? = null
     private var rescueSummaryTv: TextView? = null
     private var mapsShortcutSummaryTv: TextView? = null
-    private var weatherSpeedSummaryTv: TextView? = null
+    private var weatherSummaryTv: TextView? = null
     private var coverSwipeStartX = 0f
     private var coverSwipeDragging = false
     private var allStations: List<RadioStation> = emptyList()
@@ -391,19 +381,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-    private val locationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                repository.setSpeedHudEnabled(true)
-                startSpeedHudIfEnabled()
-                syncSettingsControls()
-            } else {
-                repository.setSpeedHudEnabled(false)
-                syncSettingsControls()
-                Toast.makeText(this, "Cần quyền GPS để bật đồng hồ tốc độ & lưu bãi đỗ xe.", Toast.LENGTH_SHORT).show()
-            }
-        }
-
     private val bluetoothPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
@@ -578,51 +555,12 @@ class MainActivity : AppCompatActivity() {
         }
         drivingSensorFusion = DrivingSensorFusion(this) { hw ->
             runOnUiThread {
-                val snap = lastGpsSnapshot
                 val env = currentDeviceEnvironment(hw)
-                val brakeConfirmedByGps = hw.harshBrakingRecent &&
-                    (snap?.recentPeakSpeedKmh ?: 0) >= 35 &&
-                    (snap?.recentSpeedDropKmh ?: 0) >= 15
-                if (brakeConfirmedByGps || (hw.vehicleMovingByAccel && env.mode == DeviceRunMode.DIRECT_HEAD_UNIT)) {
+                if (hw.vehicleMovingByAccel && env.mode == DeviceRunMode.DIRECT_HEAD_UNIT) {
                     evaluateLiveScenariosNow()
                 }
             }
         }
-        speedMonitor = SpeedMonitorHelper(
-            context = this,
-            onTelemetry = { snap -> runOnUiThread { renderGpsTelemetry(snap) } },
-            onOverLimitAlert = { kmh, limit ->
-                runOnUiThread {
-                    val env = currentDeviceEnvironment()
-                    if (env.mode == DeviceRunMode.ANDROID_AUTO_PROJECTION) return@runOnUiThread
-                    if (!driverToolsRepo.isQuietCabinActive()) {
-                        val warnVoice = if (isEnglishUi()) {
-                            "Slow down, speed limit $limit"
-                        } else {
-                            "Giảm tốc độ, vượt ngưỡng $limit ki lô mét một giờ"
-                        }
-                        sendServiceCommand(
-                            RadioPlaybackService.CMD_SPEAK_TEXT,
-                            Bundle().apply { putString(RadioPlaybackService.EXTRA_SPEECH_TEXT, warnVoice) }
-                        )
-                    }
-                    if (!repository.isSmartScenariosEnabled()) {
-                        val msg = if (isEnglishUi()) {
-                            "Speed $kmh km/h exceeded $limit km/h limit"
-                        } else {
-                            "⚠️ Đang chạy $kmh km/h (vượt ngưỡng $limit km/h)"
-                        }
-                        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            },
-            onHighwayModeChanged = { isHighway ->
-                sendServiceCommand(
-                    RadioPlaybackService.CMD_SET_HIGHWAY_BOOST,
-                    Bundle().apply { putBoolean(RadioPlaybackService.EXTRA_HIGHWAY_ACTIVE, isHighway) }
-                )
-            }
-        )
         applyNightDimmerUi()
 
         binding.bottomNav.selectedItemId = activeTabId
@@ -1818,7 +1756,6 @@ class MainActivity : AppCompatActivity() {
             val aiLp = binding.bottomAiGlow.layoutParams
             val headerLp = binding.sheetHeader.layoutParams
             val deckLp = binding.transportDeck.layoutParams as LinearLayout.LayoutParams
-            val gpsLp = binding.sheetGpsRow.layoutParams as LinearLayout.LayoutParams
             val sheetActionRow = binding.btnSheetJumpLastRadio.parent as? LinearLayout
             val actionRowLp = sheetActionRow?.layoutParams as? LinearLayout.LayoutParams
             val actionButtons = listOf(
@@ -1851,7 +1788,6 @@ class MainActivity : AppCompatActivity() {
                     rightLp.weight = 1f
                     rightLp.topMargin = 0
                     rightLp.marginStart = dp(20)
-                    gpsLp.bottomMargin = dp(3)
                     binding.tvSheetTitle.textSize = 18.5f
                     binding.tvSheetSub.textSize = 12f
                     deckLp.topMargin = dp(8)
@@ -1877,7 +1813,6 @@ class MainActivity : AppCompatActivity() {
                     rightLp.weight = 1f
                     rightLp.topMargin = 0
                     rightLp.marginStart = dp(28)
-                    gpsLp.bottomMargin = dp(8)
                     binding.tvSheetTitle.textSize = 24f
                     binding.tvSheetSub.textSize = 13f
                     deckLp.topMargin = dp(18)
@@ -1907,7 +1842,6 @@ class MainActivity : AppCompatActivity() {
                 rightLp.weight = 0f
                 rightLp.topMargin = 0
                 rightLp.marginStart = 0
-                gpsLp.bottomMargin = dp(8)
                 binding.tvSheetTitle.textSize = 24f
                 binding.tvSheetSub.textSize = 13f
                 deckLp.topMargin = dp(20)
@@ -1924,7 +1858,6 @@ class MainActivity : AppCompatActivity() {
                 aiLp.height = if (h > dp(820)) dp(220) else dp(175)
             }
             binding.sheetHeader.layoutParams = headerLp
-            binding.sheetGpsRow.layoutParams = gpsLp
             binding.transportDeck.layoutParams = deckLp
             if (actionRowLp != null) sheetActionRow?.layoutParams = actionRowLp
             binding.ivSheetArt.layoutParams = artLp
@@ -2295,6 +2228,7 @@ class MainActivity : AppCompatActivity() {
         val targetView = when (itemId) {
             R.id.nav_settings -> {
                 syncSettingsControls()
+                checkAppUpdates(manual = false)
                 binding.pageSettings
             }
             R.id.nav_music -> {
@@ -2339,19 +2273,6 @@ class MainActivity : AppCompatActivity() {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             binding.bottomNav.selectedItemId = R.id.nav_settings
             showSettingsSubPage(SUB_VOICE, animate = true)
-        }
-        val speedCycleClick = View.OnClickListener { v ->
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            cycleSpeedLimitQuick()
-        }
-        binding.tvHomeGpsChip.setOnClickListener(speedCycleClick)
-        binding.tvSheetSpeedChip.setOnClickListener(speedCycleClick)
-        binding.foldableStage.tvFlexGpsChip.setOnClickListener(speedCycleClick)
-        binding.tvHomeGpsChip.setOnLongClickListener { v ->
-            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            speedMonitor?.resetTrip()
-            Toast.makeText(this, "Đã đặt lại quãng đường chuyến đi", Toast.LENGTH_SHORT).show()
-            true
         }
         binding.btnPodcastBack.setOnClickListener {
             selectedPodcastChannelId = null
@@ -3288,10 +3209,6 @@ class MainActivity : AppCompatActivity() {
         binding.switchSteeringTripleToggle.setOnCheckedChangeListener { _, isChecked ->
             repository.setSteeringTripleToggleEnabled(isChecked)
         }
-        binding.switchRushHour910.setOnCheckedChangeListener { _, isChecked ->
-            repository.setRushHourAuto910Enabled(isChecked)
-            syncSettingsControls()
-        }
         binding.switchDoubleTapPlayer.setOnCheckedChangeListener { _, isChecked ->
             repository.setDoubleTapOpenPlayerEnabled(isChecked)
         }
@@ -3363,24 +3280,6 @@ class MainActivity : AppCompatActivity() {
         binding.btnDimOff.setOnClickListener { setNightDimMode("off") }
         binding.btnDimOn.setOnClickListener { setNightDimMode("on") }
         binding.btnDimAuto.setOnClickListener { setNightDimMode("auto") }
-
-        // ---- v18: Evening Relax Routine (21:00–05:00) ----
-        binding.switchEveningRelax.setOnCheckedChangeListener { _, isChecked ->
-            repository.setEveningRelaxEnabled(isChecked)
-            syncSettingsControls()
-        }
-        binding.btnEveningJazz.setOnClickListener {
-            repository.setEveningRelaxStationId("intl_swissjazz")
-            syncSettingsControls()
-        }
-        binding.btnEveningGroove.setOnClickListener {
-            repository.setEveningRelaxStationId("intl_groovesalad")
-            syncSettingsControls()
-        }
-        binding.btnEveningMellow.setOnClickListener {
-            repository.setEveningRelaxStationId("intl_rpmellow")
-            syncSettingsControls()
-        }
 
         // ---- v18: Sleep Timer Fade-Out ----
         binding.switchSleepFadeOut.setOnCheckedChangeListener { _, isChecked ->
@@ -3467,33 +3366,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // ---- v18: GPS Speed HUD & Parked Car Memory ----
-        binding.switchSpeedHud.setOnCheckedChangeListener { _, isChecked ->
-            if (isChecked && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                binding.switchSpeedHud.isChecked = false
-                locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                return@setOnCheckedChangeListener
-            }
-            repository.setSpeedHudEnabled(isChecked)
-            if (isChecked) startSpeedHudIfEnabled() else stopSpeedHud()
-            syncSettingsControls()
-        }
-        binding.btnSpeedOff.setOnClickListener { setSpeedAlertLimit(0) }
-        binding.btnSpeed60.setOnClickListener { setSpeedAlertLimit(60) }
-        binding.btnSpeed80.setOnClickListener { setSpeedAlertLimit(80) }
-        binding.btnSpeed100.setOnClickListener { setSpeedAlertLimit(100) }
-        binding.btnSpeed120.setOnClickListener { setSpeedAlertLimit(120) }
-        binding.switchHighwayAutoVoiceBoost.setOnCheckedChangeListener { _, isChecked ->
-            repository.setHighwayAutoVoiceBoostEnabled(isChecked)
-            if (!isChecked) {
-                sendServiceCommand(
-                    RadioPlaybackService.CMD_SET_HIGHWAY_BOOST,
-                    Bundle().apply { putBoolean(RadioPlaybackService.EXTRA_HIGHWAY_ACTIVE, false) }
-                )
-            }
-        }
         binding.btnExportBackup.setOnClickListener {
-            exportBackupLauncher.launch("FMConnect_Backup_v34.json")
+            exportBackupLauncher.launch("FMConnect_Backup_v35.json")
         }
         binding.btnImportBackup.setOnClickListener {
             importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
@@ -3556,26 +3430,31 @@ class MainActivity : AppCompatActivity() {
                 @Suppress("DEPRECATION")
                 packageManager.getPackageInfo(packageName, 0)
             }
-            val verName = pkg.versionName ?: "1.10.0"
-            val verCode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                pkg.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                pkg.versionCode.toLong()
-            }
+            val verName = pkg.versionName ?: "35.0"
             binding.tvAppVersionBadge.text = "v$verName"
-            binding.tvAppVersionLine.text = "${getString(R.string.app_name)} · Build $verCode"
+            binding.tvAppVersionLine.text = getString(R.string.app_name)
         } catch (_: Exception) { }
+        binding.tvAppAuthorDate.text = "${getString(R.string.author_footer)} · ${BuildConfig.BUILD_DATE}"
+        styleAuthorUpdateButton()
 
         binding.btnCallAuthor.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             checkAppUpdates(manual = true)
         }
-        binding.btnSmsAuthor.setOnClickListener { v ->
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            openExternalUrl(GitHubUpdateChecker.REPO_URL)
-        }
         mainHandler.postDelayed({ checkAppUpdates(manual = false) }, 2_200L)
+    }
+
+    private fun styleAuthorUpdateButton() {
+        val btn = binding.btnCallAuthor
+        if (latestUpdateAvailableNow) {
+            btn.text = "• ${getString(R.string.btn_update_now)}"
+            btn.setTextColor(Color.WHITE)
+            btn.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_accent))
+        } else {
+            btn.text = getString(R.string.btn_check_update)
+            btn.setTextColor(ContextCompat.getColor(this, R.color.fm_tonal_text))
+            btn.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_tonal_bg))
+        }
     }
 
     private fun openExternalUrl(url: String) {
@@ -3598,11 +3477,11 @@ class MainActivity : AppCompatActivity() {
                 packageManager.getPackageInfo(packageName, 0)
             }
         } catch (_: Exception) { null }
-        val verName = pkgInfo?.versionName ?: "34.0"
+        val verName = pkgInfo?.versionName ?: "35.0"
         val verCode = if (pkgInfo != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode
             else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
-        } else 34L
+        } else 35L
 
         ioExecutor.execute {
             val result = GitHubUpdateChecker.checkLatestRelease(this, verName, verCode, manual)
@@ -3611,6 +3490,7 @@ class MainActivity : AppCompatActivity() {
                 when (result) {
                     is GitHubUpdateChecker.CheckResult.UpdateAvailable -> {
                         latestUpdateAvailableNow = true
+                        styleAuthorUpdateButton()
                         evaluateLiveScenariosNow()
                         showUpdateAvailableDialog(result.release, verName, manual)
                     }
@@ -3767,117 +3647,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyNightDimmerUi() {
-        val shouldDim = if (::driverToolsRepo.isInitialized && driverToolsRepo.isQuietCabinActive()) {
-            true
-        } else {
-            when (repository.getNightDimMode()) {
-                "on" -> true
-                "auto" -> if (ambientLightMonitor?.hasSensor() == true) sensorDarkNow else StationRepository.isNightClockNow()
-                else -> false
-            }
+        val shouldDim = when (repository.getNightDimMode()) {
+            "on" -> true
+            "auto" -> if (ambientLightMonitor?.hasSensor() == true) sensorDarkNow else StationRepository.isNightClockNow()
+            else -> false
         }
         binding.nightAmberOverlay.visibility = if (shouldDim) View.VISIBLE else View.GONE
-    }
-
-    private fun setSpeedAlertLimit(limitKmh: Int) {
-        if (::driverToolsRepo.isInitialized) driverToolsRepo.setSpeedAutoOsmEnabled(false)
-        lastRoadSpeedEstimate = null
-        repository.setSpeedAlertLimitKmh(limitKmh)
-        speedMonitor?.updateLimit(limitKmh)
-        syncSettingsControls()
-    }
-
-    private fun cycleSpeedLimitQuick() {
-        val en = isEnglishUi()
-        val autoOn = driverToolsRepo.isSpeedAutoOsmEnabled()
-        val cur = repository.getSpeedAlertLimitKmh()
-        val (nextAuto, nextLimit, speechVi, toastMsg) = when {
-            autoOn -> Quad(false, 60, "Ngưỡng 60", if (en) "Speed limit: 60 km/h" else "Ngưỡng tốc độ: 60 km/h")
-            cur == 60 -> Quad(false, 80, "Ngưỡng 80", if (en) "Speed limit: 80 km/h" else "Ngưỡng tốc độ: 80 km/h")
-            cur == 80 -> Quad(false, 100, "Ngưỡng 100", if (en) "Speed limit: 100 km/h" else "Ngưỡng tốc độ: 100 km/h")
-            cur == 100 -> Quad(false, 120, "Ngưỡng 120", if (en) "Speed limit: 120 km/h" else "Ngưỡng tốc độ: 120 km/h")
-            cur == 120 -> Quad(false, 0, "Đã tắt cảnh báo tốc độ", if (en) "Speed limit alert: Off" else "Cảnh báo tốc độ: Tắt")
-            else -> Quad(true, 80, "Tự động theo bản đồ", if (en) "Speed limit: Auto OSM (~estimate)" else "Tốc độ: Tự động OSM (~ước lượng)")
-        }
-        driverToolsRepo.setSpeedAutoOsmEnabled(nextAuto)
-        repository.setSpeedAlertLimitKmh(nextLimit)
-        if (nextAuto) {
-            roadSpeedEstimator.reset()
-            lastRoadSpeedEstimate = null
-        } else {
-            lastRoadSpeedEstimate = null
-        }
-        speedMonitor?.updateLimit(nextLimit)
-        lastGpsSnapshot?.let { renderGpsTelemetry(it) }
-        syncSettingsControls()
-        Toast.makeText(this, toastMsg, Toast.LENGTH_SHORT).show()
-        if (!driverToolsRepo.isQuietCabinActive()) {
-            sendServiceCommand(
-                RadioPlaybackService.CMD_SPEAK_TEXT,
-                Bundle().apply { putString(RadioPlaybackService.EXTRA_SPEECH_TEXT, if (en) toastMsg else speechVi) }
-            )
-        }
-    }
-
-    private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
-
-    private fun toggleQuietCabin(targetState: Boolean = !driverToolsRepo.isQuietCabinActive()) {
-        val snap = driverToolsRepo.getQuietCabinSnapshot()
-        if (targetState && !snap.active) {
-            driverToolsRepo.setQuietCabinState(
-                vn.personal.vohradio.data.QuietCabinSnapshot(
-                    active = true,
-                    prevEqPreset = repository.getAudioEqPreset(),
-                    prevNightDimMode = repository.getNightDimMode(),
-                    prevVoiceAnnounce = repository.isVoiceAnnounceEnabled()
-                )
-            )
-            repository.setAudioEqPreset(AudioEnhancerManager.PRESET_NIGHT)
-            repository.setNightDimMode("on")
-            repository.setVoiceAnnounceEnabled(false)
-            Toast.makeText(
-                this,
-                if (isEnglishUi()) {
-                    "Quiet Sleep ON: 50% volume, EQ Night, voice prompts muted & warm screen dim"
-                } else {
-                    "Im lặng để ngủ (BẬT): Hạ 50% âm lượng, bật EQ đêm, tắt giọng đọc & dịu mắt"
-                },
-                Toast.LENGTH_LONG
-            ).show()
-        } else if (!targetState && snap.active) {
-            driverToolsRepo.setQuietCabinState(snap.copy(active = false))
-            repository.setAudioEqPreset(snap.prevEqPreset)
-            repository.setNightDimMode(snap.prevNightDimMode)
-            repository.setVoiceAnnounceEnabled(snap.prevVoiceAnnounce)
-            Toast.makeText(
-                this,
-                if (isEnglishUi()) {
-                    "Quiet Sleep OFF: Restored previous audio & screen settings"
-                } else {
-                    "Im lặng để ngủ (TẮT): Đã khôi phục âm lượng & cài đặt trước đó"
-                },
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-        val activeNow = driverToolsRepo.isQuietCabinActive()
-        sendServiceCommand(
-            RadioPlaybackService.CMD_SET_QUIET_CABIN,
-            Bundle().apply { putBoolean(RadioPlaybackService.EXTRA_QUIET_ACTIVE, activeNow) }
-        )
-        applyNightDimmerUi()
-        updateQuietModeButtonsUi()
-        refreshDriverAppsDock()
-        syncSettingsControls()
-    }
-
-    private fun updateQuietModeButtonsUi() {
-        val active = ::driverToolsRepo.isInitialized && driverToolsRepo.isQuietCabinActive()
-        quietModeSwitchInHub?.let { sw ->
-            if (sw.isChecked != active) sw.isChecked = active
-        }
-        listOf(quietModeBtnSheet, quietModeBtnStudio).forEach { btn ->
-            if (btn != null) DriverToolsUiHelper.styleQuietIconButton(this, btn, active, 32)
-        }
     }
 
     private fun styleStudioBadgeDefault(badge: TextView) {
@@ -3923,51 +3698,15 @@ class MainActivity : AppCompatActivity() {
             else -> if (en) "Set 1-tap Home / Work navigation" else "Gắn nút dẫn đường nhanh Về Nhà / Đi Làm"
         }
         val city = vn.personal.vohradio.data.DriverEmergencyCatalog.findCity(driverToolsRepo.getWeatherCityKey())
-        val wTag = if (driverToolsRepo.isWeatherGreetingEnabled()) (if (en) "Weather: ${city.nameEn}" else "Thời tiết: ${city.nameVi}") else (if (en) "Weather: Off" else "Thời tiết: Tắt")
-        val sTag = if (driverToolsRepo.isSpeedAutoOsmEnabled()) "OSM Auto" else (if (en) "Manual limit" else "Ngưỡng tay")
-        weatherSpeedSummaryTv?.text = "$wTag · $sTag"
-        updateQuietModeButtonsUi()
+        weatherSummaryTv?.text = if (driverToolsRepo.isWeatherGreetingEnabled()) {
+            if (en) "Open-Meteo · ${city.nameEn}" else "Open-Meteo · ${city.nameVi}"
+        } else {
+            if (en) "Weather greeting: Off" else "Đọc thời tiết sáng: Tắt"
+        }
     }
 
     private fun setupDriverToolsUi() {
-        // 1. Add crisp moon icon button ("Im lặng để ngủ") in Full Player header & Foldable Studio Player top bar
-        val sheetHeaderParent = binding.sheetHeader
-        val quietSheetBtn = DriverToolsUiHelper.makeQuietIconButton(
-            context = this,
-            active = driverToolsRepo.isQuietCabinActive(),
-            english = isEnglishUi(),
-            sizeDp = 32
-        ) { toggleQuietCabin() }.apply {
-            id = View.generateViewId()
-            layoutParams = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(
-                dp(32),
-                dp(32)
-            ).apply {
-                endToStart = R.id.btnSheetWaveMode
-                topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                marginEnd = dp(6)
-            }
-        }
-        sheetHeaderParent.addView(quietSheetBtn)
-        quietModeBtnSheet = quietSheetBtn
-
-        val studioTopRow = binding.foldableStage.tvStudioLiveBadge.parent as? LinearLayout
-        if (studioTopRow != null) {
-            val quietStudioBtn = DriverToolsUiHelper.makeQuietIconButton(
-                context = this,
-                active = driverToolsRepo.isQuietCabinActive(),
-                english = isEnglishUi(),
-                sizeDp = 30
-            ) { toggleQuietCabin() }.apply {
-                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(4) }
-            }
-            val expandIdx = studioTopRow.indexOfChild(binding.foldableStage.btnStudioExpand).coerceAtLeast(1)
-            studioTopRow.addView(quietStudioBtn, expandIdx)
-            quietModeBtnStudio = quietStudioBtn
-        }
-
-        // 2. Insert sleek "Tiện ích Tài xế" card inside Settings Hub (zero new XML IDs in activity_main.xml!)
+        // Insert sleek "Tiện ích Tài xế" card inside Settings Hub (zero new XML IDs in activity_main.xml!)
         val hubInner = binding.settingsHub.getChildAt(0) as? LinearLayout ?: return
         val en = isEnglishUi()
         val card = MaterialCardView(this).apply {
@@ -3991,50 +3730,22 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             letterSpacing = 0.06f
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_accent_cyan))
-            setPadding(0, 0, 0, dp(6))
+            setPadding(0, 0, 0, dp(2))
         })
 
-        // Row 1: Im lặng để ngủ
-        val quietRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, dp(6))
-        }
-        val quietCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        quietCol.addView(TextView(this).apply {
-            text = if (en) "Quiet Sleep Mode" else "Im lặng để ngủ"
-            textSize = 13.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_primary))
-        })
-        quietCol.addView(TextView(this).apply {
-            text = if (en) "50% volume, EQ Night, mute voice & warm dim" else "Giảm 50% âm lượng, EQ đêm, tắt giọng đọc & dịu mắt"
-            textSize = 11f
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
-        })
-        val swQuiet = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
-            isChecked = driverToolsRepo.isQuietCabinActive()
-            setOnCheckedChangeListener { _, checked ->
-                if (checked != driverToolsRepo.isQuietCabinActive()) toggleQuietCabin(checked)
+        var addedRow = false
+        fun addDividerIfNeeded() {
+            if (addedRow) {
+                box.addView(View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)
+                    setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.fm_row_sep))
+                })
             }
-        }
-        quietModeSwitchInHub = swQuiet
-        quietRow.addView(quietCol)
-        quietRow.addView(swQuiet)
-        box.addView(quietRow)
-
-        fun addDivider() {
-            box.addView(View(this).apply {
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)
-                setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.fm_row_sep))
-            })
+            addedRow = true
         }
 
         fun addToolRow(title: String, initialSub: String, onClick: () -> Unit): TextView {
-            addDivider()
+            addDividerIfNeeded()
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -4085,8 +3796,7 @@ class MainActivity : AppCompatActivity() {
             if (en) "Rescue & GPS Coordinates (Offline)" else "Cứu hộ & Tọa độ GPS (100% Offline)",
             ""
         ) {
-            val coords = speedMonitor?.captureCurrentLocationNow()
-                ?: SpeedMonitorHelper.captureLastKnownLocation(this)
+            val coords = DriverToolsRepository.captureLastKnownLocation(this)
             DriverToolsUiHelper.showEmergencyDialog(
                 this, driverToolsRepo, isEnglishUi(), coords,
                 onSaved = { refreshDriverToolsSummaries() }
@@ -4096,8 +3806,7 @@ class MainActivity : AppCompatActivity() {
             if (en) "Google Maps Home / Work" else "Mở nhanh Maps Về Nhà / Đi Làm",
             ""
         ) {
-            val coords = speedMonitor?.captureCurrentLocationNow()
-                ?: SpeedMonitorHelper.captureLastKnownLocation(this)
+            val coords = DriverToolsRepository.captureLastKnownLocation(this)
             DriverToolsUiHelper.showHomeWorkMapsDialog(
                 this, driverToolsRepo, isEnglishUi(), coords,
                 onSaved = {
@@ -4106,12 +3815,11 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         }
-        weatherSpeedSummaryTv = addToolRow(
-            if (en) "Morning Weather & Auto Speed (OSM)" else "Thời tiết sáng & Tốc độ OSM",
+        weatherSummaryTv = addToolRow(
+            if (en) "Morning Weather Greeting" else "Thời tiết buổi sáng",
             ""
         ) {
-            val coords = speedMonitor?.captureCurrentLocationNow()
-                ?: SpeedMonitorHelper.captureLastKnownLocation(this)
+            val coords = DriverToolsRepository.captureLastKnownLocation(this)
             DriverToolsUiHelper.showWeatherSettingsDialog(
                 this, driverToolsRepo, ioExecutor, isEnglishUi(), coords,
                 onTestSpeakWeather = {
@@ -4126,7 +3834,7 @@ class MainActivity : AppCompatActivity() {
 
         card.addView(box)
         // Group Driver Utilities right below the main Settings rows and push Author & Update cleanly to bottom!
-        val authorCard = binding.btnCallAuthor.parent?.parent?.parent as? View
+        val authorCard = binding.btnCallAuthor.parent?.parent as? View
         val authorIdx = if (authorCard != null) hubInner.indexOfChild(authorCard) else -1
         val insertIdx = when {
             authorIdx > 1 -> authorIdx - 1 // right before the weight=1 spacer above Author & Update card
@@ -4135,74 +3843,6 @@ class MainActivity : AppCompatActivity() {
         }
         hubInner.addView(card, insertIdx)
         refreshDriverToolsSummaries()
-    }
-
-    private fun startSpeedHudIfEnabled() {
-        val enabled = repository.isSpeedHudEnabled() &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        binding.tvHomeGpsChip.visibility = if (enabled) View.VISIBLE else View.GONE
-        binding.sheetGpsRow.visibility = if (enabled) View.VISIBLE else View.GONE
-        binding.foldableStage.tvFlexGpsChip.visibility = if (enabled) View.VISIBLE else View.GONE
-        if (enabled) speedMonitor?.start(repository.getSpeedAlertLimitKmh())
-    }
-
-    private fun stopSpeedHud() {
-        speedMonitor?.stop()
-        RadioPlaybackService.liveVehicleGpsMoving = false
-        binding.tvHomeGpsChip.visibility = View.GONE
-        binding.sheetGpsRow.visibility = View.GONE
-        binding.foldableStage.tvFlexGpsChip.visibility = View.GONE
-    }
-
-    private fun renderGpsTelemetry(snap: GpsTelemetrySnapshot) {
-        lastGpsSnapshot = snap
-        RadioPlaybackService.liveVehicleGpsMoving = snap.kmh >= 12 || snap.isSlowUrbanTraffic
-        if (driverToolsRepo.isSpeedAutoOsmEnabled() && snap.kmh >= 10 && snap.lat != null && snap.lng != null) {
-            val qLat = snap.lat
-            val qLng = snap.lng
-            if (roadSpeedEstimator.shouldQuery(qLat, qLng)) {
-                ioExecutor.execute {
-                    val est = roadSpeedEstimator.fetchNear(qLat, qLng)
-                    if (est != null) {
-                        runOnUiThread {
-                            if (driverToolsRepo.isSpeedAutoOsmEnabled()) {
-                                lastRoadSpeedEstimate = est
-                                speedMonitor?.updateLimit(est.limitKmh)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        val activeLimit = if (driverToolsRepo.isSpeedAutoOsmEnabled()) {
-            lastRoadSpeedEstimate?.limitKmh ?: repository.getSpeedAlertLimitKmh()
-        } else {
-            repository.getSpeedAlertLimitKmh()
-        }
-        val limSuffix = when {
-            driverToolsRepo.isSpeedAutoOsmEnabled() && lastRoadSpeedEstimate != null ->
-                if (lastRoadSpeedEstimate!!.isEstimatedByClass) "/~$activeLimit" else "/$activeLimit"
-            activeLimit > 0 -> "/$activeLimit"
-            else -> ""
-        }
-        val speedTxt = "${snap.kmh}$limSuffix" + if (limSuffix.isEmpty()) " km/h" else ""
-        val colorRes = if (snap.overLimit) Color.parseColor("#FF453A") else ContextCompat.getColor(this, R.color.fm_accent_cyan)
-        binding.tvHomeGpsChip.text = speedTxt
-        binding.tvHomeGpsChip.setTextColor(colorRes)
-        binding.tvSheetSpeedChip.text = speedTxt
-        binding.tvSheetSpeedChip.setTextColor(colorRes)
-        binding.foldableStage.tvFlexGpsChip.text = speedTxt
-        binding.foldableStage.tvFlexGpsChip.setTextColor(colorRes)
-        val tripTxt = SpeedMonitorHelper.formatTripKm(snap.tripDistanceKm)
-        val meta = buildString {
-            if (snap.headingLabel.isNotBlank()) append("${snap.headingLabel} · ")
-            append(tripTxt)
-            if (snap.isHighwayCruise) append(" · Cao tốc")
-        }
-        binding.tvSheetTripChip.text = meta
-        if (snap.overLimit || snap.isHighwayCruise || snap.isSlowUrbanTraffic) {
-            evaluateLiveScenariosNow()
-        }
     }
 
     private fun updatePodcastCacheStatus() {
@@ -4324,14 +3964,6 @@ class MainActivity : AppCompatActivity() {
         binding.switchShowDriverDock.isChecked = appShortcutRepo.isDriverDockEnabled()
         binding.tvDriverAppsCount.text = "${appShortcutRepo.getSelectedPackages().size}/${AppShortcutRepository.MAX_SHORTCUTS} app"
         binding.switchSteeringTripleToggle.isChecked = repository.isSteeringTripleToggleEnabled()
-
-        val rushOn = repository.isRushHourAuto910Enabled()
-        binding.switchRushHour910.isChecked = rushOn
-        binding.tvRushHourHint.text = if (rushOn && VietnamCalendar.isRushHourNow()) {
-            "Đang giờ cao điểm → ưu tiên 91.0 HCM"
-        } else {
-            "T2–T6 · 06:30–09:00 & 16:30–19:00"
-        }
         binding.switchDoubleTapPlayer.isChecked = repository.isDoubleTapOpenPlayerEnabled()
         binding.switchValidateRealNet.isChecked = repository.isValidateRealInternetEnabled()
         val offMusicOn = repository.isOfflineMusicFallbackEnabled()
@@ -4382,18 +4014,11 @@ class MainActivity : AppCompatActivity() {
         styleSegPillButton(binding.btnEqBass, eq == AudioEnhancerManager.PRESET_BASS)
         styleSegPillButton(binding.btnEqNight, eq == AudioEnhancerManager.PRESET_NIGHT)
 
+        binding.btnDimOff.isChecked = false
         val dimMode = repository.getNightDimMode()
         styleSegPillButton(binding.btnDimOff, dimMode == "off")
         styleSegPillButton(binding.btnDimOn, dimMode == "on")
         styleSegPillButton(binding.btnDimAuto, dimMode == "auto")
-
-        val relaxOn = repository.isEveningRelaxEnabled()
-        binding.switchEveningRelax.isChecked = relaxOn
-        binding.groupEveningStation.visibility = if (relaxOn) View.VISIBLE else View.GONE
-        val relaxId = repository.getEveningRelaxStationId()
-        styleSegPillButton(binding.btnEveningJazz, relaxId == "intl_swissjazz")
-        styleSegPillButton(binding.btnEveningGroove, relaxId == "intl_groovesalad")
-        styleSegPillButton(binding.btnEveningMellow, relaxId == "intl_rpmellow")
 
         binding.switchSleepFadeOut.isChecked = repository.isSleepFadeOutEnabled()
 
@@ -4421,25 +4046,8 @@ class MainActivity : AppCompatActivity() {
 
         binding.switchBtAutoTrigger.isChecked = repository.isBtAutoTriggerEnabled()
         binding.tvBtCarDeviceName.text = repository.getBtCarDeviceName() ?: "Chưa chọn"
-
-        val gpsOn = repository.isSpeedHudEnabled() &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        binding.switchSpeedHud.isChecked = gpsOn
-        binding.groupSpeedOptions.visibility = if (gpsOn) View.VISIBLE else View.GONE
-        val lim = repository.getSpeedAlertLimitKmh()
-        binding.tvSpeedLimitLabel.text = when {
-            ::driverToolsRepo.isInitialized && driverToolsRepo.isSpeedAutoOsmEnabled() ->
-                if (isEnglishUi()) "Speed alert: Auto OSM (~estimate)" else "Cảnh báo tốc độ: Tự động OSM (~ước lượng)"
-            lim > 0 -> if (isEnglishUi()) "Speed alert: $lim km/h" else "Cảnh báo vượt tốc độ: $lim km/h"
-            else -> if (isEnglishUi()) "Speed alert: Off" else "Cảnh báo vượt tốc độ: Tắt"
-        }
         refreshDriverToolsSummaries()
-        styleSegPillButton(binding.btnSpeedOff, lim == 0)
-        styleSegPillButton(binding.btnSpeed60, lim == 60)
-        styleSegPillButton(binding.btnSpeed80, lim == 80)
-        styleSegPillButton(binding.btnSpeed100, lim == 100)
-        styleSegPillButton(binding.btnSpeed120, lim == 120)
-        binding.switchHighwayAutoVoiceBoost.isChecked = repository.isHighwayAutoVoiceBoostEnabled()
+        styleAuthorUpdateButton()
 
         val appLang = repository.getAppLanguage()
         styleSegPillButton(binding.languageSettingsCard.btnLangSystem, appLang == "system")
@@ -4545,7 +4153,6 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Throwable) { }
         }
         applyNightDimmerUi()
-        startSpeedHudIfEnabled()
         val dueMsg = VehicleReminderNotifier.checkAndNotifyDue(this, isEnglishUi())
         if (!dueMsg.isNullOrBlank()) {
             Toast.makeText(this, dueMsg, Toast.LENGTH_LONG).show()
@@ -4586,7 +4193,6 @@ class MainActivity : AppCompatActivity() {
         }
         ambientLightMonitor?.stop()
         drivingSensorFusion?.stop()
-        stopSpeedHud()
         syncVisualizerObservation(false)
         controller?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
@@ -5050,17 +4656,6 @@ class MainActivity : AppCompatActivity() {
         val iconSize = dp(if (compact) 27 else 34)
         val iconMargin = dp(if (compact) 4 else 8)
         if (::driverToolsRepo.isInitialized) {
-            if (!compact) {
-                val quietBtn = DriverToolsUiHelper.makeQuietIconButton(
-                    context = this,
-                    active = driverToolsRepo.isQuietCabinActive(),
-                    english = isEnglishUi(),
-                    sizeDp = 32
-                ) { toggleQuietCabin() }.apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(6) }
-                }
-                container.addView(quietBtn)
-            }
             val homeDest = driverToolsRepo.getHomeDestination()
             if (homeDest.isNotBlank()) {
                 val homePill = DriverToolsUiHelper.makeActionPill(
@@ -5726,11 +5321,7 @@ class MainActivity : AppCompatActivity() {
         if (!repository.isSmartScenariosEnabled()) return
         val hwSnap = drivingSensorFusion?.snapshot()
         val env = currentDeviceEnvironment(hwSnap)
-        val snap = lastGpsSnapshot
-        val hasLocPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val gpsRoadActive = hasLocPerm && repository.isSpeedHudEnabled() &&
-            ((snap?.kmh ?: 0) >= 10 || (snap?.isSlowUrbanTraffic == true))
-        val inVehicleMoving = gpsRoadActive || (env.mode == DeviceRunMode.DIRECT_HEAD_UNIT && hwSnap?.vehicleMovingByAccel == true)
+        val inVehicleMoving = env.mode == DeviceRunMode.DIRECT_HEAD_UNIT && hwSnap?.vehicleMovingByAccel == true
         val now = System.currentTimeMillis()
         val chosen = SmartScenarioEngine.evaluateDiscreteEvent(
             scenarioId = scenarioId,
@@ -5780,11 +5371,8 @@ class MainActivity : AppCompatActivity() {
         val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
         val info = VietnamCalendar.buildTodayInfo(repository.getUserName())
         val activeId = controller?.currentMediaItem?.mediaId.orEmpty()
-        val snap = lastGpsSnapshot
         val remMin = ((repository.getRemainingSleepTimerMs() + 59_999L) / 60_000L).toInt()
-        val hasLocPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val gpsMoving = hasLocPerm && repository.isSpeedHudEnabled() && (snap?.kmh ?: 0) >= 15
-        val movingFast = gpsMoving || (env.mode == DeviceRunMode.DIRECT_HEAD_UNIT && hwSnap?.vehicleMovingByAccel == true)
+        val movingFast = env.mode == DeviceRunMode.DIRECT_HEAD_UNIT && hwSnap?.vehicleMovingByAccel == true
         val uptimeSec = ((now - appLaunchMs) / 1000L).coerceAtLeast(0L)
         val missingBtPerm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
@@ -5802,20 +5390,11 @@ class MainActivity : AppCompatActivity() {
             offlineSeconds = offlineSecs,
             phantomNetworkSeconds = phantomSecs,
             streamErrorCount = streamErrorCount,
-            speedKmh = snap?.kmh ?: 0,
-            speedLimitKmh = repository.getSpeedAlertLimitKmh(),
-            isOverSpeedLimit = snap?.overLimit == true,
-            isHighway = snap?.isHighwayCruise == true,
-            recentPeakSpeedKmh = snap?.recentPeakSpeedKmh ?: 0,
-            recentSpeedDropKmh = snap?.recentSpeedDropKmh ?: 0,
-            slowTrafficSustained = snap?.isSlowUrbanTraffic == true,
             continuousDriveMinutes = RadioPlaybackService.liveContinuousDriveMinutes,
             restLimitMinutes = repository.getRestReminderMinutes(),
             isDarkAmbient = sensorDarkNow || StationRepository.isNightClockNow(cal),
             isNightDimEnabled = repository.getNightDimMode() != "off",
             hourOfDay = cal.get(java.util.Calendar.HOUR_OF_DAY),
-            isRushHourNow = VietnamCalendar.isRushHourNow(),
-            rushHour910AutoEnabled = repository.isRushHourAuto910Enabled(),
             isTetWindow = info.isTetWindow,
             isNewYearsEve = info.isLunarEve,
             isTetFirst3Days = info.lunarMonth == 1 && info.lunarDay in 1..3,
@@ -5829,13 +5408,9 @@ class MainActivity : AppCompatActivity() {
             hasRealBattery = hwSnap?.hasRealBattery ?: true,
             isCharging = hwSnap?.isCharging ?: isDeviceChargingNow(),
             sensorVehicleMoving = hwSnap?.vehicleMovingByAccel == true,
-            harshBrakingRecent = hwSnap?.harshBrakingRecent == true,
             appUptimeSeconds = uptimeSec,
             hasMusicPermission = musicRepository.hasAudioPermission(),
             localTracksCount = allTracks.size,
-            hasLocationPermission = hasLocPerm,
-            speedHudEnabled = repository.isSpeedHudEnabled(),
-            highwayBoostEnabled = repository.isHighwayAutoVoiceBoostEnabled(),
             isEqManualOff = repository.getAudioEqPreset() == AudioEnhancerManager.PRESET_OFF,
             offlineFallbackEnabled = repository.isOfflineMusicFallbackEnabled(),
             switchedToOfflineByRescue = RadioPlaybackService.liveSwitchedToOfflineByRescue,
@@ -5919,7 +5494,6 @@ class MainActivity : AppCompatActivity() {
                     audioPermissionLauncher.launch(musicRepository.requiredPermission())
                 }
             }
-            ScenarioAction.OPEN_GPS_SETTINGS,
             ScenarioAction.OPEN_BLUETOOTH_SETTINGS,
             ScenarioAction.OPEN_PLAYBACK_SETTINGS -> {
                 binding.bottomNav.selectedItemId = R.id.nav_settings
@@ -5936,11 +5510,6 @@ class MainActivity : AppCompatActivity() {
             ScenarioAction.OPEN_VOICE_SETTINGS -> {
                 binding.bottomNav.selectedItemId = R.id.nav_settings
                 showSettingsSubPage(SUB_VOICE, animate = true)
-            }
-            ScenarioAction.SWITCH_TO_910 -> {
-                sendServiceCommand(RadioPlaybackService.CMD_PLAY_STATION_ID, Bundle().apply {
-                    putString(RadioPlaybackService.EXTRA_STATION_ID, "vovgthcm")
-                })
             }
             ScenarioAction.SWITCH_TO_MUSIC -> binding.bottomNav.selectedItemId = R.id.nav_music
             ScenarioAction.SWITCH_TO_RADIO -> sendServiceCommand(RadioPlaybackService.CMD_JUMP_LAST_RADIO)

@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">FM Connect</string>
-    <string name="author_footer">Phan Minh Tri · Open Source</string>
+    <string name="author_footer">Phan Minh Tri</string>
     <string name="status_ready">Tap any station to listen</string>
     <string name="status_buffering">Connecting...</string>
     <string name="status_playing">Now Playing</string>
@@ -40,7 +40,7 @@
     <!-- Settings Hub & Search -->
     <string name="settings_title">Settings</string>
     <string name="settings_search_hint">Search settings (English / Vietnamese)...</string>
-    <string name="settings_search_empty">No matching settings. Try: speed, bluetooth, timer, podcast, language…</string>
+    <string name="settings_search_empty">No matching settings. Try: bluetooth, timer, podcast, language…</string>
     <string name="hub_voice">Voice &amp; Audio</string>
     <string name="hub_theme">Appearance &amp; Language</string>
     <string name="hub_order">Stations &amp; Routines</string>
@@ -48,8 +48,8 @@
     <string name="hub_playback">Driving, Auto &amp; Hardware</string>
     <string name="hub_guide">Quick Guide</string>
     <string name="hub_guide_badge">Quick</string>
-    <string name="btn_check_update">Update</string>
-    <string name="btn_github">GitHub</string>
+    <string name="btn_check_update">Check</string>
+    <string name="btn_update_now">Update</string>
     <string name="btn_reset_defaults">Reset to Defaults</string>
 
     <!-- Language & Sub-pages headers -->
@@ -61,7 +61,7 @@
 
     <!-- Smart Scenarios -->
     <string name="scenario_card_title">Context-Aware Smart Alerts</string>
-    <string name="scenario_card_desc">Uses accelerometer, light sensor, battery thermal, GPS &amp; signal — brief alerts only when genuinely needed</string>
+    <string name="scenario_card_desc">Uses light sensor, battery thermal, device mode &amp; signal — brief alerts only when genuinely needed</string>
     <string name="scenario_switch_label">Smart situational notifications</string>
     <string name="scenario_view_all">Dismiss</string>
     <string name="scenario_dismiss">Dismiss</string>
@@ -71,7 +71,7 @@
     <string name="foldable_dual_pane_label">Hinge-aware Dual-Pane layout</string>
     <string name="foldable_dual_pane_desc">Split channel/settings explorer left &amp; Live Player/detail right on Z Fold &amp; Tablets</string>
     <string name="foldable_flex_label">L-Shape Flex Tabletop Mode</string>
-    <string name="foldable_flex_desc">Top half display cover + GPS, bottom flat 6-station quick preset deck</string>
+    <string name="foldable_flex_desc">Top half display cover &amp; waveform, bottom flat 6-station quick preset deck</string>
     <string name="phone_landscape_label">Allow phone landscape rotation</string>
     <string name="phone_landscape_desc">Switch to side Navigation Rail &amp; mini cockpit when mounted horizontally</string>
     <string name="display_profile_label">Device Display Profile (Car Head-Unit / Tablet)</string>
@@ -97,6 +97,6 @@
     <string name="guide_s4_title">4. Custom Podcast Sources &amp; Offline Music</string>
     <string name="guide_s4_body">• Tap &quot;Sources ›&quot; on Podcast section to paste RSS / Apple Podcasts links or search by show name; limit home display (Hidden / 2 / 4 / 6 / All) cleanly.\n• Music tab auto-scans tracks ≥ 3 min with Smart Resume.</string>
     <string name="guide_s5_title">5. Safe Driving &amp; Sensor-Aware Alerts</string>
-    <string name="guide_s5_body">• Tunnel rescue auto-plays offline music and announces when live radio returns.\n• Tap the GPS speed chip to cycle Auto OSM → 60 → 80 → 100 → 120 → Off with spoken alerts.\n• Tap &quot;Quiet Sleep&quot; for 1-tap 50% volume, EQ Night, muted voice prompts &amp; warm screen dimming.\n• Settings → Driver Utilities: Vehicle expiry book (with Test Notification), offline emergency hotlines &amp; GPS coordinates, Home/Work Maps shortcuts, and morning weather.</string>
+    <string name="guide_s5_body">• Tunnel rescue auto-plays offline music and announces when live radio returns.\n• Settings → Driver Utilities: Vehicle expiry book (with Test Notification), offline emergency hotlines &amp; GPS coordinates, Home/Work Maps shortcuts, and morning weather.</string>
     <string name="guide_open_scenarios">Dismiss</string>
 </resources>

@@ -8,12 +8,12 @@ class SettingsSearchEngineTest {
 
     @Test
     fun findsByVietnameseWithAndWithoutDiacritics() {
-        val accented = SettingsSearchEngine.search("Cảnh báo tốc độ")
-        val unaccented = SettingsSearchEngine.search("canh bao toc do")
+        val accented = SettingsSearchEngine.search("Nhắc nghỉ lái")
+        val unaccented = SettingsSearchEngine.search("nhac nghi lai")
         assertTrue(accented.isNotEmpty())
         assertTrue(unaccented.isNotEmpty())
-        assertEquals("gps_speed", accented.first().item.id)
-        assertEquals("gps_speed", unaccented.first().item.id)
+        assertEquals("rest_reminder", accented.first().item.id)
+        assertEquals("rest_reminder", unaccented.first().item.id)
     }
 
     @Test
@@ -44,7 +44,6 @@ class SettingsSearchEngineTest {
 
     @Test
     fun findsV32DriverUtilitiesInBothLanguages() {
-        assertEquals("quiet_sleep", SettingsSearchEngine.search("im lang de ngu").firstOrNull()?.item?.id)
         assertEquals("vehicle_care", SettingsSearchEngine.search("dang kiem").firstOrNull()?.item?.id)
         assertEquals("emergency_rescue", SettingsSearchEngine.search("cuu ho 113").firstOrNull()?.item?.id)
         assertEquals("maps_home_work", SettingsSearchEngine.search("ve nha").firstOrNull()?.item?.id)

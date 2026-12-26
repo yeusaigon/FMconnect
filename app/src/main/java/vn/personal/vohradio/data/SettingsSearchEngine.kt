@@ -156,18 +156,6 @@ object SettingsSearchEngine {
             "kenh mac dinh khoi dong mo app startup station default channel"
         ),
         SettingsSearchItem(
-            "rush_910", SUB_ORDER, "switchRushHour910",
-            "Giờ cao điểm tự bật 91.0 HCM", "Rush Hour Auto VOV Traffic 91.0",
-            "T2-T6 khung 6h30-9h và 16h30-19h ưu tiên 91.0", "Auto prioritize 91.0 traffic during weekday rush hours",
-            "gio cao diem ket xe 91.0 vov giao thong rush hour traffic auto"
-        ),
-        SettingsSearchItem(
-            "evening_relax", SUB_ORDER, "switchEveningRelax",
-            "Lịch thư giãn lái đêm sau 21h", "Evening Relax Routine (After 9 PM)",
-            "Tự chuyển Jazz / Acoustic êm dịu khi mở muộn", "Auto switch to Jazz or Acoustic late at night",
-            "thu gian lai dem 21h jazz groove mellow evening relax night routine"
-        ),
-        SettingsSearchItem(
             "sort_az", SUB_ORDER, "switchSortAZ",
             "Sắp xếp & Thứ tự kênh Radio", "Station Sorting & Custom Order",
             "Xếp theo A-Z hoặc kéo thả thứ tự yêu thích", "Sort A-Z or drag custom channel order",
@@ -224,18 +212,6 @@ object SettingsSearchEngine {
             "Nhắc nghỉ lái đường dài (1h–3h)", "Long-Drive Rest Reminder",
             "Giọng AI nhắc nghỉ ngơi khi chạy xe liên tục", "AI voice reminder to rest on long trips",
             "nhac nghi lai duong dai met moi rest reminder break fatigue"
-        ),
-        SettingsSearchItem(
-            "gps_speed", SUB_PLAYBACK, "switchSpeedHud",
-            "GPS Tốc độ & Cảnh báo vượt tốc độ", "GPS Speed HUD & Speed Limit Alert",
-            "Hiện km/h, quãng đường và cảnh báo quá 60–120 km/h", "Show km/h HUD, trip distance & speeding alerts",
-            "gps toc do van toc vuot toc do km/h cao toc speed hud alert limit"
-        ),
-        SettingsSearchItem(
-            "highway_boost", SUB_PLAYBACK, "switchHighwayAutoVoiceBoost",
-            "Cao tốc tự tăng độ rõ giọng nói", "Highway Auto Voice Clarity Boost",
-            "Khi chạy > 75 km/h tự khử ù gió tăng dải giọng", "Boost voice clarity automatically above 75 km/h",
-            "cao toc tang giong on gio highway voice boost"
         ),
         SettingsSearchItem(
             "bt_car", SUB_PLAYBACK, "switchBtAutoTrigger",
@@ -317,15 +293,9 @@ object SettingsSearchEngine {
         ),
         SettingsSearchItem(
             "check_update", SUB_HUB, "btnCallAuthor",
-            "Kiểm tra cập nhật & Tác giả GitHub", "Check Updates & GitHub Author",
-            "Kiểm tra phiên bản APK mới trên GitHub yeusaigon", "Check GitHub Releases for latest version & feedback",
+            "Tác giả & Kiểm tra cập nhật", "Author & Check Updates",
+            "Thông tin tác giả, phiên bản, ngày cập nhật & nút cập nhật", "Author, version, build date & instant update check",
             "cap nhat phien ban moi update github tac gia author version"
-        ),
-        SettingsSearchItem(
-            "quiet_sleep", SUB_HUB, "btnResetDefaults",
-            "Im lặng để ngủ (Quiet Sleep)", "Quiet Sleep Mode",
-            "Giảm 50% âm lượng, EQ đêm, tắt giọng đọc & dịu mắt", "50% volume, EQ Night, mute voice prompts & warm dim",
-            "im lang de ngu ngu yen tren xe quiet cabin sleep mode yen lang giam am luong"
         ),
         SettingsSearchItem(
             "vehicle_care", SUB_HUB, "btnResetDefaults",
@@ -347,9 +317,9 @@ object SettingsSearchEngine {
         ),
         SettingsSearchItem(
             "weather_greeting", SUB_HUB, "btnResetDefaults",
-            "Thời tiết buổi sáng & Tốc độ OSM", "Morning Weather & Auto OSM Speed",
-            "Đọc thời tiết Open-Meteo & dò tốc độ đường OSM", "Append Open-Meteo weather & opt-in OSM road speed limit",
-            "thoi tiet buoi sang mua nang open meteo toc do doan duong tu dong osm weather speed"
+            "Thời tiết buổi sáng", "Morning Weather Greeting",
+            "Đọc thời tiết Open-Meteo sau lời chào buổi sáng", "Append Open-Meteo weather to morning voice greeting",
+            "thoi tiet buoi sang mua nang open meteo weather greeting"
         ),
         SettingsSearchItem(
             "display_profile", SUB_THEME, "btnProfileCar",

@@ -1,5 +1,10 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v35.0` (`Build 35` · 2026-12-26)
+- **Tinh giản chuyên sâu tập trung Nghe Đài, Podcast, Nhạc Offline & Tiện ích thiết yếu:**
+  - **Loại bỏ 3 nhóm tính năng dư thừa để app gọn nhẹ & nhanh hơn:** Gỡ bỏ hoàn toàn *Đồng hồ & Cảnh báo Tốc độ GPS / Cao tốc OSM*, *Chế độ Im lặng để ngủ (Không làm phiền)*, *Giờ cao điểm tự ưu tiên 91.0 HCM*, và *Thư giãn buổi tối (21:00–05:00)*. Toàn bộ các tiện ích cốt lõi (Nhắc hạn Đăng kiểm/Bảo hiểm/Nhớt, Cứu hộ Offline & Tọa độ GPS, Maps Về Nhà/Đi Làm, Thời tiết sáng, Giảm chói đêm, Hẹn giờ tắt) tiếp tục hoạt động trọn vẹn.
+  - **Thẻ Tác giả & Cập nhật chuẩn mới (2 dòng · 1 nút hành động):** Chỉ hiển thị Icon, **Tên phần mềm + Phiên bản**, **Tác giả + Ngày cập nhật**, cùng duy nhất nút **`Kiểm tra` / `Cập nhật`** (tự động kiểm tra bản mới ngầm ngay khi mở trang *Cài đặt*), bỏ toàn bộ link dài và nút phụ thừa.
+
 ## `v34.0` (`Build 34` · 2026-12-25)
 - **Nhận diện chuẩn Đầu Android ô tô mọi kích cỡ & Phân biệt Tablet / Màn hẹp:**
   - **Sửa triệt để lỗi đầu Android ô tô bị nhận nhầm thành Tablet / Điện thoại xoay ngang:** Bổ sung bộ nhận diện phần cứng đầu xe thế hệ mới (`queryIntentActivities` tương thích Android 15 phát hiện Zlink/Tlink/Carlink/FYT/Topway/XYAuto + kiểm tra điện áp pin thực & cảm biến rung/tiệm cận trên màn ngang `< 600dp`), đồng thời truyền tín hiệu cảm biến thật vào bộ phân loại tư thế để không còn hiện nhầm thanh Navigation Rail thứ 2 cạnh dock xe hơi.

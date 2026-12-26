@@ -36,21 +36,7 @@ class HardwareAndRoutinesTest {
     }
 
     @Test
-    fun gpsHelpers_speedCompassAndDistance() {
-        assertEquals(0, SpeedMonitorHelper.msToKmh(0.2f))
-        assertEquals(36, SpeedMonitorHelper.msToKmh(10f))
-        assertEquals(108, SpeedMonitorHelper.msToKmh(30f))
-        assertEquals("B", SpeedMonitorHelper.bearingToCompassVn(0f))
-        assertEquals("ĐB", SpeedMonitorHelper.bearingToCompassVn(45f))
-        assertEquals("Đ", SpeedMonitorHelper.bearingToCompassVn(90f))
-        assertEquals("N", SpeedMonitorHelper.bearingToCompassVn(180f))
-        assertEquals("T", SpeedMonitorHelper.bearingToCompassVn(270f))
-        assertEquals("TB", SpeedMonitorHelper.bearingToCompassVn(315f))
-        assertEquals("12.4 km", SpeedMonitorHelper.formatTripKm(12.36f))
-    }
-
-    @Test
-    fun fadeOutAndNightAndEveningWindows() {
+    fun fadeOutAndNightWindows() {
         assertEquals(1f, StationRepository.computeFadeOutVolume(25_000L), 0.001f)
         assertEquals(0.5f, StationRepository.computeFadeOutVolume(10_000L), 0.001f)
         assertEquals(0f, StationRepository.computeFadeOutVolume(0L), 0.001f)
@@ -58,9 +44,5 @@ class HardwareAndRoutinesTest {
         assertTrue(StationRepository.isNightClockNow(hcmCal(20, 0)))
         assertTrue(StationRepository.isNightClockNow(hcmCal(4, 59)))
         assertFalse(StationRepository.isNightClockNow(hcmCal(12, 0)))
-
-        assertTrue(StationRepository.isEveningRelaxNow(hcmCal(21, 0)))
-        assertTrue(StationRepository.isEveningRelaxNow(hcmCal(3, 30)))
-        assertFalse(StationRepository.isEveningRelaxNow(hcmCal(18, 0)))
     }
 }

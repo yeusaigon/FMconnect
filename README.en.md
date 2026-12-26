@@ -3,7 +3,7 @@
 **Vietnamese Radio, Ad-Free 24/7 International Radio, Vietnamese Podcasts, and Offline Music Player** tailored for **Android Phones**, **Foldable Devices (Z Fold / Z Flip / Pixel Fold)**, **Phone Landscape Mounts**, **Android Auto (Wi-Fi / USB)**, and **Landscape Android Car Head Units**.
 
 🌐 **Language / Ngôn ngữ:** [Tiếng Việt](README.md) | **English**  
-📦 **Latest Release:** `v34.0` (`Build 34`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
+📦 **Latest Release:** `v35.0` (`Build 35`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
 ⬇️ **Download APK:** [GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest) · 📜 [Changelog](CHANGELOG.md)
 
 ---
@@ -43,7 +43,7 @@
 - **Driver-First Intelligence & 100 Context Scenarios:**
   - Embedded offline Vietnamese voice prompts (412 uncompressed MP3 clips) for frequency announcements, personalized greetings, and Vietnamese solar/lunar holiday notices.
   - **100 Smart Situational Scenarios** distinguishing *Standalone Phone*, *Android Auto Wi-Fi/USB*, and *Direct Android Head-Units* via multi-sensor & GPS verification with zero false indoor alarms.
-  - Long-drive rest reminders, GPS speed HUD & speed-limit alert, ambient light night anti-glare dimmer, and built-in DSP equalizer (`Voice`, `Bass`, `Night`).
+  - Long-drive rest reminders, ambient light night anti-glare dimmer, built-in DSP equalizer (`Voice`, `Bass`, `Night`), offline vehicle expiry book, emergency hotlines, Home/Work Maps shortcuts, and morning weather.
 - **Bilingual UI, Fuzzy Settings Search & Auto-Update:** Instant **Vietnamese ↔ English** interface switch; typo-tolerant bilingual settings search with auto-scroll highlight; Spotify-tinted `4×1` and `2×1` widgets; JSON backup/restore; **built-in GitHub Releases update notifier**.
 
 ---

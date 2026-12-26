@@ -210,7 +210,6 @@ class StationRepository(private val context: Context) {
             .putBoolean(KEY_PAUSE_ON_NAV, false)
             .putBoolean(KEY_KEEP_SCREEN_ON, false)
             .putBoolean(KEY_KEEP_SCREEN_ON_CHARGING, true)
-            .putBoolean(KEY_RUSH_HOUR_AUTO_910, false)
             .putBoolean(KEY_SMART_RESUME_MUSIC, true)
             .putBoolean(KEY_VALIDATE_REAL_INTERNET, true)
             .putBoolean(KEY_STEERING_TRIPLE_TOGGLE, true)
@@ -223,12 +222,7 @@ class StationRepository(private val context: Context) {
             .putBoolean(KEY_PODCAST_SKIP_SILENCE, false)
             .putBoolean(KEY_PODCAST_WIFI_CACHE, false)
             .putString(KEY_NIGHT_DIM_MODE, "off")
-            .putBoolean(KEY_EVENING_RELAX_ENABLED, false)
-            .putString(KEY_EVENING_RELAX_STATION_ID, "intl_swissjazz")
             .putBoolean(KEY_BT_AUTO_TRIGGER, false)
-            .putBoolean(KEY_SPEED_HUD_ENABLED, false)
-            .putInt(KEY_SPEED_ALERT_LIMIT_KMH, 80)
-            .putBoolean(KEY_HIGHWAY_AUTO_VOICE_BOOST, true)
             .putInt(KEY_REST_REMINDER_MIN, 120)
             .putBoolean(KEY_AUTO_FALLBACK, true)
             .putBoolean(KEY_OFFLINE_MUSIC_FALLBACK, true)
@@ -400,19 +394,7 @@ class StationRepository(private val context: Context) {
             .apply()
     }
 
-    fun isRushHourAuto910Enabled(): Boolean = prefs.getBoolean(KEY_RUSH_HOUR_AUTO_910, false)
-
-    fun setRushHourAuto910Enabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_RUSH_HOUR_AUTO_910, enabled).apply()
-    }
-
     fun resolveStartupStationId(stations: List<RadioStation>): String? {
-        if (isEveningRelaxEnabled() && isEveningRelaxNow()) {
-            return getEveningRelaxStationId()
-        }
-        if (isRushHourAuto910Enabled() && VietnamCalendar.isRushHourNow()) {
-            if (stations.any { it.id == "vovgthcm" }) return "vovgthcm"
-        }
         val preferred = getDefaultStartupStationId()
         if (preferred != "last" && stations.any { it.id == preferred }) return preferred
         return getLastStationId()?.takeIf { id -> stations.any { it.id == id } } ?: stations.firstOrNull()?.id
@@ -438,15 +420,6 @@ class StationRepository(private val context: Context) {
     fun getNightDimMode(): String = prefs.getString(KEY_NIGHT_DIM_MODE, "off") ?: "off"
     fun setNightDimMode(mode: String) = prefs.edit().putString(KEY_NIGHT_DIM_MODE, mode).apply()
 
-    fun isEveningRelaxEnabled(): Boolean = prefs.getBoolean(KEY_EVENING_RELAX_ENABLED, false)
-    fun setEveningRelaxEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_EVENING_RELAX_ENABLED, enabled).apply()
-
-    fun getEveningRelaxStationId(): String {
-        val id = prefs.getString(KEY_EVENING_RELAX_STATION_ID, "intl_swissjazz") ?: "intl_swissjazz"
-        return if (id == "intl_swissclassic" || id == "intl_swisspop") "intl_rpmellow" else id
-    }
-    fun setEveningRelaxStationId(id: String) = prefs.edit().putString(KEY_EVENING_RELAX_STATION_ID, id).apply()
-
     fun isBtAutoTriggerEnabled(): Boolean = prefs.getBoolean(KEY_BT_AUTO_TRIGGER, false)
     fun setBtAutoTriggerEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_BT_AUTO_TRIGGER, enabled).apply()
 
@@ -455,16 +428,6 @@ class StationRepository(private val context: Context) {
     fun setBtCarDevice(address: String?, name: String?) {
         prefs.edit().putString(KEY_BT_CAR_ADDR, address).putString(KEY_BT_CAR_NAME, name).apply()
     }
-
-    fun isSpeedHudEnabled(): Boolean = prefs.getBoolean(KEY_SPEED_HUD_ENABLED, false)
-    fun setSpeedHudEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_SPEED_HUD_ENABLED, enabled).apply()
-
-    /** 0 = Off, 60, 80 (default), 100, 120 km/h */
-    fun getSpeedAlertLimitKmh(): Int = prefs.getInt(KEY_SPEED_ALERT_LIMIT_KMH, 80)
-    fun setSpeedAlertLimitKmh(limit: Int) = prefs.edit().putInt(KEY_SPEED_ALERT_LIMIT_KMH, limit).apply()
-
-    fun isHighwayAutoVoiceBoostEnabled(): Boolean = prefs.getBoolean(KEY_HIGHWAY_AUTO_VOICE_BOOST, true)
-    fun setHighwayAutoVoiceBoostEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_HIGHWAY_AUTO_VOICE_BOOST, enabled).apply()
 
     fun isKeepScreenOnChargingOnly(): Boolean = prefs.getBoolean(KEY_KEEP_SCREEN_ON_CHARGING, true)
 
@@ -585,21 +548,15 @@ class StationRepository(private val context: Context) {
         private const val KEY_PODCAST_SKIP_SILENCE = "podcast_skip_silence"
         private const val KEY_PODCAST_WIFI_CACHE = "podcast_wifi_cache"
         private const val KEY_NIGHT_DIM_MODE = "night_dim_mode"
-        private const val KEY_EVENING_RELAX_ENABLED = "evening_relax_enabled"
-        private const val KEY_EVENING_RELAX_STATION_ID = "evening_relax_station_id"
         private const val KEY_BT_AUTO_TRIGGER = "bt_auto_trigger"
         private const val KEY_BT_CAR_ADDR = "bt_car_address"
         private const val KEY_BT_CAR_NAME = "bt_car_name"
-        private const val KEY_SPEED_HUD_ENABLED = "speed_hud_enabled"
-        private const val KEY_SPEED_ALERT_LIMIT_KMH = "speed_alert_limit_kmh"
-        private const val KEY_HIGHWAY_AUTO_VOICE_BOOST = "highway_auto_voice_boost"
         private const val KEY_REST_REMINDER_MIN = "rest_reminder_min"
         private const val KEY_AUTO_FALLBACK = "auto_fallback_enabled"
         private const val KEY_OFFLINE_MUSIC_FALLBACK = "offline_music_fallback"
         private const val KEY_RADIO_BACK_MODE = "radio_back_mode"
         private const val KEY_LAST_LOCAL_TRACK_ID = "last_local_track_id"
         private const val KEY_LAST_LOCAL_POS_MS = "last_local_pos_ms"
-        private const val KEY_RUSH_HOUR_AUTO_910 = "rush_hour_auto_910"
         private const val KEY_KEEP_SCREEN_ON_CHARGING = "keep_screen_on_charging"
         private const val KEY_MUSIC_SHUFFLE = "music_shuffle"
         const val RADIO_BACK_OFF = "off"
@@ -661,12 +618,6 @@ class StationRepository(private val context: Context) {
         fun isNightClockNow(cal: java.util.Calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))): Boolean {
             val mins = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
             return mins >= 20 * 60 || mins < 5 * 60 + 30
-        }
-
-        /** Evening relax routine window: 21:00–05:00 local HCMC time */
-        fun isEveningRelaxNow(cal: java.util.Calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))): Boolean {
-            val h = cal.get(java.util.Calendar.HOUR_OF_DAY)
-            return h >= 21 || h < 5
         }
     }
 }

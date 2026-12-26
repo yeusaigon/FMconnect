@@ -106,23 +106,6 @@
                 android:textStyle="bold"
                 android:visibility="gone" />
 
-            <!-- Compact GPS Speed pill (hidden until user enables GPS Speed HUD) -->
-            <TextView
-                android:id="@+id/tvHomeGpsChip"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="7dp"
-                android:background="@drawable/bg_avatar_pill"
-                android:clickable="true"
-                android:focusable="true"
-                android:paddingHorizontal="9dp"
-                android:paddingVertical="4dp"
-                android:text="0 km/h"
-                android:textColor="@color/fm_accent_cyan"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
             <!-- Prominent right-aligned User Avatar Pill -->
             <LinearLayout
                 android:id="@+id/btnUserAvatar"
@@ -1023,120 +1006,98 @@
                     android:layout_height="0dp"
                     android:layout_weight="1" />
 
-                <!-- Row 5: Ultra-Clean Compact About + Author Card (1-line info + crisp single-line pills) -->
+                <!-- Row 5: Sleek 2-Line 1-Action Author & Update Card (Connect Standard) -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     app:cardBackgroundColor="@color/fm_card_bg"
-                    app:cardCornerRadius="18dp"
+                    app:cardCornerRadius="16dp"
                     app:strokeColor="@color/fm_card_stroke"
                     app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
                         android:paddingHorizontal="14dp"
                         android:paddingVertical="12dp">
 
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                        <com.google.android.material.imageview.ShapeableImageView
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:contentDescription="@null"
+                            android:src="@mipmap/ic_launcher"
+                            app:shapeAppearanceOverlay="@style/RoundedCoverShape" />
 
-                            <com.google.android.material.imageview.ShapeableImageView
-                                android:layout_width="36dp"
-                                android:layout_height="36dp"
-                                android:contentDescription="@null"
-                                android:src="@mipmap/ic_launcher"
-                                app:shapeAppearanceOverlay="@style/RoundedCoverShape" />
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="11dp"
+                            android:layout_marginEnd="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
 
                             <LinearLayout
-                                android:layout_width="0dp"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="10dp"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
 
                                 <TextView
                                     android:id="@+id/tvAppVersionLine"
-                                    android:layout_width="match_parent"
+                                    android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:ellipsize="end"
                                     android:maxLines="1"
                                     android:text="@string/app_name"
                                     android:textColor="@color/fm_text_primary"
-                                    android:textSize="14sp"
+                                    android:textSize="14.5sp"
                                     android:textStyle="bold" />
 
                                 <TextView
-                                    android:layout_width="match_parent"
+                                    android:id="@+id/tvAppVersionBadge"
+                                    android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginTop="1dp"
-                                    android:ellipsize="end"
-                                    android:maxLines="1"
-                                    android:text="@string/author_footer"
-                                    android:textColor="@color/fm_text_secondary"
-                                    android:textSize="11.5sp" />
+                                    android:layout_marginStart="7dp"
+                                    android:background="@drawable/bg_status_badge"
+                                    android:paddingHorizontal="7dp"
+                                    android:paddingVertical="2dp"
+                                    android:text="v35.0"
+                                    android:textColor="@color/fm_accent_soft_text"
+                                    android:textSize="11sp"
+                                    android:textStyle="bold" />
                             </LinearLayout>
 
                             <TextView
-                                android:id="@+id/tvAppVersionBadge"
-                                android:layout_width="wrap_content"
+                                android:id="@+id/tvAppAuthorDate"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:background="@drawable/bg_status_badge"
-                                android:paddingHorizontal="9dp"
-                                android:paddingVertical="4dp"
-                                android:text="v34.0"
-                                android:textColor="@color/fm_accent_soft_text"
-                                android:textSize="11sp"
-                                android:textStyle="bold" />
+                                android:layout_marginTop="2dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="@string/author_footer"
+                                android:textColor="@color/fm_text_secondary"
+                                android:textSize="11.5sp" />
                         </LinearLayout>
 
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnCallAuthor"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="38dp"
-                                android:layout_weight="1"
-                                android:ellipsize="end"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:maxLines="1"
-                                android:paddingHorizontal="8dp"
-                                android:text="@string/btn_check_update"
-                                android:textColor="@color/fm_tonal_text"
-                                android:textSize="12sp"
-                                app:backgroundTint="@color/fm_tonal_bg"
-                                app:cornerRadius="11dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnSmsAuthor"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="38dp"
-                                android:layout_marginStart="8dp"
-                                android:layout_weight="1"
-                                android:ellipsize="end"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:maxLines="1"
-                                android:paddingHorizontal="8dp"
-                                android:text="@string/btn_github"
-                                android:textColor="@color/fm_tonal_text"
-                                android:textSize="12sp"
-                                app:backgroundTint="@color/fm_tonal_bg"
-                                app:cornerRadius="11dp" />
-                        </LinearLayout>
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnCallAuthor"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="13dp"
+                            android:text="@string/btn_check_update"
+                            android:textColor="@color/fm_tonal_text"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/fm_tonal_bg"
+                            app:cornerRadius="11dp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -2350,94 +2311,6 @@
                             android:background="@color/fm_row_sep" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchRushHour910"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Giờ cao điểm ưu tiên 91.0 HCM"
-                            android:textColor="@color/fm_text_primary"
-                            android:textSize="13.5sp" />
-
-                        <TextView
-                            android:id="@+id/tvRushHourHint"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="T2–T6 · 06:30–09:00 &amp; 16:30–19:00"
-                            android:textColor="@color/fm_text_secondary"
-                            android:textSize="11.5sp" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginVertical="10dp"
-                            android:background="@color/fm_row_sep" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchEveningRelax"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Thư giãn buổi tối (21:00–05:00)"
-                            android:textColor="@color/fm_text_primary"
-                            android:textSize="13.5sp" />
-
-                        <LinearLayout
-                            android:id="@+id/groupEveningStation"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:background="@drawable/bg_seg_track"
-                            android:orientation="horizontal"
-                            android:padding="3dp"
-                            android:visibility="gone">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnEveningJazz"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="32dp"
-                                android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:paddingHorizontal="2dp"
-                                android:text="Swiss Jazz"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnEveningGroove"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="32dp"
-                                android:layout_marginStart="2dp"
-                                android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:paddingHorizontal="2dp"
-                                android:text="Groove"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnEveningMellow"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="32dp"
-                                android:layout_marginStart="2dp"
-                                android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:paddingHorizontal="2dp"
-                                android:text="RP Mellow"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
-                        </LinearLayout>
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginVertical="10dp"
-                            android:background="@color/fm_row_sep" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchDoubleTapPlayer"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -3278,132 +3151,6 @@
                             android:layout_marginVertical="8dp"
                             android:background="@color/fm_row_sep" />
 
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchSpeedHud"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Đồng hồ tốc độ GPS (điện thoại / màn xe)"
-                            android:textColor="@color/fm_text_primary"
-                            android:textSize="13.5sp" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="AA Wi-Fi bị Google khóa. Chỉ xin quyền GPS khi bật."
-                            android:textColor="@color/fm_text_secondary"
-                            android:textSize="11sp" />
-
-                        <LinearLayout
-                            android:id="@+id/groupSpeedOptions"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:orientation="vertical"
-                            android:visibility="gone">
-
-                            <TextView
-                                android:id="@+id/tvSpeedLimitLabel"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Cảnh báo vượt tốc độ: 80 km/h"
-                                android:textColor="@color/fm_text_primary"
-                                android:textSize="12sp"
-                                android:textStyle="bold" />
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="6dp"
-                                android:background="@drawable/bg_seg_track"
-                                android:orientation="horizontal"
-                                android:padding="3dp">
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/btnSpeedOff"
-                                    style="@style/Widget.Material3.Button.TonalButton"
-                                    android:layout_width="0dp"
-                                    android:layout_height="32dp"
-                                    android:layout_weight="1"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:paddingHorizontal="2dp"
-                                    android:text="Tắt"
-                                    android:textSize="11sp"
-                                    app:cornerRadius="8dp" />
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/btnSpeed60"
-                                    style="@style/Widget.Material3.Button.TonalButton"
-                                    android:layout_width="0dp"
-                                    android:layout_height="32dp"
-                                    android:layout_marginStart="2dp"
-                                    android:layout_weight="1"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:paddingHorizontal="2dp"
-                                    android:text="60"
-                                    android:textSize="11sp"
-                                    app:cornerRadius="8dp" />
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/btnSpeed80"
-                                    style="@style/Widget.Material3.Button.TonalButton"
-                                    android:layout_width="0dp"
-                                    android:layout_height="32dp"
-                                    android:layout_marginStart="2dp"
-                                    android:layout_weight="1"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:paddingHorizontal="2dp"
-                                    android:text="80"
-                                    android:textSize="11sp"
-                                    app:cornerRadius="8dp" />
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/btnSpeed100"
-                                    style="@style/Widget.Material3.Button.TonalButton"
-                                    android:layout_width="0dp"
-                                    android:layout_height="32dp"
-                                    android:layout_marginStart="2dp"
-                                    android:layout_weight="1"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:paddingHorizontal="2dp"
-                                    android:text="100"
-                                    android:textSize="11sp"
-                                    app:cornerRadius="8dp" />
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/btnSpeed120"
-                                    style="@style/Widget.Material3.Button.TonalButton"
-                                    android:layout_width="0dp"
-                                    android:layout_height="32dp"
-                                    android:layout_marginStart="2dp"
-                                    android:layout_weight="1"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:paddingHorizontal="2dp"
-                                    android:text="120"
-                                    android:textSize="11sp"
-                                    app:cornerRadius="8dp" />
-                            </LinearLayout>
-
-                            <com.google.android.material.materialswitch.MaterialSwitch
-                                android:id="@+id/switchHighwayAutoVoiceBoost"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                android:text="Tự tăng rõ giọng khi chạy ≥ 75 km/h"
-                                android:textColor="@color/fm_text_primary"
-                                android:textSize="12.5sp" />
-                        </LinearLayout>
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginVertical="8dp"
-                            android:background="@color/fm_row_sep" />
-
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -4097,36 +3844,6 @@
                     android:layout_marginTop="0dp"
                     android:gravity="center_horizontal"
                     android:orientation="vertical">
-
-                    <LinearLayout
-                        android:id="@+id/sheetGpsRow"
-                        android:layout_width="wrap_content"
-                        android:layout_height="28dp"
-                        android:layout_marginBottom="8dp"
-                        android:background="@drawable/bg_transport_deck"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="12dp"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:id="@+id/tvSheetSpeedChip"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0 km/h"
-                            android:textColor="@color/fm_accent_cyan"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvSheetTripChip"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:text="0.0 km"
-                            android:textColor="@color/fm_text_secondary"
-                            android:textSize="11.5sp" />
-                    </LinearLayout>
 
                     <TextView
                         android:id="@+id/tvSheetTitle"

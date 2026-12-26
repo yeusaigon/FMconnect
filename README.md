@@ -3,7 +3,7 @@
 **Ứng dụng nghe Radio Việt Nam, Radio Quốc tế 24/7, Podcast Tiếng Việt và Nhạc Offline** tối ưu chuyên biệt cho **Điện thoại Android**, **Điện thoại Màn hình Gập (Z Fold / Z Flip / Pixel Fold)**, **Điện thoại xoay ngang**, **Android Auto (Wi-Fi / USB)** và **Màn hình ngang đầu Android ô tô**.
 
 🌐 **Ngôn ngữ / Language:** **Tiếng Việt** | [English](README.en.md)  
-📦 **Phiên bản mới nhất:** `v34.0` (`Build 34`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
+📦 **Phiên bản mới nhất:** `v35.0` (`Build 35`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
 ⬇️ **Tải bản cài đặt APK:** [GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest) · 📜 [Lịch sử phiên bản](CHANGELOG.md)
 
 ---
@@ -43,7 +43,7 @@
 - **Hỗ trợ lái xe an toàn & 100 Kịch bản Thông minh:**
   - Thông báo giọng nói tiếng Việt offline (412 clip MP3 tích hợp sẵn) khi chuyển kênh, chào theo tên & lịch Âm Dương / lễ Tết.
   - Hệ thống **100 kịch bản ngữ cảnh** tự phân biệt *Điện thoại*, *Android Auto Wi-Fi/USB* và *Đầu Android ô tô*, kết hợp GPS + cảm biến chuyển động/ánh sáng/nhiệt pin để nhắc đúng lúc, không làm phân tâm khi lái.
-  - Nhắc nghỉ lái đường dài, đồng hồ tốc độ GPS & cảnh báo vượt ngưỡng, tự giảm chói ban đêm, DSP (`Voice`, `Bass`, `Night`) và chuyển nhanh `91.0 HCM` ↔ `99.9 MHz`.
+  - Nhắc nghỉ lái đường dài, tự giảm chói ban đêm, DSP (`Voice`, `Bass`, `Night`), Sổ nhắc hạn xe, Cứu hộ Offline, Maps Về Nhà/Đi Làm, Thời tiết sáng và chuyển nhanh `91.0 HCM` ↔ `99.9 MHz`.
 - **Song ngữ Việt/Anh, Tìm kiếm Cài đặt & Cập nhật tự động:** Đổi ngôn ngữ **Tiếng Việt ↔ English** tức thì; tìm nhanh cài đặt có dấu/không dấu/gần đúng; Widget `4×1` & `2×1` kiểu Spotify; sao lưu JSON; **tự động thông báo bản mới từ GitHub Releases**.
 
 ---

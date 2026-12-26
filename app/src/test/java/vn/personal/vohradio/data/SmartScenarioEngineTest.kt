@@ -60,12 +60,12 @@ class SmartScenarioEngineTest {
     }
 
     @Test
-    fun enforcesDualSensorPhysicsForHarshBrakingAndBlocksIndoorOrPotholeFalseAlarms() {
+    fun blocksPhoneOrFoldableTiltAlarmsAndFiresOnlyOnHeadUnitMotion() {
         val stationaryPhoneTilt = LiveScenarioContext(
             deviceMode = DeviceRunMode.STANDALONE_PHONE,
             sensorVehicleMoving = true,
-            harshBrakingRecent = true,
-            speedKmh = 0
+            continuousDriveMinutes = 180,
+            restLimitMinutes = 120
         )
         assertNull(SmartScenarioEngine.evaluateLiveContext(stationaryPhoneTilt) { true })
 
@@ -74,47 +74,29 @@ class SmartScenarioEngineTest {
             isCarLandscape = true,
             isWideScreen = true,
             sensorVehicleMoving = true,
-            harshBrakingRecent = true,
-            speedKmh = 0
+            continuousDriveMinutes = 180,
+            restLimitMinutes = 120
         )
         assertNull(SmartScenarioEngine.evaluateLiveContext(foldableLandscapeShake) { true })
 
-        val potholeAtSpeed = LiveScenarioContext(
+        val headUnitDrivingRest = LiveScenarioContext(
             deviceMode = DeviceRunMode.DIRECT_HEAD_UNIT,
-            speedHudEnabled = true,
-            hasLocationPermission = true,
-            speedKmh = 53,
-            recentPeakSpeedKmh = 55,
-            recentSpeedDropKmh = 2,
             sensorVehicleMoving = true,
-            harshBrakingRecent = true
+            continuousDriveMinutes = 135,
+            restLimitMinutes = 120
         )
-        assertNull(SmartScenarioEngine.evaluateLiveContext(potholeAtSpeed) { true })
-
-        val verifiedHardBrake = LiveScenarioContext(
-            deviceMode = DeviceRunMode.STANDALONE_PHONE,
-            speedHudEnabled = true,
-            hasLocationPermission = true,
-            speedKmh = 30,
-            recentPeakSpeedKmh = 54,
-            recentSpeedDropKmh = 24,
-            sensorVehicleMoving = true,
-            harshBrakingRecent = true
-        )
-        assertEquals("S017", SmartScenarioEngine.evaluateLiveContext(verifiedHardBrake) { true }?.id)
+        assertEquals("S013", SmartScenarioEngine.evaluateLiveContext(headUnitDrivingRest) { true }?.id)
     }
 
     @Test
     fun isolatesStandalonePhoneFromCarOnlyAlertsAndValidatesNetworkThresholds() {
         val phoneAtHomeNight = LiveScenarioContext(
             deviceMode = DeviceRunMode.STANDALONE_PHONE,
-            speedKmh = 0,
             continuousDriveMinutes = 180,
             restLimitMinutes = 120,
             hourOfDay = 2,
             isDarkAmbient = true,
             isNightDimEnabled = false,
-            isRushHourNow = true,
             isPlayingRadio = true,
             currentStationId = "fm999mhz"
         )
@@ -166,12 +148,6 @@ class SmartScenarioEngineTest {
             deviceMode = DeviceRunMode.ANDROID_AUTO_PROJECTION,
             isAutoWifiLink = true,
             isOnline = true,
-            speedHudEnabled = true,
-            hasLocationPermission = true,
-            speedKmh = 95,
-            speedLimitKmh = 80,
-            isOverSpeedLimit = true,
-            isHighway = true,
             isDarkAmbient = true,
             isNightDimEnabled = false,
             isPlayingPodcast = true,
@@ -223,19 +199,15 @@ class SmartScenarioEngineTest {
         )
         assertNull(SmartScenarioEngine.evaluateLiveContext(fakeBatteryHeadUnit) { true })
 
-        val headUnitRushParked = LiveScenarioContext(
+        val headUnitDarkParked = LiveScenarioContext(
             deviceMode = DeviceRunMode.DIRECT_HEAD_UNIT,
             isCarLandscape = true,
-            isRushHourNow = true,
-            isPlayingRadio = true,
-            currentStationId = "fm999mhz",
+            isDarkAmbient = true,
+            isNightDimEnabled = false,
             sensorVehicleMoving = false,
             appUptimeSeconds = 25L
         )
-        assertEquals("S031", SmartScenarioEngine.evaluateLiveContext(headUnitRushParked) { true }?.id)
-
-        val headUnitRushMoving = headUnitRushParked.copy(sensorVehicleMoving = true)
-        assertNotEquals("S031", SmartScenarioEngine.evaluateLiveContext(headUnitRushMoving) { true }?.id)
+        assertEquals("S021", SmartScenarioEngine.evaluateLiveContext(headUnitDarkParked) { true }?.id)
 
         val headUnitLongDrive = LiveScenarioContext(
             deviceMode = DeviceRunMode.DIRECT_HEAD_UNIT,
@@ -270,40 +242,14 @@ class SmartScenarioEngineTest {
             isOnline = false, offlineSeconds = 7, isPlayingPodcast = true, podcastWifiAutoCacheEnabled = false
         )) { true }?.id)
 
-        // S011: GPS speed limit exceeded
-        assertEquals("S011", SmartScenarioEngine.evaluateLiveContext(LiveScenarioContext(
-            speedHudEnabled = true, hasLocationPermission = true, speedKmh = 92, speedLimitKmh = 80, isOverSpeedLimit = true
-        )) { true }?.id)
-
-        // S012: Highway auto voice boost ONLY when EQ is manual off
-        val hwCtx = LiveScenarioContext(
-            speedHudEnabled = true, hasLocationPermission = true, speedKmh = 82, isHighway = true,
-            highwayBoostEnabled = true, isEqManualOff = true
-        )
-        assertEquals("S012", SmartScenarioEngine.evaluateLiveContext(hwCtx) { true }?.id)
-        assertNull(SmartScenarioEngine.evaluateLiveContext(hwCtx.copy(isEqManualOff = false)) { true })
-
-        // S014: Speed HUD enabled without Location permission
-        assertEquals("S014", SmartScenarioEngine.evaluateLiveContext(LiveScenarioContext(
-            speedHudEnabled = true, hasLocationPermission = false, appUptimeSeconds = 25L
-        )) { true }?.id)
-
-        // S016: Sustained slow urban rush-hour traffic (10 km/h)
-        assertEquals("S016", SmartScenarioEngine.evaluateLiveContext(LiveScenarioContext(
-            speedHudEnabled = true, hasLocationPermission = true, speedKmh = 10, slowTrafficSustained = true,
-            isRushHourNow = true, isPlayingRadio = true, currentStationId = "fm999mhz"
-        )) { true }?.id)
-
-        // S021: Night driving anti-glare tip (requires real cruising on phone)
+        // S021: Night cabin anti-glare tip on head-unit
         assertEquals("S021", SmartScenarioEngine.evaluateLiveContext(LiveScenarioContext(
-            deviceMode = DeviceRunMode.STANDALONE_PHONE, speedHudEnabled = true, hasLocationPermission = true,
-            speedKmh = 35, isDarkAmbient = true, isNightDimEnabled = false
+            deviceMode = DeviceRunMode.DIRECT_HEAD_UNIT, isDarkAmbient = true, isNightDimEnabled = false, appUptimeSeconds = 25L
         )) { true }?.id)
 
-        // S023: Late-night driving at 2 AM with verified motion
+        // S023: Late-night driving at 2 AM on moving head-unit
         assertEquals("S023", SmartScenarioEngine.evaluateLiveContext(LiveScenarioContext(
-            deviceMode = DeviceRunMode.STANDALONE_PHONE, speedHudEnabled = true, hasLocationPermission = true,
-            speedKmh = 40, hourOfDay = 2, isPlayingRadio = true
+            deviceMode = DeviceRunMode.DIRECT_HEAD_UNIT, sensorVehicleMoving = true, hourOfDay = 2, isPlayingRadio = true
         )) { true }?.id)
 
         // S032 & S034: Tet first 3 days & Lunar New Year's Eve when parked
@@ -350,7 +296,7 @@ class SmartScenarioEngineTest {
             isPlayingRadio = true, sleepTimerRemainingMin = 2, appUptimeSeconds = 25L
         )) { true }?.id)
 
-        // All 8 DISCRETE_EVENT scenarios respect mode & moving guard, and all 64 SILENT_PROTECTION never fire
+        // All 8 DISCRETE_EVENT scenarios respect mode & moving guard, and all 70 SILENT_PROTECTION never fire
         val discrete = SmartScenarioEngine.allScenarios.filter { it.triggerKind == ScenarioTriggerKind.DISCRETE_EVENT }
         assertEquals(8, discrete.size)
         for (sc in discrete) {
@@ -359,7 +305,7 @@ class SmartScenarioEngineTest {
             assertNull(SmartScenarioEngine.evaluateDiscreteEvent(sc.id, allowedMode, inVehicleMoving = true) { true })
         }
         val silent = SmartScenarioEngine.allScenarios.filter { it.triggerKind == ScenarioTriggerKind.SILENT_PROTECTION }
-        assertEquals(64, silent.size)
+        assertEquals(70, silent.size)
         for (sc in silent) {
             for (m in DeviceRunMode.entries) {
                 assertNull(SmartScenarioEngine.evaluateDiscreteEvent(sc.id, m, inVehicleMoving = false) { true })
@@ -370,10 +316,10 @@ class SmartScenarioEngineTest {
     @Test
     fun combinatorialThreeModeSafetyMatrixGuaranteesZeroCrossModeViolations() {
         val forbiddenOnHeadUnit = setOf("S082", "S083", "S051", "S052", "S005", "S044")
-        val forbiddenOnAutoProj = setOf("S002", "S005", "S011", "S012", "S016", "S017", "S021", "S023", "S031", "S043", "S051", "S052", "S059")
-        val forbiddenOnPhone = setOf("S031", "S043", "S059", "S044")
+        val forbiddenOnAutoProj = setOf("S002", "S005", "S013", "S021", "S023", "S043", "S051", "S052", "S059")
+        val forbiddenOnPhone = setOf("S013", "S021", "S023", "S043", "S059", "S044")
 
-        val speeds = listOf(0, 12, 45, 95)
+        val movingStates = listOf(false, true)
         val onlineStates = listOf(true, false)
         val phantomStates = listOf(false, true)
         val battLevels = listOf(10, 80)
@@ -381,7 +327,7 @@ class SmartScenarioEngineTest {
 
         var checkedCases = 0
         for (mode in DeviceRunMode.entries) {
-            for (spd in speeds) {
+            for (movingAccel in movingStates) {
                 for (online in onlineStates) {
                     for (phantom in phantomStates) {
                         for (batt in battLevels) {
@@ -395,17 +341,9 @@ class SmartScenarioEngineTest {
                                     isUnmeteredWifi = online && mode == DeviceRunMode.STANDALONE_PHONE,
                                     offlineSeconds = if (online) 0 else 10,
                                     phantomNetworkSeconds = if (!online && phantom) 10 else 0,
-                                    speedHudEnabled = true,
-                                    hasLocationPermission = true,
-                                    speedKmh = spd,
-                                    speedLimitKmh = 80,
-                                    isOverSpeedLimit = spd > 80,
-                                    isHighway = spd >= 75,
-                                    slowTrafficSustained = spd in 6..22,
-                                    recentPeakSpeedKmh = if (spd == 45) 65 else spd,
-                                    recentSpeedDropKmh = if (spd == 45) 20 else 0,
-                                    harshBrakingRecent = spd == 45,
-                                    sensorVehicleMoving = spd >= 12,
+                                    sensorVehicleMoving = movingAccel,
+                                    continuousDriveMinutes = if (movingAccel) 130 else 0,
+                                    restLimitMinutes = 120,
                                     batteryPercent = batt,
                                     batteryTempC = temp,
                                     hasRealBattery = true,
@@ -413,7 +351,6 @@ class SmartScenarioEngineTest {
                                     isDarkAmbient = true,
                                     isNightDimEnabled = false,
                                     hourOfDay = 2,
-                                    isRushHourNow = true,
                                     bluetoothEnabled = true,
                                     hasBluetoothDevice = false,
                                     isNativeCarUiMode = mode == DeviceRunMode.DIRECT_HEAD_UNIT,
@@ -431,7 +368,7 @@ class SmartScenarioEngineTest {
                                     val next = SmartScenarioEngine.evaluateLiveContext(ctx) { sc -> sc.id !in firedIds } ?: break
                                     assertEquals(ScenarioTriggerKind.LIVE_CONTEXT, next.triggerKind)
                                     assertTrue("${next.id} disallowed in $mode", mode in next.allowedModes)
-                                    val moving = spd >= 10 || (mode == DeviceRunMode.DIRECT_HEAD_UNIT && ctx.sensorVehicleMoving)
+                                    val moving = mode == DeviceRunMode.DIRECT_HEAD_UNIT && ctx.sensorVehicleMoving
                                     assertTrue("${next.id} unsafe while moving", !moving || next.allowWhileMoving)
                                     when (mode) {
                                         DeviceRunMode.DIRECT_HEAD_UNIT ->
@@ -449,6 +386,6 @@ class SmartScenarioEngineTest {
                 }
             }
         }
-        assertEquals(192, checkedCases)
+        assertEquals(96, checkedCases)
     }
 }
