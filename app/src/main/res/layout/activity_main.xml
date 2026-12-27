@@ -230,10 +230,11 @@
                         android:background="@color/fm_row_sep" />
 
                     <TextView
+                        android:id="@+id/tvIntlScrollHint"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Vuốt ngang ›"
-                        android:textColor="@color/fm_accent_cyan"
+                        android:text="@string/intl_hint_6ch"
+                        android:textColor="@color/fm_text_secondary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -256,12 +257,14 @@
                 </FrameLayout>
 
                 <LinearLayout
+                    android:id="@+id/phonePodcastHeader"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:layout_marginBottom="6dp"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:visibility="gone">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -312,7 +315,8 @@
                 <FrameLayout
                     android:id="@+id/phonePodcastSlot"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
+                    android:layout_height="wrap_content"
+                    android:visibility="gone">
 
                     <LinearLayout
                         android:id="@+id/gridPodcastChannels"
@@ -375,11 +379,17 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <ScrollView
+        <ScrollView
+            android:id="@+id/panelPodcastEpisodesScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <FrameLayout
+                android:id="@+id/carPodcastEpisodesSlot"
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:scrollbars="none">
+                android:layout_height="wrap_content">
 
                 <LinearLayout
                     android:id="@+id/listPodcastContainer"
@@ -387,7 +397,8 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:paddingBottom="6dp" />
-            </ScrollView>
+            </FrameLayout>
+        </ScrollView>
         </LinearLayout>
 
         <!-- Super-App Driver Shortcuts Dock (max 5 Auto/car apps, keeps Radio playing in background!) -->
@@ -418,6 +429,18 @@
             </HorizontalScrollView>
         </LinearLayout>
     </LinearLayout>
+
+    <!-- PAGE 1B: DEDICATED PODCAST TAB (Extracted to keep ActivityMainBinding modular) -->
+    <include
+        android:id="@+id/pagePodcastInclude"
+        layout="@layout/layout_page_podcast"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/miniPlayerCard"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
     <!-- PAGE 2: OFFLINE MUSIC LIBRARY (Auto-scan whole device >= 3 min) -->
     <LinearLayout
@@ -2325,6 +2348,14 @@
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
+
+                <!-- Car Head-Unit Layout Toggle (Extracted to keep ActivityMainBinding modular) -->
+                <include
+                    android:id="@+id/carLayoutSetting"
+                    layout="@layout/layout_car_layout_setting"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" />
             </LinearLayout>
         </ScrollView>
 

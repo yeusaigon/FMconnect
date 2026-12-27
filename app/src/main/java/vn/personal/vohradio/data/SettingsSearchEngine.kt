@@ -136,6 +136,12 @@ object SettingsSearchEngine {
             "dau xe auto dock le mep trai phai che giao dien head unit margin"
         ),
         SettingsSearchItem(
+            "car_layout", SUB_THEME, "cardCarLayoutSetting",
+            "Bố cục màn hình xe (Mới Icon lớn / Cổ điển)", "Car Layout (Big Icons / Classic)",
+            "Chuyển giữa 12 icon đài lớn (4 tab) hoặc hiện Podcast như cũ (3 tab)", "Switch between 12 big station icons (4 tabs) or Classic Podcast split (3 tabs)",
+            "bo cuc man xe co dien icon lon classic podcast tab cu moi"
+        ),
+        SettingsSearchItem(
             "foldable_dual_pane", SUB_THEME, "switchFoldableDualPane",
             "Màn hình Gập 2 khung (Dual-Pane)", "Foldable & Tablet Dual-Pane Layout",
             "Tránh nếp gập giữa, chọn kênh trái & phát nhạc phải tức thì", "Hinge-aware split screen with channel list left & live studio player right",

@@ -54,6 +54,39 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/btnCarTabPodcast"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
+            android:clickable="true"
+            android:contentDescription="@string/nav_podcast"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp">
+
+            <ImageView
+                android:id="@+id/ivCarTabPodcast"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_podcast"
+                app:tint="@color/fm_nav_unselected" />
+
+            <TextView
+                android:id="@+id/tvCarTabPodcast"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:maxLines="1"
+                android:text="@string/nav_podcast"
+                android:textColor="@color/fm_nav_unselected"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/btnCarTabMusic"
             android:layout_width="wrap_content"
             android:layout_height="40dp"

@@ -784,6 +784,7 @@ class MainActivity : AppCompatActivity() {
 
         if (dualOrPhoneLand) {
             binding.pageHome.setPadding(dp(12), lastTopInsetPx + dp(8), dp(8), lastBottomInsetPx + dp(8))
+            binding.pagePodcastInclude.root.setPadding(dp(12), lastTopInsetPx + dp(8), dp(8), lastBottomInsetPx + dp(8))
             binding.pageMusic.setPadding(dp(12), lastTopInsetPx + dp(8), dp(8), lastBottomInsetPx + dp(8))
             binding.pageSettings.setPadding(dp(12), lastTopInsetPx + dp(8), dp(8), lastBottomInsetPx + dp(8))
             val rightLp = binding.foldableStage.foldableRightContainer.layoutParams as? FrameLayout.LayoutParams
@@ -799,6 +800,7 @@ class MainActivity : AppCompatActivity() {
             )
         } else {
             binding.pageHome.setPadding(activeSafeLeftPx + dp(14), lastTopInsetPx + dp(8), activeSafeRightPx + dp(14), 0)
+            binding.pagePodcastInclude.root.setPadding(activeSafeLeftPx + dp(14), lastTopInsetPx + dp(8), activeSafeRightPx + dp(14), 0)
             binding.pageMusic.setPadding(activeSafeLeftPx + dp(14), lastTopInsetPx + dp(8), activeSafeRightPx + dp(14), 0)
             binding.pageSettings.setPadding(activeSafeLeftPx + dp(16), lastTopInsetPx + dp(8), activeSafeRightPx + dp(16), 0)
         }
@@ -1095,6 +1097,7 @@ class MainActivity : AppCompatActivity() {
         val rail = binding.adaptiveRail
         val tabs = listOf(
             Triple(R.id.nav_home, rail.btnRailRadio, rail.ivRailRadio to rail.tvRailRadio),
+            Triple(R.id.nav_podcast, rail.btnRailPodcast, rail.ivRailPodcast to rail.tvRailPodcast),
             Triple(R.id.nav_music, rail.btnRailMusic, rail.ivRailMusic to rail.tvRailMusic),
             Triple(R.id.nav_settings, rail.btnRailSettings, rail.ivRailSettings to rail.tvRailSettings)
         )
@@ -1112,6 +1115,10 @@ class MainActivity : AppCompatActivity() {
         rail.btnRailRadio.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             binding.bottomNav.selectedItemId = R.id.nav_home
+        }
+        rail.btnRailPodcast.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.bottomNav.selectedItemId = R.id.nav_podcast
         }
         rail.btnRailMusic.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -1447,6 +1454,7 @@ class MainActivity : AppCompatActivity() {
         val idleColor = ContextCompat.getColor(this, R.color.fm_nav_unselected)
         val tabs = listOf(
             Triple(R.id.nav_home, binding.carUnifiedBar.btnCarTabRadio, binding.carUnifiedBar.ivCarTabRadio to binding.carUnifiedBar.tvCarTabRadio),
+            Triple(R.id.nav_podcast, binding.carUnifiedBar.btnCarTabPodcast, binding.carUnifiedBar.ivCarTabPodcast to binding.carUnifiedBar.tvCarTabPodcast),
             Triple(R.id.nav_music, binding.carUnifiedBar.btnCarTabMusic, binding.carUnifiedBar.ivCarTabMusic to binding.carUnifiedBar.tvCarTabMusic),
             Triple(R.id.nav_settings, binding.carUnifiedBar.btnCarTabSettings, binding.carUnifiedBar.ivCarTabSettings to binding.carUnifiedBar.tvCarTabSettings)
         )
@@ -1479,6 +1487,7 @@ class MainActivity : AppCompatActivity() {
         // 1. Anchor all 3 pages cleanly for current posture (Car Cockpit / Dual-Pane / Portrait)
         val bottomAnchor = if (carLand) R.id.carUnifiedBar else R.id.miniPlayerCard
         applyPagePaneConstraints(binding.pageHome, dualOrPhoneLand, spec.leftPaneWidthPx, bottomAnchor)
+        applyPagePaneConstraints(binding.pagePodcastInclude.root, dualOrPhoneLand, spec.leftPaneWidthPx, bottomAnchor)
         applyPagePaneConstraints(binding.pageMusic, dualOrPhoneLand, spec.leftPaneWidthPx, bottomAnchor)
         applyPagePaneConstraints(binding.pageSettings, dualOrPhoneLand, spec.leftPaneWidthPx, bottomAnchor)
         applyPageInsetsForCurrentPosture()
@@ -1627,9 +1636,15 @@ class MainActivity : AppCompatActivity() {
         lastCarNarrowApplied = if (carLand) narrowCar else null
 
         val podOverlayOpen = selectedPodcastChannelId != null
+        val carClassic = carLand && repository.isCarClassicLayoutEnabled()
+        binding.carUnifiedBar.btnCarTabPodcast.visibility = if (carLand && !carClassic) View.VISIBLE else View.GONE
+        if (carClassic && activeTabId == R.id.nav_podcast) {
+            binding.bottomNav.selectedItemId = R.id.nav_home
+        }
         if (carLand) {
-            if (!podOverlayOpen) {
+            if (!podOverlayOpen || !carClassic) {
                 binding.scrollHomeSections.visibility = View.GONE
+                binding.panelPodcastEpisodes.visibility = View.GONE
                 binding.carHomeContainer.root.visibility = View.VISIBLE
             }
             moveViewToSlot(
@@ -1644,23 +1659,54 @@ class MainActivity : AppCompatActivity() {
             )
             binding.rvStationsIntl.setPadding(0, 0, 0, 0)
             binding.rvStationsIntl.isHorizontalFadingEdgeEnabled = false
-            moveViewToSlot(
-                binding.btnRefreshPodcasts,
-                binding.carHomeContainer.carPodRefreshSlot,
-                FrameLayout.LayoutParams(dp(22), dp(22))
-            )
-            binding.btnRefreshPodcasts.setPadding(dp(2), dp(2), dp(2), dp(2))
-            binding.btnRefreshPodcasts.scaleType = ImageView.ScaleType.FIT_CENTER
-            moveViewToSlot(
-                binding.gridPodcastChannels,
-                binding.carHomeContainer.carPodcastSlot,
-                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            )
+            intlStationAdapter.setGridMode(false)
 
-            val carTabHPad = dp(if (narrowCar) 7 else 12)
-            val carTabTextSp = if (narrowCar) 11f else 12f
+            if (carClassic) {
+                binding.carHomeContainer.carPodcastCol.visibility =
+                    if (podcastRepository.getVisibleHomeChannels().isEmpty()) View.GONE else View.VISIBLE
+                moveViewToSlot(
+                    binding.btnRefreshPodcasts,
+                    binding.carHomeContainer.carPodRefreshSlot,
+                    FrameLayout.LayoutParams(dp(22), dp(22))
+                )
+                binding.btnRefreshPodcasts.setPadding(dp(2), dp(2), dp(2), dp(2))
+                binding.btnRefreshPodcasts.scaleType = ImageView.ScaleType.FIT_CENTER
+                moveViewToSlot(
+                    binding.gridPodcastChannels,
+                    binding.carHomeContainer.carPodcastSlot,
+                    FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                )
+                moveViewToSlot(
+                    binding.listPodcastContainer,
+                    binding.carPodcastEpisodesSlot,
+                    FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                )
+            } else {
+                binding.carHomeContainer.carPodcastCol.visibility = View.GONE
+                moveViewToSlot(
+                    binding.btnRefreshPodcasts,
+                    binding.pagePodcastInclude.podTabRefreshSlot,
+                    FrameLayout.LayoutParams(dp(34), dp(34))
+                )
+                binding.btnRefreshPodcasts.setPadding(dp(5), dp(5), dp(5), dp(5))
+                binding.btnRefreshPodcasts.scaleType = ImageView.ScaleType.FIT_CENTER
+                moveViewToSlot(
+                    binding.gridPodcastChannels,
+                    binding.pagePodcastInclude.podTabChannelsSlot,
+                    FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                )
+                moveViewToSlot(
+                    binding.listPodcastContainer,
+                    binding.pagePodcastInclude.podTabEpisodesSlot,
+                    FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                )
+            }
+
+            val carTabHPad = dp(if (narrowCar) 6 else if (!carClassic) 9 else 12)
+            val carTabTextSp = if (narrowCar) 10.5f else if (!carClassic) 11.5f else 12f
             listOf(
                 binding.carUnifiedBar.btnCarTabRadio to binding.carUnifiedBar.tvCarTabRadio,
+                binding.carUnifiedBar.btnCarTabPodcast to binding.carUnifiedBar.tvCarTabPodcast,
                 binding.carUnifiedBar.btnCarTabMusic to binding.carUnifiedBar.tvCarTabMusic,
                 binding.carUnifiedBar.btnCarTabSettings to binding.carUnifiedBar.tvCarTabSettings
             ).forEach { (btn, tv) ->
@@ -1675,7 +1721,11 @@ class MainActivity : AppCompatActivity() {
             if (gmVn == null || gmVn.spanCount != targetVnSpan) {
                 binding.rvStationsVn.layoutManager = GridLayoutManager(this, targetVnSpan)
             }
-            val targetIntlSpan = if (narrowCar) 2 else 3
+            val targetIntlSpan = if (!carClassic) {
+                if (veryNarrowCar) 3 else 6
+            } else {
+                if (narrowCar) 2 else 3
+            }
             val gmIntl = binding.rvStationsIntl.layoutManager as? GridLayoutManager
             if (gmIntl == null || gmIntl.spanCount != targetIntlSpan) {
                 binding.rvStationsIntl.layoutManager = GridLayoutManager(this, targetIntlSpan)
@@ -1683,10 +1733,12 @@ class MainActivity : AppCompatActivity() {
             stationAdapter.setCompactVectorMode(false)
             stationAdapter.setCarLandscapeMode(true)
         } else {
-            if (!podOverlayOpen) {
-                binding.carHomeContainer.root.visibility = View.GONE
-                binding.scrollHomeSections.visibility = View.VISIBLE
-            }
+            binding.carHomeContainer.root.visibility = View.GONE
+            binding.panelPodcastEpisodes.visibility = View.GONE
+            binding.scrollHomeSections.visibility = View.VISIBLE
+            binding.phonePodcastHeader.visibility = View.GONE
+            binding.phonePodcastSlot.visibility = View.GONE
+
             moveViewToSlot(
                 binding.rvStationsVn,
                 binding.phoneVnSlot,
@@ -1697,18 +1749,21 @@ class MainActivity : AppCompatActivity() {
                 binding.phoneIntlSlot,
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             )
-            binding.rvStationsIntl.setPadding(0, 0, dp(8), 0)
-            binding.rvStationsIntl.isHorizontalFadingEdgeEnabled = true
             moveViewToSlot(
                 binding.btnRefreshPodcasts,
-                binding.phonePodRefreshSlot,
-                FrameLayout.LayoutParams(dp(28), dp(28))
+                binding.pagePodcastInclude.podTabRefreshSlot,
+                FrameLayout.LayoutParams(dp(34), dp(34))
             )
-            binding.btnRefreshPodcasts.setPadding(0, 0, 0, 0)
-            binding.btnRefreshPodcasts.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            binding.btnRefreshPodcasts.setPadding(dp(5), dp(5), dp(5), dp(5))
+            binding.btnRefreshPodcasts.scaleType = ImageView.ScaleType.FIT_CENTER
             moveViewToSlot(
                 binding.gridPodcastChannels,
-                binding.phonePodcastSlot,
+                binding.pagePodcastInclude.podTabChannelsSlot,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+            moveViewToSlot(
+                binding.listPodcastContainer,
+                binding.pagePodcastInclude.podTabEpisodesSlot,
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             )
 
@@ -1716,15 +1771,31 @@ class MainActivity : AppCompatActivity() {
             if (gmVn == null || gmVn.spanCount != 3) {
                 binding.rvStationsVn.layoutManager = GridLayoutManager(this, 3)
             }
-            val lmIntl = binding.rvStationsIntl.layoutManager as? LinearLayoutManager
-            if (lmIntl == null || lmIntl is GridLayoutManager || lmIntl.orientation != LinearLayoutManager.HORIZONTAL) {
-                binding.rvStationsIntl.layoutManager =
-                    LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+            val useIntlCarousel = mode == UiPostureMode.PHONE_LANDSCAPE
+            if (useIntlCarousel) {
+                binding.rvStationsIntl.setPadding(0, 0, dp(8), 0)
+                binding.rvStationsIntl.isHorizontalFadingEdgeEnabled = true
+                binding.tvIntlScrollHint.setText(R.string.intl_hint_swipe)
+                intlStationAdapter.setGridMode(false)
+                val lmIntl = binding.rvStationsIntl.layoutManager as? LinearLayoutManager
+                if (lmIntl == null || lmIntl is GridLayoutManager || lmIntl.orientation != LinearLayoutManager.HORIZONTAL) {
+                    binding.rvStationsIntl.layoutManager =
+                        LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+                }
+            } else {
+                binding.rvStationsIntl.setPadding(0, 0, 0, 0)
+                binding.rvStationsIntl.isHorizontalFadingEdgeEnabled = false
+                binding.tvIntlScrollHint.setText(R.string.intl_hint_6ch)
+                intlStationAdapter.setGridMode(true)
+                val gmIntl = binding.rvStationsIntl.layoutManager as? GridLayoutManager
+                if (gmIntl == null || gmIntl.spanCount != 3) {
+                    binding.rvStationsIntl.layoutManager = GridLayoutManager(this, 3)
+                }
             }
             stationAdapter.setCarLandscapeMode(false)
             stationAdapter.setCompactVectorMode(dualOrPhoneLand)
             intlStationAdapter.setCarLandscapeMode(false)
-            intlStationAdapter.setPhoneLandscapeMode(mode == UiPostureMode.PHONE_LANDSCAPE)
+            intlStationAdapter.setPhoneLandscapeMode(useIntlCarousel)
         }
 
         if (modeChanged || carNarrowChanged) {
@@ -1760,33 +1831,46 @@ class MainActivity : AppCompatActivity() {
             if (w <= 0 || h <= 0) return@post
 
             if (isCarLandscape()) {
+                val carClassicNow = repository.isCarClassicLayoutEnabled()
                 val availH = (h - lastTopInsetPx - lastBottomInsetPx).coerceAtLeast(dp(300))
                 val vnRows = if ((binding.rvStationsVn.layoutManager as? GridLayoutManager)?.spanCount == 3) 2 else 1
-                val intlRows = if ((binding.rvStationsIntl.layoutManager as? GridLayoutManager)?.spanCount == 2) 3 else 2
-                val vnCoverH = if (vnRows == 2) {
-                    (availH * 0.125f).toInt().coerceIn(dp(56), dp(80))
-                } else {
-                    (availH * 0.17f).toInt().coerceIn(dp(66), dp(110))
-                }
+                val intlSpan = (binding.rvStationsIntl.layoutManager as? GridLayoutManager)?.spanCount ?: 6
+                val intlRows = if (intlSpan == 6) 1 else if (intlSpan == 2) 3 else 2
                 val carHomeH = binding.carHomeContainer.root.height
                     .takeIf { it > dp(180) }
                     ?: (availH - dp(114))
-                val vnBlockH = vnCoverH * vnRows + dp(7) * vnRows
-                val lowerAvail = carHomeH - dp(30) - vnBlockH - dp(14)
-                val bodyH = (lowerAvail - dp(38)).coerceAtLeast(dp(166))
-                val syncedBody = minOf(bodyH, dp(312))
-                val intlCardH = ((syncedBody - dp(6) * intlRows) / intlRows).coerceIn(dp(58), dp(150))
-                val podCardH = if (isNarrowCarWidth()) {
-                    ((syncedBody - dp(18)) / 3).coerceIn(dp(54), dp(78))
+                val vnCoverH: Int
+                val intlCardH: Int
+                if (!carClassicNow) {
+                    // New Default: Spacious 12 big icons (NO Podcast column competing for height/width!)
+                    val totalRows = vnRows + intlRows
+                    val usable = (carHomeH - dp(72)).coerceAtLeast(dp(180))
+                    val each = (usable / totalRows.coerceAtLeast(2)).coerceIn(dp(64), dp(148))
+                    vnCoverH = each
+                    intlCardH = each
                 } else {
-                    ((intlCardH * intlRows + dp(6) * intlRows - dp(18)) / 3).coerceIn(dp(52), dp(98))
+                    vnCoverH = if (vnRows == 2) {
+                        (availH * 0.125f).toInt().coerceIn(dp(56), dp(80))
+                    } else {
+                        (availH * 0.17f).toInt().coerceIn(dp(66), dp(110))
+                    }
+                    val vnBlockH = vnCoverH * vnRows + dp(7) * vnRows
+                    val lowerAvail = carHomeH - dp(30) - vnBlockH - dp(14)
+                    val bodyH = (lowerAvail - dp(38)).coerceAtLeast(dp(166))
+                    val syncedBody = minOf(bodyH, dp(312))
+                    intlCardH = ((syncedBody - dp(6) * intlRows) / intlRows).coerceIn(dp(58), dp(150))
+                    val podCardH = if (isNarrowCarWidth()) {
+                        ((syncedBody - dp(18)) / 3).coerceIn(dp(54), dp(78))
+                    } else {
+                        ((intlCardH * intlRows + dp(6) * intlRows - dp(18)) / 3).coerceIn(dp(52), dp(98))
+                    }
+                    if (podCardH != carPodcastCardHeightPx) {
+                        carPodcastCardHeightPx = podCardH
+                        renderPodcastChannelGrid()
+                    }
                 }
                 stationAdapter.setCoverHeightPx(vnCoverH)
                 intlStationAdapter.setCarLandscapeMode(true, intlCardH)
-                if (podCardH != carPodcastCardHeightPx) {
-                    carPodcastCardHeightPx = podCardH
-                    renderPodcastChannelGrid()
-                }
             }
 
             val artLp = binding.ivSheetArt.layoutParams as LinearLayout.LayoutParams
@@ -1926,13 +2010,13 @@ class MainActivity : AppCompatActivity() {
                 when {
                     binding.splashOverlay.visibility == View.VISIBLE -> dismissSplashNow()
                     isSheetOpen -> closeNowPlayingSheet()
-                    activeTabId == R.id.nav_home && selectedPodcastChannelId != null -> {
+                    activeTabId == R.id.nav_home && selectedPodcastChannelId != null && isCarClassicActive() -> {
                         selectedPodcastChannelId = null
                         showPodcastEpisodesOverlay(false)
                     }
                     activeTabId == R.id.nav_settings && currentSettingsSub != SUB_HUB && !isSettingsMasterDetailActive() ->
                         showSettingsSubPage(SUB_HUB, animate = true)
-                    activeTabId == R.id.nav_settings || activeTabId == R.id.nav_music ->
+                    activeTabId == R.id.nav_settings || activeTabId == R.id.nav_music || activeTabId == R.id.nav_podcast ->
                         binding.bottomNav.selectedItemId = R.id.nav_home
                 }
                 syncBackCallbackState()
@@ -1947,9 +2031,10 @@ class MainActivity : AppCompatActivity() {
         backCallback.isEnabled =
             binding.splashOverlay.visibility == View.VISIBLE ||
             isSheetOpen ||
-            (activeTabId == R.id.nav_home && selectedPodcastChannelId != null) ||
+            (activeTabId == R.id.nav_home && selectedPodcastChannelId != null && isCarClassicActive()) ||
             activeTabId == R.id.nav_settings ||
-            activeTabId == R.id.nav_music
+            activeTabId == R.id.nav_music ||
+            activeTabId == R.id.nav_podcast
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -2252,6 +2337,10 @@ class MainActivity : AppCompatActivity() {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             binding.bottomNav.selectedItemId = R.id.nav_home
         }
+        binding.carUnifiedBar.btnCarTabPodcast.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.bottomNav.selectedItemId = R.id.nav_podcast
+        }
         binding.carUnifiedBar.btnCarTabMusic.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             binding.bottomNav.selectedItemId = R.id.nav_music
@@ -2273,6 +2362,18 @@ class MainActivity : AppCompatActivity() {
                 checkForUpdatesOnSettingsOpen()
                 binding.pageSettings
             }
+            R.id.nav_podcast -> {
+                if (selectedPodcastChannelId == null || podcastRepository.channels.none { it.id == selectedPodcastChannelId }) {
+                    val activePodId = controller?.currentMediaItem?.mediaId
+                    selectedPodcastChannelId = podcastRepository.channels.firstOrNull {
+                        activePodId != null && activePodId.startsWith("pod_${it.id}_")
+                    }?.id ?: podcastRepository.channels.firstOrNull()?.id
+                }
+                renderPodcastResumeCard()
+                renderPodcastChannelGrid()
+                renderPodcastEpisodesList()
+                binding.pagePodcastInclude.root
+            }
             R.id.nav_music -> {
                 updateMusicListUi()
                 if (allTracks.isEmpty() && musicRepository.hasAudioPermission()) {
@@ -2289,7 +2390,7 @@ class MainActivity : AppCompatActivity() {
                 binding.pageHome
             }
         }
-        listOf(binding.pageHome, binding.pageMusic, binding.pageSettings).forEach { page ->
+        listOf(binding.pageHome, binding.pagePodcastInclude.root, binding.pageMusic, binding.pageSettings).forEach { page ->
             if (page == targetView) {
                 page.visibility = View.VISIBLE
                 if (animate) {
@@ -2344,6 +2445,10 @@ class MainActivity : AppCompatActivity() {
         }
         binding.tvPhonePodCount.setOnClickListener(openPodManager)
         binding.carHomeContainer.tvCarPodCount.setOnClickListener(openPodManager)
+        binding.pagePodcastInclude.btnPodcastAddSource.setOnClickListener(openPodManager)
+        attachPressFeedback(binding.pagePodcastInclude.btnPodcastAddSource, 0.94f)
+        attachPressFeedback(binding.pagePodcastInclude.cardPodcastResume, 0.97f)
+        attachPressFeedback(binding.pagePodcastInclude.btnPodResumePlay, 0.90f)
         renderPodcastChannelGrid()
         ioExecutor.execute {
             if (podcastRepository.refreshAllFeeds()) {
@@ -2375,7 +2480,8 @@ class MainActivity : AppCompatActivity() {
         container.removeAllViews()
         val rippleRes = resolveSelectableRipple()
         val carLand = isCarLandscape()
-        val visibleChannels = podcastRepository.getVisibleHomeChannels()
+        val carClassic = isCarClassicActive()
+        val visibleChannels = if (carClassic) podcastRepository.getVisibleHomeChannels() else podcastRepository.channels
         val totalActive = podcastRepository.channels.size
         val countLabel = when {
             visibleChannels.isEmpty() -> "Đang ẩn ($totalActive) · Nguồn ›"
@@ -2384,8 +2490,9 @@ class MainActivity : AppCompatActivity() {
         }
         binding.tvPhonePodCount.text = countLabel
         binding.carHomeContainer.tvCarPodCount.text = countLabel
+        binding.pagePodcastInclude.tvPodTabCount.text = "${podcastRepository.channels.size} kênh RSS"
         binding.carHomeContainer.carPodcastCol.visibility =
-            if (visibleChannels.isEmpty()) View.GONE else View.VISIBLE
+            if (carClassic && visibleChannels.isNotEmpty()) View.VISIBLE else View.GONE
         if (visibleChannels.isEmpty()) {
             container.visibility = View.GONE
             return
@@ -2396,7 +2503,7 @@ class MainActivity : AppCompatActivity() {
         val activeChId = podcastRepository.channels.firstOrNull { activePodId != null && activePodId.startsWith("pod_${it.id}_") }?.id
 
         fun buildPodcastCard(ch: vn.personal.vohradio.data.PodcastChannel, lp: LinearLayout.LayoutParams): MaterialCardView {
-            val isSelected = ch.id == activeChId
+            val isSelected = ch.id == activeChId || (!carClassic && ch.id == selectedPodcastChannelId)
             val (monogram, gradStart, gradEnd) = when (ch.id) {
                 "vnexpress" -> Triple("VNE", "#BE123C", "#881337")
                 "tuoitre" -> Triple("TT", "#0284C7", "#0C4A6E")
@@ -2429,7 +2536,12 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener { v ->
                     v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                     selectedPodcastChannelId = ch.id
-                    showPodcastEpisodesOverlay(true)
+                    if (isCarClassicActive()) {
+                        showPodcastEpisodesOverlay(true)
+                    } else {
+                        renderPodcastChannelGrid()
+                        renderPodcastEpisodesList()
+                    }
                 }
             }
 
@@ -2566,6 +2678,7 @@ class MainActivity : AppCompatActivity() {
         val activePodId = controller?.currentMediaItem?.mediaId
         val isPodPlaying = controller?.isPlaying == true
         binding.tvPodcastHeaderInfo.text = ch.title
+        binding.pagePodcastInclude.tvPodTabEpisodesHeader.text = getString(R.string.podcast_episodes_heading, ch.title)
         if (eps.isEmpty()) {
             val empty = TextView(this).apply {
                 text = "Chưa tải được tập mới — bấm ↻ ở mục Podcast để cập nhật."
@@ -3418,6 +3531,26 @@ class MainActivity : AppCompatActivity() {
         binding.btnDimOff.setOnClickListener { setNightDimMode("off") }
         binding.btnDimOn.setOnClickListener { setNightDimMode("on") }
         binding.btnDimAuto.setOnClickListener { setNightDimMode("auto") }
+        binding.carLayoutSetting.btnCarLayoutNew.setOnClickListener {
+            repository.setCarClassicLayoutEnabled(false)
+            syncSettingsControls()
+            applyResponsiveLayout()
+            Toast.makeText(
+                this,
+                if (isEnglishUi()) "Switched to New Big Icons (4 tabs)" else "Đã bật Mới · Icon lớn (4 tab)",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        binding.carLayoutSetting.btnCarLayoutClassic.setOnClickListener {
+            repository.setCarClassicLayoutEnabled(true)
+            syncSettingsControls()
+            applyResponsiveLayout()
+            Toast.makeText(
+                this,
+                if (isEnglishUi()) "Switched to Classic Car Layout (3 tabs)" else "Đã bật bố cục Cổ điển (3 tab)",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
 
         // ---- v18: Sleep Timer Fade-Out ----
         binding.switchSleepFadeOut.setOnCheckedChangeListener { _, isChecked ->
@@ -4223,6 +4356,9 @@ class MainActivity : AppCompatActivity() {
         styleSegPillButton(binding.btnDimOff, dimMode == "off")
         styleSegPillButton(binding.btnDimOn, dimMode == "on")
         styleSegPillButton(binding.btnDimAuto, dimMode == "auto")
+        val carClassic = repository.isCarClassicLayoutEnabled()
+        styleSegPillButton(binding.carLayoutSetting.btnCarLayoutNew, !carClassic)
+        styleSegPillButton(binding.carLayoutSetting.btnCarLayoutClassic, carClassic)
 
         binding.switchSleepFadeOut.isChecked = repository.isSleepFadeOutEnabled()
 
@@ -4739,6 +4875,7 @@ class MainActivity : AppCompatActivity() {
                 if (selectedPodcastChannelId != null) {
                     renderPodcastEpisodesList()
                 }
+                renderPodcastResumeCard()
             }
             if (currentPostureSpec.mode == UiPostureMode.FOLDABLE_FLEX_TABLETOP &&
                 (lastFlexPresetActiveId != null || lastFlexPresetPlaying != player.isPlaying)
@@ -5815,6 +5952,65 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun isCarClassicActive(): Boolean =
+        isCarLandscape() && repository.isCarClassicLayoutEnabled()
+
+    private fun renderPodcastResumeCard() {
+        val activePodId = controller?.currentMediaItem?.mediaId
+        val activePair = if (PodcastRepository.isPodcastId(activePodId)) {
+            podcastRepository.channels.firstNotNullOfOrNull { ch ->
+                val ep = podcastRepository.getCachedEpisodes(ch.id).firstOrNull { it.id == activePodId }
+                if (ep != null) ch to ep else null
+            }
+        } else null
+        val fallbackPair = activePair ?: podcastRepository.channels.firstNotNullOfOrNull { ch ->
+            val ep = podcastRepository.getCachedEpisodes(ch.id).firstOrNull()
+            if (ep != null) ch to ep else null
+        }
+        if (fallbackPair == null) {
+            binding.pagePodcastInclude.cardPodcastResume.visibility = View.GONE
+            return
+        }
+        val (ch, ep) = fallbackPair
+        val isPlayingNow = activePair != null && controller?.isPlaying == true
+        val (monogram, gradStart, gradEnd) = when (ch.id) {
+            "vnexpress" -> Triple("VNE", "#BE123C", "#881337")
+            "tuoitre" -> Triple("TT", "#0284C7", "#0C4A6E")
+            "triky" -> Triple("TK", "#7C3AED", "#4C1D95")
+            "diemtin" -> Triple("ĐT", "#E11D48", "#881337")
+            "hopden" -> Triple("HĐ", "#475569", "#1E293B")
+            "ntc" -> Triple("NTC", "#B45309", "#451A03")
+            else -> Triple(ch.badge.take(3), ch.color, "#0F172A")
+        }
+        binding.pagePodcastInclude.tvPodResumeBadge.text = monogram
+        binding.pagePodcastInclude.tvPodResumeBadge.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor(gradStart), Color.parseColor(gradEnd))
+        ).apply { cornerRadius = dp(11).toFloat() }
+        binding.pagePodcastInclude.tvPodResumeTitle.text = ep.title
+        val speedStr = formatSpeedLabel(repository.getPodcastSpeed())
+        binding.pagePodcastInclude.tvPodResumeMeta.text = listOfNotNull(ch.title, ep.dateLabel.takeIf { it.isNotBlank() }, speedStr).joinToString(" · ")
+        binding.pagePodcastInclude.btnPodResumePlay.setImageResource(if (isPlayingNow) R.drawable.ic_pause else R.drawable.ic_play)
+        val playAction = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            pulsePlayToggle(binding.pagePodcastInclude.btnPodResumePlay)
+            if (activePair != null && controller?.isPlaying == true) {
+                controller?.pause()
+            } else {
+                sendServiceCommand(
+                    RadioPlaybackService.CMD_PLAY_PODCAST,
+                    Bundle().apply {
+                        putString(RadioPlaybackService.EXTRA_CHANNEL_ID, ch.id)
+                        putString(RadioPlaybackService.EXTRA_EPISODE_ID, ep.id)
+                    }
+                )
+            }
+        }
+        binding.pagePodcastInclude.cardPodcastResume.setOnClickListener(playAction)
+        binding.pagePodcastInclude.btnPodResumePlay.setOnClickListener(playAction)
+        binding.pagePodcastInclude.cardPodcastResume.visibility = View.VISIBLE
     }
 
     private fun isCaptionsDeviceEligibleNow(): Boolean =

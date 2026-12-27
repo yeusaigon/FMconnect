@@ -24,8 +24,8 @@ android {
         applicationId = "vn.personal.vohradio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 42
-        versionName = "41.0"
+        versionCode = 43
+        versionName = "42.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }

@@ -1,5 +1,13 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v42.0` (`Build 43` · 2026-12-27)
+- **Tách riêng tab `Podcast` — Bố cục 4 Tab (`Radio · Podcast · Music · Cài đặt`) trên Điện thoại, Galaxy Tab S5e, Màn hình Gập & Đầu Android Ô tô:**
+  - **Trang `Radio` sạch & gọn hơn:** Chỉ giữ trọn vẹn **6 đài Việt Nam (`1B`) + 6 đài Quốc tế (`1A`)** (`3×2` vừa 1 màn hình trên Điện thoại/Tablet, `6×1` icon lớn trên Đầu xe rộng).
+  - **Trang `Podcast` chuyên biệt (`pagePodcast`):** Nút **`+ Nguồn`** & **`↻`** ngay góc trên, thẻ **Nghe tiếp tập dở**, danh sách kênh đang theo dõi và danh sách tập mới hiển thị trực tiếp ngay bên dưới.
+  - **Công tắc `Bố cục đầu Android ô tô` trong *Cài đặt → Giao diện* (`StationRepository.isCarClassicLayoutEnabled`):**
+    - **`Mới · Icon lớn` (Mặc định):** Giữ nguyên bố cục đầu xe quen thuộc, tách Podcast sang tab riêng trên thanh `Car Unified Bar` (**4 tab**), phóng to 12 icon đài (~`+40%` diện tích chạm).
+    - **`Cổ điển (Cũ)`:** Giữ y nguyên vị trí danh sách Podcast cạnh Quốc tế (`3×2`) và thanh `Car Unified Bar` **3 tab** cho tài xế đã quen bố cục cũ.
+
 ## `v41.0` (`Build 42` · 2026-12-27)
 - **Bộ 12 Icon Đài iOS Vibrant Squircle Độc bản (`bg_vn_sq_*`, `ic_intl_sq_*`, `StationAdapter.kt`, `IntlStationAdapter.kt`, `StationLayoutPolicy.kt`):**
   - **6 Đài Việt Nam — Phong cách `1B` (Chữ Số Nghệ Thuật / Hero Type):** Tần số lớn làm tâm điểm trên nền squircle gradient ngọc sâu + họa tiết nền chìm riêng biệt cho từng đài (sóng cột `610 AM`, nhịp ECG `87.7 MHz`, cao tốc `91.0 HCM`, rãnh đĩa vinyl `92.5 MHz`, tia bình minh `95.6 MHz`, cung sóng phát `99.9 MHz`).

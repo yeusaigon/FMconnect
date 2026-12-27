@@ -201,6 +201,7 @@ class StationRepository(private val context: Context) {
             .putString(KEY_WALLPAPER_THEME, "midnight")
             .putString(KEY_VISUALIZER_STYLE, "wave")
             .putString(KEY_CAR_DOCK_SIDE, "auto")
+            .putBoolean(KEY_CAR_CLASSIC_LAYOUT, false)
             .putString(KEY_DEFAULT_STARTUP_ID, "last")
             .putBoolean(KEY_SORT_AZ, true)
             .putBoolean(KEY_DOUBLE_TAP_OPEN_PLAYER, true)
@@ -293,6 +294,13 @@ class StationRepository(private val context: Context) {
 
     fun setCarDockSide(side: String) {
         prefs.edit().putString(KEY_CAR_DOCK_SIDE, side).apply()
+    }
+
+    /** Car head-unit layout: false = New Spacious 12-icon + 4-tab bar (default), true = Classic split w/ Podcast pane. */
+    fun isCarClassicLayoutEnabled(): Boolean = prefs.getBoolean(KEY_CAR_CLASSIC_LAYOUT, false)
+
+    fun setCarClassicLayoutEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CAR_CLASSIC_LAYOUT, enabled).apply()
     }
 
     fun getWallpaperTheme(): String = prefs.getString(KEY_WALLPAPER_THEME, "midnight") ?: "midnight"
@@ -592,6 +600,7 @@ class StationRepository(private val context: Context) {
         private const val KEY_STEERING_TRIPLE_TOGGLE = "steering_triple_toggle"
         private const val KEY_OFFLINE_FALLBACK_DELAY_SEC = "offline_fallback_delay_sec"
         private const val KEY_CAR_DOCK_SIDE = "car_dock_side"
+        private const val KEY_CAR_CLASSIC_LAYOUT = "car_classic_layout_enabled"
         private const val KEY_WALLPAPER_THEME = "wallpaper_theme"
         private const val KEY_STATION_ORDER = "station_order"
         private const val KEY_URL_PREFIX = "stream_url_"

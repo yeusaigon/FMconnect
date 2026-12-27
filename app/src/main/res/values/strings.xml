@@ -7,6 +7,7 @@
     <string name="status_paused">Tạm dừng</string>
     <string name="status_yielding_nav">Đang nhường điều hướng…</string>
     <string name="nav_radio">Radio</string>
+    <string name="nav_podcast">Podcast</string>
     <string name="nav_music">Music</string>
     <string name="nav_settings">Cài đặt</string>
     <string name="widget_full_desc">Phát nhanh đài gần nhất, chuyển kênh &amp; mở FM Connect</string>
@@ -117,4 +118,17 @@
     <string name="captions_btn_hide">Ẩn</string>
     <string name="captions_action_download">Tải (~70 MB)</string>
     <string name="captions_action_manage">Quản lý</string>
+
+    <!-- 4-Tab Podcast & Car Layout Toggle (v42.0) -->
+    <string name="podcast_page_title">Podcast</string>
+    <string name="podcast_add_source">+ Nguồn</string>
+    <string name="podcast_resume_badge">NGHE TIẾP TẬP DỞ</string>
+    <string name="podcast_channels_heading">Kênh đang theo dõi</string>
+    <string name="podcast_episodes_heading">Tập mới · %1$s</string>
+    <string name="car_layout_title">Bố cục đầu Android ô tô</string>
+    <string name="car_layout_desc">Mặc định mới tách Podcast sang tab riêng giúp 12 icon đài lớn rõ hơn. Chọn Cổ điển nếu quen bố cục cũ.</string>
+    <string name="car_layout_new">Mới · Icon lớn</string>
+    <string name="car_layout_classic">Cổ điển (Cũ)</string>
+    <string name="intl_hint_swipe">Vuốt ngang ›</string>
+    <string name="intl_hint_6ch">6 kênh</string>
 </resources>

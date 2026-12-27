@@ -32,6 +32,14 @@ class IntlStationAdapter(
     private var carLandscapeMode: Boolean = false
     private var carCardHeightPx: Int = 0
     private var phoneLandscapeMode: Boolean = false
+    private var gridMode: Boolean = false
+
+    fun setGridMode(enabled: Boolean) {
+        if (gridMode != enabled) {
+            gridMode = enabled
+            notifyItemRangeChanged(0, itemCount)
+        }
+    }
 
     fun setCarLandscapeMode(enabled: Boolean, cardHeightPx: Int = 0) {
         if (carLandscapeMode != enabled || (enabled && cardHeightPx > 0 && cardHeightPx != carCardHeightPx)) {
@@ -69,7 +77,8 @@ class IntlStationAdapter(
             station.id == activeId && isPlaying,
             carLandscapeMode,
             carCardHeightPx,
-            phoneLandscapeMode
+            phoneLandscapeMode,
+            gridMode
         )
 
         holder.itemView.setOnTouchListener { v, event ->
@@ -96,7 +105,8 @@ class IntlStationAdapter(
             playing: Boolean,
             carLandscapeMode: Boolean,
             carCardHeightPx: Int,
-            phoneLandscapeMode: Boolean
+            phoneLandscapeMode: Boolean,
+            gridMode: Boolean
         ) {
             val ctx = binding.root.context
             val density = ctx.resources.displayMetrics.density.coerceAtLeast(1f)
@@ -110,10 +120,10 @@ class IntlStationAdapter(
             )
             val targetH = if (carLandscapeMode && carCardHeightPx > 0) carCardHeightPx else dp(metrics.heightDp)
             (binding.cardIntl.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                val targetW = if (metrics.widthDp == 0) ViewGroup.LayoutParams.MATCH_PARENT else dp(metrics.widthDp)
+                val targetW = if (metrics.widthDp == 0 || gridMode) ViewGroup.LayoutParams.MATCH_PARENT else dp(metrics.widthDp)
                 val mStart = if (carLandscapeMode) dp(2) else 0
-                val mEnd = if (carLandscapeMode) dp(2) else dp(if (phoneLandscapeMode) 8 else 10)
-                val mVert = if (carLandscapeMode) dp(2) else 0
+                val mEnd = if (carLandscapeMode) dp(2) else if (gridMode) 0 else dp(if (phoneLandscapeMode) 8 else 10)
+                val mVert = if (carLandscapeMode) dp(2) else if (gridMode) dp(4) else 0
                 if (lp.width != targetW || lp.height != targetH || lp.marginEnd != mEnd || lp.topMargin != mVert) {
                     lp.width = targetW
                     lp.height = targetH

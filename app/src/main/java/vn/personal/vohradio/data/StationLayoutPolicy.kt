@@ -45,7 +45,7 @@ object StationLayoutPolicy {
             val padH = 4
             val padV = if (spacious) 5 else 4
             // Larger iconic iOS squircle now that redundant subtitle line is removed!
-            val logo = (safeH - padV * 2 - 24).coerceIn(56, if (carLandscape) 78 else 74)
+            val logo = (safeH - padV * 2 - 24).coerceIn(56, if (carLandscape) 104 else 78)
             // Required vertical height = padV*2 + logo + gap(6) + singleLabel(14)
             val reqH = padV * 2 + logo + 6 + 14
             VnTileMetrics(
@@ -98,7 +98,7 @@ object StationLayoutPolicy {
         if (carLandscape) {
             val targetH = if (carCardHeightDp > 0) carCardHeightDp else 106
             val pad = if (targetH >= 108) 6 else 4
-            val logo = (targetH - pad * 2 - 22).coerceIn(42, 74)
+            val logo = (targetH - pad * 2 - 22).coerceIn(42, 104)
             return IntlTileMetrics(
                 widthDp = 0,
                 heightDp = targetH,
