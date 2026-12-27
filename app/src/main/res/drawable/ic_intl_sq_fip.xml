@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <group>
+        <clip-path android:pathData="M22,0L74,0A22,22 0 0,1 96,22L96,74A22,22 0 0,1 74,96L22,96A22,22 0 0,1 0,74L0,22A22,22 0 0,1 22,0Z" />
+        <path android:pathData="M0,0h96v96h-96z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="8" android:startY="4" android:endX="88" android:endY="94" android:type="linear">
+                    <item android:color="#FFF472B6" android:offset="0" />
+                    <item android:color="#FFDB2777" android:offset="0.58" />
+                    <item android:color="#FF500724" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Eiffel Tower + Paris radio waves -->
+        <path android:pathData="M27,32a24,24 0 0,0 0,22M69,32a24,24 0 0,1 0,22" android:strokeColor="#6BFFFFFF" android:strokeLineCap="round" android:strokeWidth="3" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M48,16L43,44l-14,29h8.5c2,-8 6,-13 10.5,-13s8.5,5 10.5,13H67L53,44L48,16z" />
+        <path android:fillColor="#FFDB2777" android:pathData="M38.8,45h18.4a1.8,1.8 0 0,1 0,3.6h-18.4a1.8,1.8 0 0,1 0,-3.6z" />
+        <path android:fillColor="#FFDB2777" android:pathData="M41.5,34h13a1.5,1.5 0 0,1 0,3h-13a1.5,1.5 0 0,1 0,-3z" />
+        <!-- Specular top sheen -->
+        <path android:pathData="M0,0h96v46h-96z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="48" android:startY="0" android:endX="48" android:endY="46" android:type="linear">
+                    <item android:color="#36FFFFFF" android:offset="0" />
+                    <item android:color="#08FFFFFF" android:offset="0.72" />
+                    <item android:color="#00FFFFFF" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M22,1L74,1A21,21 0 0,1 95,22L95,74A21,21 0 0,1 74,95L22,95A21,21 0 0,1 1,74L1,22A21,21 0 0,1 22,1Z" android:strokeColor="#38FFFFFF" android:strokeWidth="1.2" />
+    </group>
+</vector>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <group>
+        <clip-path android:pathData="M22,0L74,0A22,22 0 0,1 96,22L96,74A22,22 0 0,1 74,96L22,96A22,22 0 0,1 0,74L0,22A22,22 0 0,1 22,0Z" />
+        <path android:pathData="M0,0h96v96h-96z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="8" android:startY="4" android:endX="88" android:endY="94" android:type="linear">
+                    <item android:color="#FFF59E0B" android:offset="0" />
+                    <item android:color="#FFB45309" android:offset="0.6" />
+                    <item android:color="#FF451A03" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Swiss Cross badge -->
+        <path android:fillColor="#3DFFFFFF" android:pathData="M20,16h8a4,4 0 0,1 4,4v8a4,4 0 0,1 -4,4h-8a4,4 0 0,1 -4,-4v-8a4,4 0 0,1 4,-4z" />
+        <path android:pathData="M24,20.5v7M20.5,24h7" android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeWidth="2.6" />
+        <!-- Curved Jazz Saxophone -->
+        <path android:fillColor="#FFFFFFFF" android:pathData="M39,20l11,3.5c3,1 5,3.5 5,6.8v28c0,5.5 3.5,8.5 7,6.5c2.5,-1.5 3.6,-5.2 4.4,-9l0.6,-3.2c0.6,-3.2 3.2,-5 6.2,-4.6l5.4,0.8c2.6,0.4 4.2,3 3.4,5.5l-2.4,7.5C75.5,73 65,78 55,75.5c-8.2,-2 -13.5,-9 -13.5,-18.5V31.5l-4.5,-1.5c-2.8,-0.9 -3.2,-5.4 -0.6,-7.6A5,5 0 0,1 39,20z" />
+        <path android:fillColor="#FFB45309" android:pathData="M48.5,37.8a2.2,2.2 0 1,1 0,4.4a2.2,2.2 0 1,1 0,-4.4z" />
+        <path android:fillColor="#FFB45309" android:pathData="M48.5,45.8a2.2,2.2 0 1,1 0,4.4a2.2,2.2 0 1,1 0,-4.4z" />
+        <path android:fillColor="#FFB45309" android:pathData="M48.5,53.8a2.2,2.2 0 1,1 0,4.4a2.2,2.2 0 1,1 0,-4.4z" />
+        <!-- Specular top sheen -->
+        <path android:pathData="M0,0h96v46h-96z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="48" android:startY="0" android:endX="48" android:endY="46" android:type="linear">
+                    <item android:color="#36FFFFFF" android:offset="0" />
+                    <item android:color="#08FFFFFF" android:offset="0.72" />
+                    <item android:color="#00FFFFFF" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M22,1L74,1A21,21 0 0,1 95,22L95,74A21,21 0 0,1 74,95L22,95A21,21 0 0,1 1,74L1,22A21,21 0 0,1 22,1Z" android:strokeColor="#38FFFFFF" android:strokeWidth="1.2" />
+    </group>
+</vector>

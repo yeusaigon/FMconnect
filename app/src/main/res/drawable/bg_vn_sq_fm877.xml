@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <group>
+        <clip-path android:pathData="M22,0L74,0A22,22 0 0,1 96,22L96,74A22,22 0 0,1 74,96L22,96A22,22 0 0,1 0,74L0,22A22,22 0 0,1 22,0Z" />
+        <path android:pathData="M0,0h96v96h-96z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="8" android:startY="4" android:endX="88" android:endY="94" android:type="linear">
+                    <item android:color="#FF10B981" android:offset="0" />
+                    <item android:color="#FF047857" android:offset="0.58" />
+                    <item android:color="#FF022C22" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- ECG City pulse motif -->
+        <path
+            android:pathData="M0,64h22l9,-22l10,32l11,-44l9,34h35"
+            android:strokeColor="#38FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="5" />
+        <!-- Crisp dot -->
+        <path android:fillColor="#FF6EE7B7" android:pathData="M48,73a3.5,3.5 0 1,1 0,7a3.5,3.5 0 1,1 0,-7z" />
+        <!-- Specular top sheen -->
+        <path android:pathData="M0,0h96v46h-96z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="48" android:startY="0" android:endX="48" android:endY="46" android:type="linear">
+                    <item android:color="#36FFFFFF" android:offset="0" />
+                    <item android:color="#08FFFFFF" android:offset="0.72" />
+                    <item android:color="#00FFFFFF" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M22,1L74,1A21,21 0 0,1 95,22L95,74A21,21 0 0,1 74,95L22,95A21,21 0 0,1 1,74L1,22A21,21 0 0,1 22,1Z" android:strokeColor="#38FFFFFF" android:strokeWidth="1.2" />
+    </group>
+</vector>

@@ -3,7 +3,7 @@
 **Vietnamese Radio, Ad-Free 24/7 International Radio, Vietnamese Podcasts, and Offline Music Player** tailored for **Android Phones**, **Foldable Devices (Z Fold / Z Flip / Pixel Fold)**, **Phone Landscape Mounts**, **Android Auto (Wi-Fi / USB)**, and **Landscape Android Car Head Units**.
 
 🌐 **Language / Ngôn ngữ:** [Tiếng Việt](README.md) | **English**  
-📦 **Latest Release:** `v40.1` (`Build 41`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
+📦 **Latest Release:** `v41.0` (`Build 42`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
 ⬇️ **Download APK:** [GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest) · 📜 [Changelog](CHANGELOG.md)
 
 ---

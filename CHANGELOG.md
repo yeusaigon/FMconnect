@@ -1,5 +1,11 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v41.0` (`Build 42` · 2026-12-27)
+- **Bộ 12 Icon Đài iOS Vibrant Squircle Độc bản (`bg_vn_sq_*`, `ic_intl_sq_*`, `StationAdapter.kt`, `IntlStationAdapter.kt`, `StationLayoutPolicy.kt`):**
+  - **6 Đài Việt Nam — Phong cách `1B` (Chữ Số Nghệ Thuật / Hero Type):** Tần số lớn làm tâm điểm trên nền squircle gradient ngọc sâu + họa tiết nền chìm riêng biệt cho từng đài (sóng cột `610 AM`, nhịp ECG `87.7 MHz`, cao tốc `91.0 HCM`, rãnh đĩa vinyl `92.5 MHz`, tia bình minh `95.6 MHz`, cung sóng phát `99.9 MHz`).
+  - **6 Đài Quốc tế 24/7 — Phong cách `1A` (Biểu tượng Độc bản / Glyph):** Mỗi đài sở hữu 1 biểu tượng vector riêng chuẩn Apple Podcasts/Maps (Địa cầu + 3 ô chữ `BBC`, Kèn Saxophone & chữ thập Thụy Sĩ, Trăng khuyết & lá lo-fi, Núi/Mặt trời/Sóng Paradise, Đàn Guitar Acoustic Mellow, Tháp Eiffel & sóng nhạc Paris FIP).
+  - **Tối giản tuyệt đối:** Chỉ giữ **đúng 1 dòng text duy nhất** dưới mỗi icon (bỏ toàn bộ mô tả phụ/thẻ AM-FM rườm rà), vòng viền cyan & chấm **LIVE** nhịp thở ôm gọn quanh từng squircle; hiển thị rực rỡ đồng nhất trên cả Chế độ Tối lẫn Sáng (Điện thoại, Galaxy Tab S5e, Màn hình Gập & Đầu Android ô tô).
+
 ## `v40.1` (`Build 41` · 2026-12-27)
 - **Vá chuẩn giao diện Xoay Ngang điện thoại & Nâng cấp hiệu ứng tương tác hiện đại (`MainActivity.kt`, `activity_main.xml`, `StationAdapter.kt`, `IntlStationAdapter.kt`):**
   - **Căn giữa tuyệt đối nút Play/Pause (`btnSheetPlayPause`) ở mọi kích thước:** Thay `FloatingActionButton` bằng `ImageButton` tròn bo góc chuẩn Studio Player để biểu tượng `▶` / `||` luôn nằm chính giữa tâm nút tròn khi co giãn giữa Dọc (`68dp`) và Ngang hẹp (`48dp`).

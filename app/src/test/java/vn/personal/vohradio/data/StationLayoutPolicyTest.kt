@@ -1,6 +1,7 @@
 package vn.personal.vohradio.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,6 +19,7 @@ class StationLayoutPolicyTest {
 
         val vnMetrics = StationLayoutPolicy.computeVnTileMetrics(vnH, carLandscape = false)
         assertEquals(VnTileStyle.HORIZONTAL_COMPACT, vnMetrics.style)
+        assertFalse(vnMetrics.showSubtitle)
         assertTrue(
             "VN tile content (${vnMetrics.requiredMinHeightDp}dp) must fit inside ${vnH}dp with margin",
             vnMetrics.requiredMinHeightDp <= vnH - 10
@@ -29,7 +31,7 @@ class StationLayoutPolicyTest {
             phoneLandscape = true
         )
         assertEquals(92, intlMetrics.heightDp)
-        assertTrue(intlMetrics.showGenre)
+        assertFalse(intlMetrics.showGenre)
 
         // Header(44) + VN heading(22) + VN 2 rows(2*60 + 14) + Intl heading(22) + Intl(92) + padding(24) <= 384dp
         val totalAboveFoldDp = 44 + 22 + (vnH * 2 + 14) + 22 + intlMetrics.heightDp + 24
@@ -61,11 +63,11 @@ class StationLayoutPolicyTest {
     @Test
     fun phonePortraitAndFoldableDualPaneKeepSpaciousVerticalInternationalTwinCards() {
         val portraitH = StationLayoutPolicy.computePhoneVnTileHeightDp(UiPostureMode.PHONE_PORTRAIT, 112, false)
-        assertEquals(98, portraitH)
+        assertEquals(102, portraitH)
         assertEquals(VnTileStyle.VERTICAL_CARD, StationLayoutPolicy.computeVnTileMetrics(portraitH, false).style)
 
         val foldH = StationLayoutPolicy.computePhoneVnTileHeightDp(UiPostureMode.FOLDABLE_DUAL_PANE, 108, true)
-        assertEquals(92, foldH)
+        assertEquals(96, foldH)
         assertEquals(VnTileStyle.VERTICAL_CARD, StationLayoutPolicy.computeVnTileMetrics(foldH, false).style)
     }
 }

@@ -8,225 +8,210 @@
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
-    app:cardBackgroundColor="@color/fm_card_bg"
-    app:cardCornerRadius="16dp"
-    app:strokeColor="@color/fm_card_stroke"
-    app:strokeWidth="1dp">
+    app:cardBackgroundColor="@android:color/transparent"
+    app:cardCornerRadius="18dp"
+    app:cardElevation="0dp"
+    app:strokeColor="@android:color/transparent"
+    app:strokeWidth="0dp">
 
     <FrameLayout
         android:id="@+id/stationInnerFrame"
         android:layout_width="match_parent"
         android:layout_height="98dp">
 
-        <!-- 1. VERTICAL CARD (Phone Portrait, Foldable Dual-Pane, Spacious Car Wide) -->
+        <!-- 1. VERTICAL iOS 1B HERO-TYPE SQUIRCLE (Phone Portrait, Foldable, Tab S5e, Spacious Car) -->
         <LinearLayout
             android:id="@+id/vnCardVertical"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:gravity="center"
             android:orientation="vertical"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="9dp">
+            android:paddingHorizontal="4dp"
+            android:paddingVertical="4dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
 
-                <FrameLayout
-                    android:id="@+id/vnLogoBoxV"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp">
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/vnSquircleCardV"
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="2dp"
+                    app:strokeColor="@android:color/transparent"
+                    app:strokeWidth="0dp">
 
-                    <TextView
-                        android:id="@+id/tvVnLogoMonogramV"
+                    <FrameLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center"
-                        android:includeFontPadding="false"
-                        android:letterSpacing="-0.02"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:visibility="gone" />
+                        android:layout_height="match_parent">
 
-                    <ImageView
-                        android:id="@+id/ivVnLogoIconV"
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:layout_gravity="center"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_tab_radio"
-                        app:tint="#FFFFFF" />
-                </FrameLayout>
+                        <ImageView
+                            android:id="@+id/ivVnBgV"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@null"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/bg_vn_sq_fm999" />
 
-                <Space
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:paddingHorizontal="3dp"
+                            android:paddingVertical="5dp">
+
+                            <TextView
+                                android:id="@+id/tvVnTopTagV"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:includeFontPadding="false"
+                                android:letterSpacing="0.08"
+                                android:maxLines="1"
+                                android:text="VOH · FM"
+                                android:textColor="#E0F2FE"
+                                android:textSize="7.5sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvVnHeroNumV"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="1dp"
+                                android:gravity="center"
+                                android:includeFontPadding="false"
+                                android:letterSpacing="-0.04"
+                                android:maxLines="1"
+                                android:text="99.9"
+                                android:textColor="#FFFFFF"
+                                android:textSize="21sp"
+                                android:textStyle="bold"
+                                app:autoSizeMaxTextSize="23sp"
+                                app:autoSizeMinTextSize="13sp"
+                                app:autoSizeStepGranularity="1sp"
+                                app:autoSizeTextType="uniform" />
+
+                            <TextView
+                                android:id="@+id/tvVnInnerSubV"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:includeFontPadding="false"
+                                android:letterSpacing="0.1"
+                                android:maxLines="1"
+                                android:text="MHz"
+                                android:textColor="#D0FFFFFF"
+                                android:textSize="7sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </FrameLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <View
                     android:id="@+id/liveDotV"
-                    android:layout_width="8dp"
-                    android:layout_height="8dp"
-                    android:layout_marginEnd="5dp"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="-1dp"
+                    android:layout_marginEnd="-1dp"
                     android:background="@drawable/ic_live_dot"
+                    android:elevation="6dp"
                     android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/tvVnBandPillV"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_status_badge"
-                    android:includeFontPadding="false"
-                    android:paddingHorizontal="6dp"
-                    android:paddingVertical="2dp"
-                    android:text="FM"
-                    android:textColor="@color/fm_text_secondary"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <Space
-                android:layout_width="1dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="bottom"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/tvVnFreqV"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.03"
-                    android:maxLines="1"
-                    android:text="99.9"
-                    android:textColor="@color/fm_text_primary"
-                    android:textSize="19.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvVnUnitV"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="MHz"
-                    android:textColor="@color/fm_text_secondary"
-                    android:textSize="10.5sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+            </FrameLayout>
 
             <TextView
-                android:id="@+id/tvVnGenreV"
+                android:id="@+id/tvVnFreqV"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="6dp"
                 android:ellipsize="end"
+                android:gravity="center"
                 android:includeFontPadding="false"
+                android:letterSpacing="-0.01"
                 android:maxLines="1"
-                android:text="Thời sự"
-                android:textColor="@color/fm_text_secondary"
-                android:textSize="10.5sp" />
+                android:text="99.9 MHz"
+                android:textColor="@color/fm_text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 2. HORIZONTAL COMPACT CARD (Phone Landscape S23 Ultra, Split-Screen Car, Short Car Wide) -->
+        <!-- 2. HORIZONTAL COMPACT (Phone Landscape S23 Ultra, Split-Screen Car, Short Car Wide) -->
         <LinearLayout
             android:id="@+id/vnCardHorizontal"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="9dp"
-            android:paddingVertical="6dp"
+            android:paddingHorizontal="7dp"
+            android:paddingVertical="5dp"
             android:visibility="gone">
 
-            <FrameLayout
-                android:id="@+id/vnLogoBoxH"
-                android:layout_width="32dp"
-                android:layout_height="32dp">
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/vnSquircleCardH"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                app:cardBackgroundColor="@android:color/transparent"
+                app:cardCornerRadius="10dp"
+                app:cardElevation="1dp"
+                app:strokeColor="@android:color/transparent"
+                app:strokeWidth="0dp">
 
-                <TextView
-                    android:id="@+id/tvVnLogoMonogramH"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:gravity="center"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.02"
-                    android:textColor="#FFFFFF"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
+                    android:layout_height="match_parent">
 
-                <ImageView
-                    android:id="@+id/ivVnLogoIconH"
-                    android:layout_width="17dp"
-                    android:layout_height="17dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_tab_radio"
-                    app:tint="#FFFFFF" />
-            </FrameLayout>
+                    <ImageView
+                        android:id="@+id/ivVnBgH"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@null"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/bg_vn_sq_fm999" />
 
-            <LinearLayout
+                    <TextView
+                        android:id="@+id/tvVnHeroNumH"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.04"
+                        android:maxLines="1"
+                        android:paddingHorizontal="2dp"
+                        android:text="99.9"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        app:autoSizeMaxTextSize="14sp"
+                        app:autoSizeMinTextSize="9sp"
+                        app:autoSizeStepGranularity="1sp"
+                        app:autoSizeTextType="uniform" />
+                </FrameLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:id="@+id/tvVnFreqH"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:orientation="vertical">
+                android:ellipsize="end"
+                android:gravity="center_vertical|start"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.01"
+                android:maxLines="1"
+                android:text="99.9 MHz"
+                android:textColor="@color/fm_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/tvVnFreqH"
-                        android:layout_width="0dp"
-                        android:layout_height="22dp"
-                        android:layout_weight="1"
-                        android:gravity="center_vertical|start"
-                        android:includeFontPadding="false"
-                        android:letterSpacing="-0.03"
-                        android:maxLines="1"
-                        android:text="99.9"
-                        android:textColor="@color/fm_text_primary"
-                        android:textSize="18sp"
-                        android:textStyle="bold"
-                        app:autoSizeMaxTextSize="19sp"
-                        app:autoSizeMinTextSize="13sp"
-                        app:autoSizeStepGranularity="1sp"
-                        app:autoSizeTextType="uniform" />
-
-                    <View
-                        android:id="@+id/liveDotH"
-                        android:layout_width="8dp"
-                        android:layout_height="8dp"
-                        android:layout_marginStart="4dp"
-                        android:background="@drawable/ic_live_dot"
-                        android:visibility="gone" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvVnSubH"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="MHz · Thời sự"
-                    android:textColor="@color/fm_text_secondary"
-                    android:textSize="10sp" />
-            </LinearLayout>
+            <View
+                android:id="@+id/liveDotH"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/ic_live_dot"
+                android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>
 

@@ -1,12 +1,13 @@
 package vn.personal.vohradio.ui
 
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AlphaAnimation
+import android.view.animation.Animation
 import android.view.animation.OvershootInterpolator
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
@@ -18,8 +19,9 @@ import vn.personal.vohradio.data.StationLayoutPolicy
 import vn.personal.vohradio.databinding.ItemIntlStationBinding
 
 /**
- * Horizontal carousel adapter for 24/7 International stations.
- * Uses crisp offline vector icons & monogram squares (zero external URL logo failures).
+ * International 24/7 radio adapter featuring bespoke iOS Vibrant Squircle 1A glyphs
+ * (globe BBC, Swiss saxophone, moon/leaf ambient, mountain paradise, acoustic guitar, Eiffel Tower)
+ * and strictly ONE crisp text label beneath each icon (zero description/subtitle).
  */
 class IntlStationAdapter(
     private val onClick: (RadioStation) -> Unit
@@ -72,10 +74,10 @@ class IntlStationAdapter(
 
         holder.itemView.setOnTouchListener { v, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(80L).start()
+                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(75L).start()
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(170L)
-                        .setInterpolator(OvershootInterpolator(1.25f)).start()
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(190L)
+                        .setInterpolator(OvershootInterpolator(1.35f)).start()
             }
             false
         }
@@ -100,7 +102,7 @@ class IntlStationAdapter(
             val density = ctx.resources.displayMetrics.density.coerceAtLeast(1f)
             fun dp(v: Int): Int = (v * density).toInt()
 
-            val carHeightDp = if (carCardHeightPx > 0) (carCardHeightPx / density).toInt() else 116
+            val carHeightDp = if (carCardHeightPx > 0) (carCardHeightPx / density).toInt() else 106
             val metrics = StationLayoutPolicy.computeIntlTileMetrics(
                 carLandscape = carLandscapeMode,
                 carCardHeightDp = carHeightDp,
@@ -109,9 +111,9 @@ class IntlStationAdapter(
             val targetH = if (carLandscapeMode && carCardHeightPx > 0) carCardHeightPx else dp(metrics.heightDp)
             (binding.cardIntl.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
                 val targetW = if (metrics.widthDp == 0) ViewGroup.LayoutParams.MATCH_PARENT else dp(metrics.widthDp)
-                val mStart = if (carLandscapeMode) dp(4) else 0
-                val mEnd = if (carLandscapeMode) dp(4) else dp(if (phoneLandscapeMode) 8 else 10)
-                val mVert = if (carLandscapeMode) dp(3) else 0
+                val mStart = if (carLandscapeMode) dp(2) else 0
+                val mEnd = if (carLandscapeMode) dp(2) else dp(if (phoneLandscapeMode) 8 else 10)
+                val mVert = if (carLandscapeMode) dp(2) else 0
                 if (lp.width != targetW || lp.height != targetH || lp.marginEnd != mEnd || lp.topMargin != mVert) {
                     lp.width = targetW
                     lp.height = targetH
@@ -122,77 +124,64 @@ class IntlStationAdapter(
                     binding.cardIntl.layoutParams = lp
                 }
             }
-            val spaciousCar = carLandscapeMode && targetH >= dp(112)
+
             val innerPad = dp(metrics.paddingDp)
             binding.intlInnerLayout.setPadding(innerPad, innerPad, innerPad, innerPad)
-            val logoSize = dp(metrics.logoDp)
-            val logoLp = binding.logoContainer.layoutParams
-            if (logoLp != null && logoLp.width != logoSize) {
-                logoLp.width = logoSize
-                logoLp.height = logoSize
-                binding.logoContainer.layoutParams = logoLp
-            }
-            val iconSize = dp(metrics.iconDp)
-            val iconLp = binding.ivLogoIcon.layoutParams
-            if (iconLp != null && iconLp.width != iconSize) {
-                iconLp.width = iconSize
-                iconLp.height = iconSize
-                binding.ivLogoIcon.layoutParams = iconLp
-            }
-            binding.tvIntlName.textSize = metrics.titleSp
-            binding.tvIntlGenre.visibility = if (metrics.showGenre) View.VISIBLE else View.GONE
-            binding.tvIntlGenre.textSize = metrics.genreSp
-            binding.cardIntl.setCardBackgroundColor(
-                ContextCompat.getColor(
-                    ctx,
-                    if (carLandscapeMode) R.color.fm_car_card_bg else R.color.fm_card_bg
-                )
-            )
 
-            val (monogram, iconRes, shortName, genre, gradStart, gradEnd) = when (station.id) {
-                "intl_bbc" -> LogoSpec("BBC", 0, "BBC World", "Tin quốc tế", "#DC2626", "#7F1D1D")
-                "intl_swissjazz" -> LogoSpec("", R.drawable.ic_tab_music, "Swiss Jazz", "Jazz êm", "#D97706", "#78350F")
-                "intl_groovesalad" -> LogoSpec("SFM", 0, "Groove", "Chill đêm", "#0D9488", "#115E59")
-                "intl_paradise" -> LogoSpec("RP", 0, "Paradise", "Indie · Rock", "#059669", "#064E3B")
-                "intl_rpmellow" -> LogoSpec("RPM", 0, "Mellow", "Acoustic", "#4F46E5", "#312E81")
-                "intl_fip" -> LogoSpec("FIP", 0, "FIP France", "Pop & Soul", "#DB2777", "#701A75")
-                else -> LogoSpec(station.freq.take(3), 0, station.title, station.unit, station.color, "#0F172A")
+            val sqSize = dp(metrics.logoDp)
+            val sqLp = binding.intlSquircleCard.layoutParams
+            if (sqLp != null && (sqLp.width != sqSize || sqLp.height != sqSize)) {
+                sqLp.width = sqSize
+                sqLp.height = sqSize
+                binding.intlSquircleCard.layoutParams = sqLp
+            }
+            binding.intlSquircleCard.radius = metrics.logoDp * 0.23f * density
+
+            val accentColor = ContextCompat.getColor(ctx, R.color.fm_accent_cyan)
+            val primaryColor = ContextCompat.getColor(ctx, R.color.fm_text_primary)
+            binding.intlSquircleCard.strokeColor = if (isSelected) accentColor else Color.TRANSPARENT
+            binding.intlSquircleCard.strokeWidth = if (isSelected) dp(2) else 0
+            binding.intlSquircleCard.cardElevation = if (isSelected) dp(5).toFloat() else dp(2).toFloat()
+
+            val (artRes, shortName, showBbcTiles) = when (station.id) {
+                "intl_bbc" -> IntlGlyphSpec(R.drawable.ic_intl_sq_bbc, "BBC World", true)
+                "intl_swissjazz" -> IntlGlyphSpec(R.drawable.ic_intl_sq_swissjazz, "Swiss Jazz", false)
+                "intl_groovesalad" -> IntlGlyphSpec(R.drawable.ic_intl_sq_groovesalad, "Groove Salad", false)
+                "intl_paradise" -> IntlGlyphSpec(R.drawable.ic_intl_sq_paradise, "Paradise", false)
+                "intl_rpmellow" -> IntlGlyphSpec(R.drawable.ic_intl_sq_rpmellow, "Mellow", false)
+                "intl_fip" -> IntlGlyphSpec(R.drawable.ic_intl_sq_fip, "FIP France", false)
+                else -> IntlGlyphSpec(R.drawable.ic_intl_sq_bbc, station.title, false)
             }
 
-            binding.logoContainer.background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.parseColor(gradStart), Color.parseColor(gradEnd))
-            ).apply {
-                cornerRadius = (if (spaciousCar) 12f else if (carLandscapeMode) 10f else 12f) * density
-            }
-
-            if (iconRes != 0) {
-                binding.tvLogoMonogram.visibility = View.GONE
-                binding.ivLogoIcon.visibility = View.VISIBLE
-                binding.ivLogoIcon.setImageResource(iconRes)
-            } else {
-                binding.ivLogoIcon.visibility = View.GONE
-                binding.tvLogoMonogram.visibility = View.VISIBLE
-                binding.tvLogoMonogram.text = monogram
-                binding.tvLogoMonogram.textSize = when {
-                    spaciousCar && monogram.length >= 3 -> 12.5f
-                    spaciousCar -> 14.5f
-                    carLandscapeMode && monogram.length >= 3 -> 10.5f
-                    carLandscapeMode -> 12f
-                    monogram.length >= 3 -> 12.5f
-                    else -> 14.5f
+            binding.ivIntlArt.setImageResource(artRes)
+            if (showBbcTiles) {
+                binding.bbcTilesOverlay.visibility = View.VISIBLE
+                val tileH = (metrics.logoDp * 0.22f).toInt().coerceIn(10, 18)
+                val fontSp = (metrics.logoDp * 0.145f).coerceIn(7f, 11.5f)
+                val bottomMargin = (metrics.logoDp * 0.17f).toInt().coerceIn(6, 15)
+                val padH = (metrics.logoDp * 0.12f).toInt().coerceIn(4, 10)
+                (binding.bbcTilesOverlay.layoutParams as? ViewGroup.MarginLayoutParams)?.let { olp ->
+                    olp.bottomMargin = dp(bottomMargin)
+                    binding.bbcTilesOverlay.layoutParams = olp
                 }
+                binding.bbcTilesOverlay.setPadding(dp(padH), 0, dp(padH), 0)
+                listOf(binding.tvBbc1, binding.tvBbc2, binding.tvBbc3).forEach { tv ->
+                    tv.layoutParams = tv.layoutParams.apply { height = dp(tileH) }
+                    tv.textSize = fontSp
+                }
+            } else {
+                binding.bbcTilesOverlay.visibility = View.GONE
             }
 
             binding.tvIntlName.text = shortName
-            binding.tvIntlGenre.text = genre
-            binding.cardIntl.contentDescription = "${station.title}, $genre"
-            binding.cardIntl.strokeColor = ContextCompat.getColor(
-                ctx,
-                if (isSelected) R.color.fm_accent_cyan else R.color.fm_card_stroke
-            )
-            binding.cardIntl.strokeWidth = if (isSelected) 4 else 2
-            binding.cardIntl.cardElevation = if (isSelected) dp(3).toFloat() else 0f
+            binding.tvIntlName.textSize = metrics.titleSp
+            binding.tvIntlName.setTextColor(if (isSelected) accentColor else primaryColor)
+            binding.cardIntl.contentDescription = station.title
+
+            binding.cardIntl.setCardBackgroundColor(Color.TRANSPARENT)
+            binding.cardIntl.strokeWidth = 0
+            binding.cardIntl.cardElevation = 0f
+
             binding.liveDotIntl.visibility = if (isSelected && playing) View.VISIBLE else View.GONE
             updatePulseDot(binding.liveDotIntl, isSelected && playing)
         }
@@ -200,10 +189,10 @@ class IntlStationAdapter(
         private fun updatePulseDot(dot: View, active: Boolean) {
             if (active) {
                 if (dot.animation == null) {
-                    val pulse = android.view.animation.AlphaAnimation(1.0f, 0.35f).apply {
+                    val pulse = AlphaAnimation(1.0f, 0.35f).apply {
                         duration = 850L
-                        repeatMode = android.view.animation.Animation.REVERSE
-                        repeatCount = android.view.animation.Animation.INFINITE
+                        repeatMode = Animation.REVERSE
+                        repeatCount = Animation.INFINITE
                     }
                     dot.startAnimation(pulse)
                 }
@@ -213,13 +202,10 @@ class IntlStationAdapter(
         }
     }
 
-    private data class LogoSpec(
-        val monogram: String,
-        val iconRes: Int,
+    private data class IntlGlyphSpec(
+        val artRes: Int,
         val shortName: String,
-        val genre: String,
-        val gradStart: String,
-        val gradEnd: String
+        val showBbcTiles: Boolean
     )
 
     companion object {
