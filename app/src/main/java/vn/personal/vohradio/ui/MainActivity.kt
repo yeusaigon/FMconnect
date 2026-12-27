@@ -2235,7 +2235,7 @@ class MainActivity : AppCompatActivity() {
         val targetView = when (itemId) {
             R.id.nav_settings -> {
                 syncSettingsControls()
-                checkAppUpdates(manual = false)
+                checkForUpdatesOnSettingsOpen()
                 binding.pageSettings
             }
             R.id.nav_music -> {
@@ -3496,7 +3496,7 @@ class MainActivity : AppCompatActivity() {
                 @Suppress("DEPRECATION")
                 packageManager.getPackageInfo(packageName, 0)
             }
-            val verName = pkg.versionName ?: "35.0"
+            val verName = pkg.versionName ?: BuildConfig.VERSION_NAME
             binding.tvAppVersionBadge.text = "v$verName"
             binding.tvAppVersionLine.text = getString(R.string.app_name)
         } catch (_: Exception) { }
@@ -3505,14 +3505,64 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnCallAuthor.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            checkAppUpdates(manual = true)
+            val cached = latestFoundRelease
+            if (cached != null) {
+                showUpdateAvailableDialog(cached, resolveInstalledVersion().first, manual = true)
+            } else {
+                checkAppUpdates(manual = true)
+            }
         }
-        mainHandler.postDelayed({ checkAppUpdates(manual = false) }, 2_200L)
+        mainHandler.postDelayed({
+            checkAppUpdates(manual = false, minIntervalMs = GitHubUpdateChecker.AUTO_CHECK_INTERVAL_MS, fromSettingsOpen = false)
+        }, 2_200L)
+    }
+
+    private var latestFoundRelease: GitHubReleaseInfo? = null
+    private var latestFoundReleaseSkipped: Boolean = false
+    private var isCheckingUpdateNow: Boolean = false
+    private var lastAutoPromptedTag: String? = null
+
+    private fun resolveInstalledVersion(): Pair<String, Long> {
+        val pkgInfo = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0)
+            }
+        } catch (_: Exception) { null }
+        val verName = pkgInfo?.versionName ?: BuildConfig.VERSION_NAME
+        val verCode = if (pkgInfo != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode
+            else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
+        } else BuildConfig.VERSION_CODE.toLong()
+        return verName to verCode
+    }
+
+    private fun checkForUpdatesOnSettingsOpen() {
+        val cached = latestFoundRelease
+        if (cached != null) {
+            styleAuthorUpdateButton()
+            if (!latestFoundReleaseSkipped && lastAutoPromptedTag != cached.tagName) {
+                lastAutoPromptedTag = cached.tagName
+                showUpdateAvailableDialog(cached, resolveInstalledVersion().first, manual = false)
+            }
+        }
+        checkAppUpdates(
+            manual = false,
+            minIntervalMs = GitHubUpdateChecker.SETTINGS_OPEN_CHECK_INTERVAL_MS,
+            fromSettingsOpen = true
+        )
     }
 
     private fun styleAuthorUpdateButton() {
         val btn = binding.btnCallAuthor
-        if (latestUpdateAvailableNow) {
+        val found = latestFoundRelease
+        if (found != null) {
+            btn.text = "• ${getString(R.string.btn_update_now)} ${found.tagName}"
+            btn.setTextColor(Color.WHITE)
+            btn.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_accent))
+        } else if (latestUpdateAvailableNow) {
             btn.text = "• ${getString(R.string.btn_update_now)}"
             btn.setTextColor(Color.WHITE)
             btn.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_accent))
@@ -3531,37 +3581,47 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun checkAppUpdates(manual: Boolean) {
+    private fun checkAppUpdates(
+        manual: Boolean,
+        minIntervalMs: Long = GitHubUpdateChecker.AUTO_CHECK_INTERVAL_MS,
+        fromSettingsOpen: Boolean = false
+    ) {
+        if (isCheckingUpdateNow) return
+        isCheckingUpdateNow = true
         if (manual) {
             Toast.makeText(this, "Đang kiểm tra cập nhật trên GitHub...", Toast.LENGTH_SHORT).show()
         }
-        val pkgInfo = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
-            } else {
-                @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0)
-            }
-        } catch (_: Exception) { null }
-        val verName = pkgInfo?.versionName ?: "35.0"
-        val verCode = if (pkgInfo != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode
-            else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
-        } else 35L
+        val (verName, verCode) = resolveInstalledVersion()
 
         ioExecutor.execute {
-            val result = GitHubUpdateChecker.checkLatestRelease(this, verName, verCode, manual)
+            val result = GitHubUpdateChecker.checkLatestRelease(this, verName, verCode, manual, minIntervalMs)
             runOnUiThread {
+                isCheckingUpdateNow = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 when (result) {
                     is GitHubUpdateChecker.CheckResult.UpdateAvailable -> {
+                        latestFoundRelease = result.release
+                        latestFoundReleaseSkipped = result.userPreviouslySkipped
                         latestUpdateAvailableNow = true
                         styleAuthorUpdateButton()
                         evaluateLiveScenariosNow()
-                        showUpdateAvailableDialog(result.release, verName, manual)
+                        val shouldAutoShowDialog = manual ||
+                            (!result.userPreviouslySkipped &&
+                                (fromSettingsOpen || activeTabId == R.id.nav_settings) &&
+                                lastAutoPromptedTag != result.release.tagName)
+                        if (shouldAutoShowDialog) {
+                            lastAutoPromptedTag = result.release.tagName
+                            showUpdateAvailableDialog(result.release, verName, manual)
+                        }
                     }
-                    GitHubUpdateChecker.CheckResult.UpToDate -> if (manual) {
-                        Toast.makeText(this, "Bạn đang dùng bản mới nhất (v$verName)", Toast.LENGTH_SHORT).show()
+                    GitHubUpdateChecker.CheckResult.UpToDate -> {
+                        latestFoundRelease = null
+                        latestFoundReleaseSkipped = false
+                        latestUpdateAvailableNow = false
+                        styleAuthorUpdateButton()
+                        if (manual) {
+                            Toast.makeText(this, "Bạn đang dùng bản mới nhất (v$verName)", Toast.LENGTH_SHORT).show()
+                        }
                     }
                     GitHubUpdateChecker.CheckResult.Error -> if (manual) {
                         if (!currentDeviceEnvironment().hasValidatedInternet) {
@@ -3593,6 +3653,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Để sau", null)
         if (!manual) {
             builder.setNeutralButton("Bỏ qua bản này") { _, _ ->
+                latestFoundReleaseSkipped = true
                 GitHubUpdateChecker.markTagSkipped(this, release.tagName)
             }
         }

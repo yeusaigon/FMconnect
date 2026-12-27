@@ -67,4 +67,13 @@ class GitHubUpdateCheckerTest {
         )
         assertNull(GitHubUpdateChecker.extractApkDownloadUrlFromAssetsHtml("<a href=\"/source.tar.gz\">src</a>"))
     }
+
+    @Test
+    fun settingsOpenThrottleUsesSixtySecondCadenceCleanly() {
+        val t0 = 1_000_000L
+        assertFalse(GitHubUpdateChecker.shouldThrottleAutoCheck(0L, t0, GitHubUpdateChecker.SETTINGS_OPEN_CHECK_INTERVAL_MS))
+        assertTrue(GitHubUpdateChecker.shouldThrottleAutoCheck(t0, t0 + 30_000L, GitHubUpdateChecker.SETTINGS_OPEN_CHECK_INTERVAL_MS))
+        assertFalse(GitHubUpdateChecker.shouldThrottleAutoCheck(t0, t0 + 60_000L, GitHubUpdateChecker.SETTINGS_OPEN_CHECK_INTERVAL_MS))
+        assertTrue(GitHubUpdateChecker.shouldThrottleAutoCheck(t0, t0 + 60_000L, GitHubUpdateChecker.AUTO_CHECK_INTERVAL_MS))
+    }
 }

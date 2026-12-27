@@ -30,26 +30,33 @@ object GitHubUpdateChecker {
     private const val PREFS_NAME = "fm_connect_updates"
     private const val KEY_LAST_CHECK_MS = "last_check_ms"
     private const val KEY_SKIPPED_TAG = "skipped_tag"
-    private const val AUTO_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
+    const val AUTO_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
+    const val SETTINGS_OPEN_CHECK_INTERVAL_MS = 60_000L
 
     sealed class CheckResult {
-        data class UpdateAvailable(val release: GitHubReleaseInfo) : CheckResult()
+        data class UpdateAvailable(val release: GitHubReleaseInfo, val userPreviouslySkipped: Boolean = false) : CheckResult()
         data object UpToDate : CheckResult()
         data object SkippedOrThrottled : CheckResult()
         data object Error : CheckResult()
+    }
+
+    internal fun shouldThrottleAutoCheck(lastCheckMs: Long, nowMs: Long, minIntervalMs: Long): Boolean {
+        if (lastCheckMs <= 0L || minIntervalMs <= 0L) return false
+        return (nowMs - lastCheckMs) < minIntervalMs
     }
 
     fun checkLatestRelease(
         context: Context,
         currentVersionName: String,
         currentVersionCode: Long,
-        manual: Boolean
+        manual: Boolean,
+        minIntervalMs: Long = AUTO_CHECK_INTERVAL_MS
     ): CheckResult {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         if (!manual) {
             val last = prefs.getLong(KEY_LAST_CHECK_MS, 0L)
-            if (now - last < AUTO_CHECK_INTERVAL_MS) return CheckResult.SkippedOrThrottled
+            if (shouldThrottleAutoCheck(last, now, minIntervalMs)) return CheckResult.SkippedOrThrottled
         }
         if (!isNetworkAvailable(context)) return CheckResult.Error
 
@@ -62,10 +69,8 @@ object GitHubUpdateChecker {
         if (!isNewerVersion(release.tagName, currentVersionName, currentVersionCode)) {
             return CheckResult.UpToDate
         }
-        if (!manual && prefs.getString(KEY_SKIPPED_TAG, null) == release.tagName) {
-            return CheckResult.SkippedOrThrottled
-        }
-        return CheckResult.UpdateAvailable(release)
+        val skipped = !manual && prefs.getString(KEY_SKIPPED_TAG, null) == release.tagName
+        return CheckResult.UpdateAvailable(release, userPreviouslySkipped = skipped)
     }
 
     private fun fetchViaRestApi(currentVersionName: String): GitHubReleaseInfo? {

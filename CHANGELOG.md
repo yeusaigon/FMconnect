@@ -8,6 +8,7 @@
     - Vẫn tôn trọng tuyệt đối khi người dùng chủ động bấm Tạm dừng, rút tai nghe (`AUDIO_BECOMING_NOISY`) hoặc mở YouTube / Spotify / TikTok (`USAGE_MEDIA`) — không bao giờ giành lại âm thanh trái ý muốn.
   - **Tự phục hồi luồng Radio cứng cáp hơn:** Tự gọi `recoverLiveEdge()` khi mạng thật `NET_CAPABILITY_VALIDATED` khôi phục trong `onCapabilitiesChanged` (thoát hầm/tầng hầm) và khi luồng HLS/Icecast đột ngột kết thúc (`STATE_ENDED`); bổ sung bộ hẹn giờ an toàn `15–20s` trong `VoicePromptPlayer` để không bao giờ bị kẹt giảm âm lượng vĩnh viễn khi TTS lỗi.
   - **Nâng độ chính xác nhận diện thông minh (`SmartScenarioEngine.kt`, `DrivingSensorFusion.kt`):** Tự tắt đọc thông báo app trong lúc bản đồ hoặc cuộc gọi đang nói; triệt tiêu cảnh báo giả lỗi luồng/mạng khi đang nhường điều hướng; siết ngưỡng cảm biến rung xe (`>= 4` mẫu trong `>= 8s`) và bỏ xử lý phanh gấp thừa để tiết kiệm pin hơn.
+  - **Tự động kiểm tra & nhắc cập nhật khi mở khu vực Cài đặt (`GitHubUpdateChecker.kt`, `MainActivity.kt`):** Chuẩn hóa đồng bộ theo họ ứng dụng *Connect* (`minIntervalMs = 60s` mỗi khi vào tab *Cài đặt*, tự bật hộp thoại cập nhật nếu có bản mới, nút hành động tự đổi thành `• Cập nhật <tag>` lưu cache mở lại tức thì mà không cần chờ tải lại).
 
 ## `v37.0` (`Build 37` · 2026-12-26)
 - **Thiết kế lại thẻ đài Việt Nam gọn đồng bộ phong cách Quốc tế 24/7 & Xóa triệt để lỗi đè chữ màn hình ngang (`item_station.xml`, `StationAdapter.kt`, `StationLayoutPolicy.kt`):**
