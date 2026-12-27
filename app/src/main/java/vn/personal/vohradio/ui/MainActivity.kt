@@ -4633,6 +4633,7 @@ class MainActivity : AppCompatActivity() {
         stage.btnStudioQuickRadio.text = if (onVovgt) "99.9 MHz" else "91.0 HCM"
 
         val subText = when {
+            !player.isPlaying && RadioPlaybackService.liveFocusPausedForNavOrCall -> getString(R.string.status_yielding_nav)
             player.playbackState == Player.STATE_BUFFERING -> getString(R.string.status_buffering)
             player.isPlaying -> {
                 if (!station?.liveProgram.isNullOrBlank()) "● ${station?.liveProgram}"
@@ -5502,7 +5503,8 @@ class MainActivity : AppCompatActivity() {
             isPlayingRadio = ctrlPlaying && !isMediaLocal && !isMediaPodcast,
             isPlayingLocalMusic = ctrlPlaying && isMediaLocal,
             isPlayingPodcast = ctrlPlaying && isMediaPodcast,
-            currentStationId = activeId
+            currentStationId = activeId,
+            isPausedByNavigationOrCall = RadioPlaybackService.liveFocusPausedForNavOrCall
         )
 
         val chosen = SmartScenarioEngine.evaluateLiveContext(ctx) { sc ->

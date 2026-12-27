@@ -36,6 +36,11 @@ class VoicePromptPlayer(
     private var ttsViAvailable = false
     private var pendingTtsText: String? = null
     private var ttsSpeaking = false
+    private val speakingSafetyWatchdog = Runnable {
+        if (ttsSpeaking || isPlayingSequence) {
+            stopCurrent()
+        }
+    }
 
     private val supportedNames: Set<String> by lazy {
         try {
@@ -242,13 +247,19 @@ class VoicePromptPlayer(
         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol) }
         val uttId = "fm_${UUID.randomUUID()}"
         try {
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, uttId)
+            mainHandler.removeCallbacks(speakingSafetyWatchdog)
+            mainHandler.postDelayed(speakingSafetyWatchdog, 15_000L)
+            val rc = engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, uttId)
+            if (rc != TextToSpeech.SUCCESS) {
+                finishTts()
+            }
         } catch (_: Exception) {
             finishTts()
         }
     }
 
     private fun finishTts() {
+        mainHandler.removeCallbacks(speakingSafetyWatchdog)
         if (ttsSpeaking) {
             ttsSpeaking = false
             if (!isPlayingSequence) onDoneSpeaking()
@@ -272,6 +283,8 @@ class VoicePromptPlayer(
             queue.addAll(clips)
             onSequenceComplete = onComplete
             isPlayingSequence = true
+            mainHandler.removeCallbacks(speakingSafetyWatchdog)
+            mainHandler.postDelayed(speakingSafetyWatchdog, 20_000L)
             onStartSpeaking()
             playNext()
         }
@@ -280,6 +293,7 @@ class VoicePromptPlayer(
     private fun playNext() {
         val nextAsset = queue.pollFirst()
         if (nextAsset == null) {
+            mainHandler.removeCallbacks(speakingSafetyWatchdog)
             isPlayingSequence = false
             val cb = onSequenceComplete
             onSequenceComplete = null
@@ -320,6 +334,7 @@ class VoicePromptPlayer(
     }
 
     fun stopCurrent() {
+        mainHandler.removeCallbacks(speakingSafetyWatchdog)
         queue.clear()
         onSequenceComplete = null
         mediaPlayer?.let {

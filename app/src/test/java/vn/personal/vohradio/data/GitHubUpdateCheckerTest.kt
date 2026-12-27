@@ -36,6 +36,8 @@ class GitHubUpdateCheckerTest {
         assertFalse(GitHubUpdateChecker.isNewerVersion("v36.0", "36.0", 36L))
         assertTrue(GitHubUpdateChecker.isNewerVersion("v37.0", "36.0", 36L))
         assertFalse(GitHubUpdateChecker.isNewerVersion("v37.0", "37.0", 37L))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("v38.0", "37.0", 37L))
+        assertFalse(GitHubUpdateChecker.isNewerVersion("v38.0", "38.0", 38L))
         assertFalse(GitHubUpdateChecker.isNewerVersion("v1.27.1", "30.0", 30L))
     }
 

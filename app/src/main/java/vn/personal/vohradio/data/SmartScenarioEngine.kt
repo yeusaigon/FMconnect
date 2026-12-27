@@ -134,7 +134,8 @@ data class LiveScenarioContext(
     val isPlayingRadio: Boolean = false,
     val isPlayingLocalMusic: Boolean = false,
     val isPlayingPodcast: Boolean = false,
-    val currentStationId: String = ""
+    val currentStationId: String = "",
+    val isPausedByNavigationOrCall: Boolean = false
 )
 
 /**
@@ -717,7 +718,9 @@ object SmartScenarioEngine {
         }
 
         // S002 vs S001 / S008 / S077: Network diagnostics (Auto Wi-Fi local link is NEVER treated as phantom Wi-Fi!)
+        // Suppress network/stream alerts while temporarily yielding audio focus to Maps navigation or a phone call.
         val activelyStreamingOnline = !ctx.isPlayingLocalMusic &&
+            !ctx.isPausedByNavigationOrCall &&
             (ctx.isPlayingRadio || ctx.isPlayingPodcast || ctx.wantsOnlinePlayback || ctx.streamErrorCount > 0)
 
         if (!ctx.isOnline) {

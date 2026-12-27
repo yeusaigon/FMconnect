@@ -10,6 +10,9 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -56,6 +59,9 @@ import com.google.common.util.concurrent.ListenableFuture
 import vn.personal.vohradio.R
 import vn.personal.vohradio.data.DeviceEnvironmentDetector
 import vn.personal.vohradio.data.DeviceRunMode
+import vn.personal.vohradio.data.ExternalAudioSnapshot
+import vn.personal.vohradio.data.FocusCommand
+import vn.personal.vohradio.data.FocusDecision
 import vn.personal.vohradio.data.InternationalCatalog
 import vn.personal.vohradio.data.DriverToolsRepository
 import vn.personal.vohradio.data.LocalMusicRepository
@@ -64,6 +70,7 @@ import vn.personal.vohradio.data.MorningWeatherService
 import vn.personal.vohradio.data.PodcastRepository
 import vn.personal.vohradio.data.RadioQueuePlanner
 import vn.personal.vohradio.data.RadioStation
+import vn.personal.vohradio.data.SmartAudioFocusPolicy
 import vn.personal.vohradio.data.StationRepository
 import vn.personal.vohradio.data.VoiceIntentParser
 import vn.personal.vohradio.ui.MainActivity
@@ -92,13 +99,203 @@ class RadioPlaybackService : MediaLibraryService() {
     private var isPodcastQueueActive: Boolean = false
     private var isVoiceSpeaking: Boolean = false
     private var sleepFadeCap: Float = 1.0f
+    private var audioManager: AudioManager? = null
+    private var activeFocusRequest: AudioFocusRequest? = null
+    private val audioFocusPolicy = SmartAudioFocusPolicy()
+    private var internalFocusPauseInProgress: Boolean = false
+    private var internalFocusResumeInProgress: Boolean = false
+    @Volatile
+    private var lastNavGuidanceSeenMs: Long = 0L
+    @Volatile
+    private var liveNavGuidanceActive: Boolean = false
+    @Volatile
+    private var liveExternalCallActive: Boolean = false
+    @Volatile
+    private var liveActiveMediaCount: Int = 0
+    private var liveEndedRetryCount: Int = 0
 
     private fun currentEffectiveEqPreset(): String = repository.getAudioEqPreset()
 
     private fun applyPlayerVolume() {
         if (!::player.isInitialized) return
-        val base = if (isVoiceSpeaking) repository.getDuckVolumePercent() / 100f else 1.0f
-        player.volume = minOf(base, sleepFadeCap).coerceIn(0f, 1f)
+        val appDuck = if (isVoiceSpeaking) repository.getDuckVolumePercent() / 100f else 1.0f
+        val navDuck = if (audioFocusPolicy.isExternalDucking) {
+            minOf(repository.getDuckVolumePercent() / 100f, 0.22f)
+        } else 1.0f
+        player.volume = minOf(appDuck, navDuck, sleepFadeCap).coerceIn(0f, 1f)
+    }
+
+    private fun isLiveRadioActive(): Boolean = !isLocalQueueActive && !isPodcastQueueActive
+
+    private fun isFocusPaused(): Boolean = audioFocusPolicy.isPausedByFocus()
+
+    private fun snapshotExternalAudio(): ExternalAudioSnapshot {
+        val am = audioManager
+        val modeNormal = am == null || am.mode == AudioManager.MODE_NORMAL
+        val ownMediaCount = (if (::player.isInitialized && player.isPlaying) 1 else 0) +
+            (if (isVoiceSpeaking) 1 else 0)
+        val otherMedia = liveActiveMediaCount > ownMediaCount
+        return ExternalAudioSnapshot(
+            navGuidanceActive = liveNavGuidanceActive,
+            lastNavGuidanceActiveAtMs = lastNavGuidanceSeenMs,
+            voiceCallActive = liveExternalCallActive || !modeNormal,
+            otherMediaOrGameActive = otherMedia,
+            audioModeIsNormal = modeNormal
+        )
+    }
+
+    private val audioPlaybackCallback = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+            val list = configs ?: emptyList()
+            var navNow = false
+            var callNow = false
+            var mediaCount = 0
+            for (cfg in list) {
+                val usage = cfg.audioAttributes.usage
+                when (usage) {
+                    android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE -> navNow = true
+                    android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION,
+                    android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING -> callNow = true
+                    android.media.AudioAttributes.USAGE_MEDIA,
+                    android.media.AudioAttributes.USAGE_GAME -> mediaCount++
+                }
+            }
+            liveNavGuidanceActive = navNow
+            if (navNow) lastNavGuidanceSeenMs = System.currentTimeMillis()
+            liveExternalCallActive = callNow
+            liveActiveMediaCount = mediaCount
+            if (audioFocusPolicy.isPausedByFocus() || audioFocusPolicy.isExternalDucking) {
+                mainHandler.post { runFocusWatchdogTick() }
+            }
+        }
+    }
+
+    private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        mainHandler.post {
+            val ext = snapshotExternalAudio()
+            val decision = audioFocusPolicy.onAudioFocusChange(
+                focusChange = focusChange,
+                nowMs = System.currentTimeMillis(),
+                pauseOnNavigation = repository.isPauseOnNavigationEnabled(),
+                isLiveRadio = isLiveRadioActive(),
+                ext = ext
+            )
+            applyFocusDecision(decision)
+        }
+    }
+
+    private val focusWatchdogRunnable = Runnable { runFocusWatchdogTick() }
+
+    private fun runFocusWatchdogTick() {
+        val decision = audioFocusPolicy.onWatchdogTick(
+            nowMs = System.currentTimeMillis(),
+            isLiveRadio = isLiveRadioActive(),
+            ext = snapshotExternalAudio()
+        )
+        applyFocusDecision(decision)
+    }
+
+    private fun buildPlatformAudioAttributes(): android.media.AudioAttributes {
+        val contentType = if (repository.isPauseOnNavigationEnabled()) {
+            android.media.AudioAttributes.CONTENT_TYPE_SPEECH
+        } else {
+            android.media.AudioAttributes.CONTENT_TYPE_MUSIC
+        }
+        return android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+            .setContentType(contentType)
+            .build()
+    }
+
+    private fun requestAudioFocusForPlayback(requireImmediateGrant: Boolean = false): Boolean {
+        val am = audioManager ?: return true
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(buildPlatformAudioAttributes())
+            .setAcceptsDelayedFocusGain(true)
+            .setWillPauseWhenDucked(repository.isPauseOnNavigationEnabled())
+            .setOnAudioFocusChangeListener(audioFocusChangeListener, mainHandler)
+            .build()
+        activeFocusRequest = req
+        val res = try {
+            am.requestAudioFocus(req)
+        } catch (_: Throwable) {
+            AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }
+        return if (requireImmediateGrant) {
+            res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        } else {
+            res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED || res == AudioManager.AUDIOFOCUS_REQUEST_DELAYED
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        val am = audioManager ?: return
+        val req = activeFocusRequest ?: return
+        try {
+            am.abandonAudioFocusRequest(req)
+        } catch (_: Throwable) { }
+        activeFocusRequest = null
+    }
+
+    private fun syncFocusLiveFlags() {
+        liveFocusPausedForNavOrCall = audioFocusPolicy.isPausedByFocus()
+        liveUserWantsPlayback = audioFocusPolicy.userWantsPlayback
+    }
+
+    private fun applyFocusDecision(decision: FocusDecision) {
+        mainHandler.removeCallbacks(focusWatchdogRunnable)
+        syncFocusLiveFlags()
+        if (!::player.isInitialized) return
+        when (decision.command) {
+            FocusCommand.DUCK_VOLUME, FocusCommand.RESTORE_VOLUME -> {
+                applyPlayerVolume()
+            }
+            FocusCommand.PAUSE_KEEP_INTENT -> {
+                voicePlayer.stopCurrent()
+                internalFocusPauseInProgress = true
+                player.pause()
+                mainHandler.post { internalFocusPauseInProgress = false }
+                pushWidgetUpdate(forcePlaying = false)
+            }
+            FocusCommand.STOP_CLEAR_INTENT -> {
+                userWantsPlayback = false
+                abandonAudioFocus()
+                internalFocusPauseInProgress = true
+                player.pause()
+                mainHandler.post { internalFocusPauseInProgress = false }
+                pushWidgetUpdate(forcePlaying = false)
+            }
+            FocusCommand.RESUME_LIVE_EDGE -> {
+                if (!decision.requestFocusBeforeResume || requestAudioFocusForPlayback(requireImmediateGrant = true)) {
+                    applyPlayerVolume()
+                    internalFocusResumeInProgress = true
+                    recoverLiveEdge()
+                    mainHandler.post { internalFocusResumeInProgress = false }
+                    pushWidgetUpdate()
+                }
+            }
+            FocusCommand.RESUME_EXACT -> {
+                if (!decision.requestFocusBeforeResume || requestAudioFocusForPlayback(requireImmediateGrant = true)) {
+                    applyPlayerVolume()
+                    internalFocusResumeInProgress = true
+                    if (isLiveRadioActive() && player.playbackState != Player.STATE_READY) {
+                        recoverLiveEdge()
+                    } else {
+                        if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
+                            player.prepare()
+                        }
+                        player.play()
+                    }
+                    mainHandler.post { internalFocusResumeInProgress = false }
+                    pushWidgetUpdate()
+                }
+            }
+            FocusCommand.NONE -> Unit
+        }
+        if (decision.scheduleWatchdogCheckMs > 0L) {
+            mainHandler.postDelayed(focusWatchdogRunnable, decision.scheduleWatchdogCheckMs)
+        }
+        syncFocusLiveFlags()
     }
 
     private fun applyPlaybackAudioParamsForActiveQueue() {
@@ -265,7 +462,7 @@ class RadioPlaybackService : MediaLibraryService() {
                     nextRestPromptMs = thresholdMin * 60_000L
                 }
                 if (thresholdMin > 0 && continuousDriveMs >= nextRestPromptMs) {
-                    if (isRealDrivingContextForVoiceRest()) {
+                    if (isRealDrivingContextForVoiceRest() && !audioFocusPolicy.shouldSuppressAppVoicePrompts(snapshotExternalAudio())) {
                         voicePlayer.playRestReminder(repository.getVoiceId(), thresholdMin)
                     }
                     // Gentle follow-up every 30 minutes if still driving non-stop
@@ -283,7 +480,7 @@ class RadioPlaybackService : MediaLibraryService() {
     }
 
     private val bufferingWatchdogRunnable = Runnable {
-        if (::player.isInitialized && userWantsPlayback && !player.isPlaying && bufferingStartedAtMs > 0L) {
+        if (::player.isInitialized && userWantsPlayback && !isFocusPaused() && !player.isPlaying && bufferingStartedAtMs > 0L) {
             handleStreamOutageStep(reason = "stall")
         }
     }
@@ -414,6 +611,10 @@ class RadioPlaybackService : MediaLibraryService() {
         musicRepository = LocalMusicRepository(this)
         podcastRepository = PodcastRepository(this)
         stations = repository.loadConfig().stations
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        try {
+            audioManager?.registerAudioPlaybackCallback(audioPlaybackCallback, mainHandler)
+        } catch (_: Throwable) { }
         rescanLocalMusicAsync()
         refreshPodcastsAsync()
 
@@ -695,6 +896,7 @@ class RadioPlaybackService : MediaLibraryService() {
 
     private fun announceChannel(stationId: String?, prevStationId: String? = null) {
         if (!repository.isVoiceAnnounceEnabled() || stationId == null) return
+        if (audioFocusPolicy.shouldSuppressAppVoicePrompts(snapshotExternalAudio())) return
         if (PodcastRepository.isPodcastId(stationId) || isLocalMediaId(stationId)) return
         if (InternationalCatalog.isInternationalId(stationId)) {
             if (RadioQueuePlanner.didCrossIntoInternational(prevStationId, stationId)) {
@@ -762,7 +964,7 @@ class RadioPlaybackService : MediaLibraryService() {
         return ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
-            .setAudioAttributes(buildAudioAttributes(), true)
+            .setAudioAttributes(buildAudioAttributes(), false)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build().apply {
@@ -944,6 +1146,8 @@ class RadioPlaybackService : MediaLibraryService() {
                     cancelOfflineFallback()
                     if (isLocalQueueActive) {
                         scheduleRadioBackCheckIfNeeded()
+                    } else if (userWantsPlayback && !isFocusPaused() && !player.isPlaying) {
+                        recoverLiveEdge()
                     }
                 } else if (!hasActiveInternet()) {
                     cancelRadioBackCheck()
@@ -1024,6 +1228,14 @@ class RadioPlaybackService : MediaLibraryService() {
         startLocalQueueNow(startTrackId, useShuffle, startPositionMs)
     }
 
+    private fun ensurePlaybackFocusBeforePlay() {
+        audioFocusPolicy.onUserStartedPlayback()
+        mainHandler.removeCallbacks(focusWatchdogRunnable)
+        requestAudioFocusForPlayback()
+        syncFocusLiveFlags()
+        applyPlayerVolume()
+    }
+
     private fun startLocalQueueNow(startTrackId: String?, useShuffle: Boolean, startPositionMs: Long = 0L) {
         val items = buildLocalMusicMediaItems()
         if (items.isEmpty()) return
@@ -1039,6 +1251,7 @@ class RadioPlaybackService : MediaLibraryService() {
         isLocalQueueActive = true
         isPodcastQueueActive = false
         userWantsPlayback = true
+        ensurePlaybackFocusBeforePlay()
         applyPlaybackAudioParamsForActiveQueue()
         player.shuffleModeEnabled = useShuffle
         applyMusicRepeatMode(repository.getMusicRepeatMode())
@@ -1110,6 +1323,7 @@ class RadioPlaybackService : MediaLibraryService() {
         isLocalQueueActive = false
         isPodcastQueueActive = true
         userWantsPlayback = true
+        ensurePlaybackFocusBeforePlay()
         player.shuffleModeEnabled = false
         player.repeatMode = Player.REPEAT_MODE_OFF
         applyPlaybackAudioParamsForActiveQueue()
@@ -1141,6 +1355,7 @@ class RadioPlaybackService : MediaLibraryService() {
         isLocalQueueActive = false
         isPodcastQueueActive = false
         userWantsPlayback = true
+        ensurePlaybackFocusBeforePlay()
         applyPlaybackAudioParamsForActiveQueue()
         player.shuffleModeEnabled = false
         player.repeatMode = Player.REPEAT_MODE_ALL
@@ -1290,7 +1505,10 @@ class RadioPlaybackService : MediaLibraryService() {
         val currentId = player.currentMediaItem?.mediaId ?: repository.getLastStationId()
         ArtworkGenerator.clearCache()
         stations = repository.loadConfig().stations
-        player.setAudioAttributes(buildAudioAttributes(), true)
+        player.setAudioAttributes(buildAudioAttributes(), false)
+        if (userWantsPlayback && !isFocusPaused()) {
+            requestAudioFocusForPlayback()
+        }
         if (!wasLocal && !isPodcastQueueActive) {
             val items = buildUnifiedRadioMediaItems()
             val idx = items.indexOfFirst { it.mediaId == currentId }.coerceAtLeast(0)
@@ -1354,13 +1572,39 @@ class RadioPlaybackService : MediaLibraryService() {
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            userWantsPlayback = playWhenReady
             if (!playWhenReady) {
+                if (internalFocusPauseInProgress) {
+                    internalFocusPauseInProgress = false
+                    // Focus pause (Google Maps / Call): preserve userWantsPlayback for automatic resume!
+                    persistCurrentLocalPosition()
+                    mainHandler.removeCallbacks(localPosSaverRunnable)
+                    cancelOfflineFallback()
+                    return
+                }
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY) {
+                    audioFocusPolicy.onAudioBecomingNoisy()
+                } else {
+                    audioFocusPolicy.onUserExplicitPauseOrStop()
+                }
+                userWantsPlayback = false
+                mainHandler.removeCallbacks(focusWatchdogRunnable)
+                abandonAudioFocus()
+                syncFocusLiveFlags()
                 persistCurrentLocalPosition()
                 mainHandler.removeCallbacks(localPosSaverRunnable)
                 cancelOfflineFallback()
-            } else if (!isLocalQueueActive && !hasActiveInternet()) {
-                scheduleOfflineFallback(delayMs = coldOfflineDelayMs())
+            } else {
+                if (!internalFocusResumeInProgress) {
+                    audioFocusPolicy.onUserStartedPlayback()
+                    mainHandler.removeCallbacks(focusWatchdogRunnable)
+                    requestAudioFocusForPlayback()
+                }
+                userWantsPlayback = true
+                syncFocusLiveFlags()
+                applyPlayerVolume()
+                if (!isLocalQueueActive && !hasActiveInternet()) {
+                    scheduleOfflineFallback(delayMs = coldOfflineDelayMs())
+                }
             }
         }
 
@@ -1368,6 +1612,7 @@ class RadioPlaybackService : MediaLibraryService() {
             AudioVisualizerHub.isPlayingLive = isPlaying
             if (isPlaying) {
                 retryCount = 0
+                liveEndedRetryCount = 0
                 localErrorStreak = 0
                 bufferingStartedAtMs = 0L
                 outageStartedAtMs = 0L
@@ -1390,20 +1635,37 @@ class RadioPlaybackService : MediaLibraryService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_BUFFERING && userWantsPlayback) {
+            if (playbackState == Player.STATE_BUFFERING && userWantsPlayback && !isFocusPaused()) {
                 if (bufferingStartedAtMs == 0L) bufferingStartedAtMs = System.currentTimeMillis()
                 mainHandler.removeCallbacks(bufferingWatchdogRunnable)
                 mainHandler.postDelayed(bufferingWatchdogRunnable, 12_000L)
                 pushWidgetUpdate()
             } else if (playbackState == Player.STATE_READY) {
                 bufferingStartedAtMs = 0L
+                liveEndedRetryCount = 0
                 mainHandler.removeCallbacks(bufferingWatchdogRunnable)
                 pushWidgetUpdate()
+            } else if (playbackState == Player.STATE_ENDED &&
+                userWantsPlayback &&
+                !isFocusPaused() &&
+                isLiveRadioActive()
+            ) {
+                // Live HLS/Icecast stream ended unexpectedly (server reset / playlist rollover): recover cleanly!
+                if (liveEndedRetryCount < 3) {
+                    liveEndedRetryCount++
+                    mainHandler.postDelayed({
+                        if (userWantsPlayback && !isFocusPaused() && isLiveRadioActive()) {
+                            recoverLiveEdge()
+                        }
+                    }, liveEndedRetryCount * 1_500L)
+                } else {
+                    handleStreamOutageStep(reason = "ended")
+                }
             }
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            if (!userWantsPlayback) return
+            if (!userWantsPlayback || isFocusPaused()) return
             if (isLocalQueueActive) {
                 val failedTitle = player.currentMediaItem?.mediaMetadata?.title?.toString() ?: "bài hát"
                 if (localErrorStreak < 3 && player.hasNextMediaItem()) {
@@ -2180,9 +2442,14 @@ class RadioPlaybackService : MediaLibraryService() {
         liveContinuousDriveMinutes = 0
         liveSwitchedToOfflineByRescue = false
         liveUserWantsPlayback = false
+        liveFocusPausedForNavOrCall = false
         persistCurrentLocalPosition()
         pushWidgetUpdate(forcePlaying = false)
         mainHandler.removeCallbacksAndMessages(null)
+        abandonAudioFocus()
+        try {
+            audioManager?.unregisterAudioPlaybackCallback(audioPlaybackCallback)
+        } catch (_: Throwable) { }
         voicePlayer.release()
         audioEnhancer.release()
         try {
@@ -2208,6 +2475,8 @@ class RadioPlaybackService : MediaLibraryService() {
         var liveSwitchedToOfflineByRescue: Boolean = false
         @Volatile
         var liveUserWantsPlayback: Boolean = false
+        @Volatile
+        var liveFocusPausedForNavOrCall: Boolean = false
 
         const val ROOT_ID = "voh_root"
         const val TAB_ALL = "tab_all"

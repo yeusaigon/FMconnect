@@ -44,6 +44,7 @@ class DrivingSensorFusion(
 
     private var lastOrientationShiftMs = 0L
     private var motionSinceMs = 0L
+    private var motionSampleCount = 0
     private var stillSinceMs = 0L
     private var movingNow = false
 
@@ -77,6 +78,7 @@ class DrivingSensorFusion(
         registered = false
         movingNow = false
         motionSinceMs = 0L
+        motionSampleCount = 0
         stillSinceMs = 0L
         brakeStreakCount = 0
         brakeStreakStartMs = 0L
@@ -120,6 +122,7 @@ class DrivingSensorFusion(
         brakeStreakCount = 0
         brakeStreakStartMs = 0L
         motionSinceMs = 0L
+        motionSampleCount = 0
     }
 
     private fun trackGravityShift(gx: Float, gy: Float, gz: Float, now: Long) {
@@ -203,38 +206,25 @@ class DrivingSensorFusion(
             return
         }
 
-        // Sustained harsh braking (~6.8..28 m/s^2 across >= 3 samples spanning >= 350ms)
-        if (mag in 6.8f..28.0f) {
-            if (brakeStreakCount == 0 || (now - lastAccelSampleMs) > 600L) {
-                brakeStreakCount = 1
-                brakeStreakStartMs = now
-            } else {
-                brakeStreakCount += 1
-            }
-            if (brakeStreakCount >= 3 && (now - brakeStreakStartMs) >= 350L && (now - harshBrakeAtMs) >= 20_000L) {
-                harshBrakeAtMs = now
-                brakeStreakCount = 0
-                brakeStreakStartMs = 0L
-                onSensorAlertTrigger(snapshot())
-                lastAccelSampleMs = now
-                return
-            }
-        } else {
-            brakeStreakCount = 0
-            brakeStreakStartMs = 0L
-        }
         lastAccelSampleMs = now
 
-        // Sustained gentle vehicle vibration/acceleration (0.45 .. 4.2 m/s^2) for 6s
-        if (mag in 0.45f..4.2f) {
+        // Sustained vehicle chassis vibration/acceleration (0.50 .. 4.2 m/s^2) across >= 4 samples spanning >= 8s
+        // Rejects single desk bumps, pickups, or short handheld movements for higher precision.
+        if (mag in 0.50f..4.2f) {
             stillSinceMs = 0L
-            if (motionSinceMs == 0L) motionSinceMs = now
-            if (!movingNow && (now - motionSinceMs) >= 6_000L) {
+            if (motionSinceMs == 0L) {
+                motionSinceMs = now
+                motionSampleCount = 1
+            } else {
+                motionSampleCount += 1
+            }
+            if (!movingNow && motionSampleCount >= 4 && (now - motionSinceMs) >= 8_000L) {
                 movingNow = true
                 onSensorAlertTrigger(snapshot())
             }
         } else if (mag < 0.25f) {
             motionSinceMs = 0L
+            motionSampleCount = 0
             if (stillSinceMs == 0L) stillSinceMs = now
             if (movingNow && (now - stillSinceMs) >= 25_000L) {
                 movingNow = false

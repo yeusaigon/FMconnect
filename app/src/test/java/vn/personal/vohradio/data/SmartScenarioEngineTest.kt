@@ -388,4 +388,27 @@ class SmartScenarioEngineTest {
         }
         assertEquals(96, checkedCases)
     }
+
+    @Test
+    fun suppressesStreamAndNetworkFalseAlarmsWhileYieldingToNavigationOrCall() {
+        val navYieldCtx = LiveScenarioContext(
+            deviceMode = DeviceRunMode.STANDALONE_PHONE,
+            isOnline = true,
+            streamErrorCount = 3,
+            wantsOnlinePlayback = true,
+            isPausedByNavigationOrCall = true,
+            appUptimeSeconds = 60L
+        )
+        assertNull(SmartScenarioEngine.evaluateLiveContext(navYieldCtx) { true })
+
+        val navYieldOfflineCtx = LiveScenarioContext(
+            deviceMode = DeviceRunMode.STANDALONE_PHONE,
+            isOnline = false,
+            offlineSeconds = 12,
+            wantsOnlinePlayback = true,
+            isPausedByNavigationOrCall = true,
+            appUptimeSeconds = 60L
+        )
+        assertNull(SmartScenarioEngine.evaluateLiveContext(navYieldOfflineCtx) { true })
+    }
 }

@@ -5,6 +5,7 @@
     <string name="status_buffering">Connecting...</string>
     <string name="status_playing">Now Playing</string>
     <string name="status_paused">Paused</string>
+    <string name="status_yielding_nav">Yielding to navigation…</string>
     <string name="nav_radio">Radio</string>
     <string name="nav_music">Music</string>
     <string name="nav_settings">Settings</string>

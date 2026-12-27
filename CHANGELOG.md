@@ -1,5 +1,14 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v38.0` (`Build 38` · 2026-12-27)
+- **Gia cố toàn diện độ ổn định Audio Focus & Sửa triệt để lỗi tắt Radio khi bản đồ đọc điều hướng qua tai nghe (`SmartAudioFocusPolicy.kt`, `RadioPlaybackService.kt`, `VoicePromptPlayer.kt`):**
+  - **Tự động hạ tiếng êm hoặc tự phát lại Radio 100% sau khi Google Maps / Vietmap đọc chỉ đường qua tai nghe dây & Bluetooth:** Thay thế cơ chế focus mặc định của ExoPlayer bằng máy trạng thái `SmartAudioFocusPolicy` kết hợp `AudioManager.AudioPlaybackCallback` (không cần thêm quyền):
+    - Khi Maps xin nhường âm thanh (`TRANSIENT_CAN_DUCK`), mặc định Radio hạ tiếng êm (`~22%`) giữ nguyên luồng trực tuyến rồi tự tăng lại `100%` ngay khi Maps nói xong.
+    - Khi Maps đọc qua Bluetooth tai nghe (SCO/HFP `LOSS_TRANSIENT`) hoặc phát sinh lỗi `AUDIOFOCUS_LOSS` tạm trong lúc `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` đang hoạt động, app giữ nguyên ý định phát (`userWantsPlayback`), hiển thị trạng thái *"Đang nhường điều hướng…"* và **tự động khôi phục luồng trực tiếp (`recoverLiveEdge`) ngay khi Maps đọc xong** (có bộ giám sát chống rơi tín hiệu `AUDIOFOCUS_GAIN` trên tai nghe Bluetooth Samsung/Android 14–15).
+    - Vẫn tôn trọng tuyệt đối khi người dùng chủ động bấm Tạm dừng, rút tai nghe (`AUDIO_BECOMING_NOISY`) hoặc mở YouTube / Spotify / TikTok (`USAGE_MEDIA`) — không bao giờ giành lại âm thanh trái ý muốn.
+  - **Tự phục hồi luồng Radio cứng cáp hơn:** Tự gọi `recoverLiveEdge()` khi mạng thật `NET_CAPABILITY_VALIDATED` khôi phục trong `onCapabilitiesChanged` (thoát hầm/tầng hầm) và khi luồng HLS/Icecast đột ngột kết thúc (`STATE_ENDED`); bổ sung bộ hẹn giờ an toàn `15–20s` trong `VoicePromptPlayer` để không bao giờ bị kẹt giảm âm lượng vĩnh viễn khi TTS lỗi.
+  - **Nâng độ chính xác nhận diện thông minh (`SmartScenarioEngine.kt`, `DrivingSensorFusion.kt`):** Tự tắt đọc thông báo app trong lúc bản đồ hoặc cuộc gọi đang nói; triệt tiêu cảnh báo giả lỗi luồng/mạng khi đang nhường điều hướng; siết ngưỡng cảm biến rung xe (`>= 4` mẫu trong `>= 8s`) và bỏ xử lý phanh gấp thừa để tiết kiệm pin hơn.
+
 ## `v37.0` (`Build 37` · 2026-12-26)
 - **Thiết kế lại thẻ đài Việt Nam gọn đồng bộ phong cách Quốc tế 24/7 & Xóa triệt để lỗi đè chữ màn hình ngang (`item_station.xml`, `StationAdapter.kt`, `StationLayoutPolicy.kt`):**
   - **Không bao giờ chồng lấn chữ trên mọi thiết bị:** Chuyển hoàn toàn thẻ đài Việt Nam từ `FrameLayout` đè tầng sang 2 bố cục `LinearLayout` độc lập được kiểm soát bởi `StationLayoutPolicy`:

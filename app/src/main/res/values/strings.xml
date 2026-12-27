@@ -5,6 +5,7 @@
     <string name="status_buffering">Đang kết nối...</string>
     <string name="status_playing">Đang phát</string>
     <string name="status_paused">Tạm dừng</string>
+    <string name="status_yielding_nav">Đang nhường điều hướng…</string>
     <string name="nav_radio">Radio</string>
     <string name="nav_music">Music</string>
     <string name="nav_settings">Cài đặt</string>
