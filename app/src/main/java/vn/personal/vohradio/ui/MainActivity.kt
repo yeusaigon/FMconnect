@@ -3521,6 +3521,7 @@ class MainActivity : AppCompatActivity() {
     private var latestFoundReleaseSkipped: Boolean = false
     private var isCheckingUpdateNow: Boolean = false
     private var lastAutoPromptedTag: String? = null
+    private var lastAutoScrolledIntlId: String? = null
 
     private fun resolveInstalledVersion(): Pair<String, Long> {
         val pkgInfo = try {
@@ -4685,7 +4686,7 @@ class MainActivity : AppCompatActivity() {
 
         val allLive = allStations + InternationalCatalog.stations
         val station = allLive.firstOrNull { it.id == activeMediaId }
-            ?: allStations.getOrNull(player.currentMediaItemIndex.coerceIn(0, (allStations.size - 1).coerceAtLeast(0)))
+            ?: allLive.getOrNull(player.currentMediaItemIndex.coerceIn(0, (allLive.size - 1).coerceAtLeast(0)))
 
         // Smart quick-jump label: when already on 91.0 HCM, offer 99.9 MHz return!
         val onVovgt = station?.id == "vovgthcm"
@@ -4752,6 +4753,17 @@ class MainActivity : AppCompatActivity() {
 
         stationAdapter.updatePlaybackState(station?.id, player.isPlaying)
         intlStationAdapter.updatePlaybackState(station?.id, player.isPlaying)
+        if (!isCarLandscape() && station != null && InternationalCatalog.isInternationalId(station.id) &&
+            station.id != lastAutoScrolledIntlId
+        ) {
+            lastAutoScrolledIntlId = station.id
+            val intlIdx = InternationalCatalog.stations.indexOfFirst { it.id == station.id }
+            if (intlIdx >= 0) {
+                binding.rvStationsIntl.post { binding.rvStationsIntl.smoothScrollToPosition(intlIdx) }
+            }
+        } else if (station != null && !InternationalCatalog.isInternationalId(station.id)) {
+            lastAutoScrolledIntlId = null
+        }
         trackAdapter.updateActive(null, repository.getWallpaperTheme())
         if (currentPostureSpec.mode == UiPostureMode.FOLDABLE_FLEX_TABLETOP &&
             (station?.id != lastFlexPresetActiveId || player.isPlaying != lastFlexPresetPlaying)

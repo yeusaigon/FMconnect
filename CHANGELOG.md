@@ -1,5 +1,10 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v39.0` (`Build 39` · 2026-12-27)
+- **Sửa triệt để lỗi đồng bộ làm rơi 6 đài Quốc tế khỏi vòng chuyển đài (`RadioPlaybackService.kt`, `RadioQueuePlanner.kt`):**
+  - **Tìm ra & vá tận gốc nguyên nhân ở `refreshMetadataAsync()`:** Trước đây khi vừa khởi động app (và mỗi 5 phút làm mới thông tin chương trình đài), hàm `refreshMetadataAsync` gọi `buildPlayableMediaItems()` (chỉ có 6 đài VN) và ghi đè lên hàng đợi 12 đài hợp nhất, khiến bấm Next hết 6 đài VN lại quay vòng về đài VN đầu tiên mà bỏ qua 6 đài Quốc tế. Nay chuyển sang `RadioQueuePlanner.planMetadataSync()` luôn giữ trọn vẹn **12 đài (`6 VN → 6 Quốc tế 24/7 → quay lại VN`)** và không làm ngắt tiếng luồng đang phát khi URL không đổi.
+  - **Gia cố `ForwardingPlayer` (`sessionPlayer`) & `stepUnifiedRadio()`:** Mọi nút **Tới / Lui (`⏭`/`⏮`)** trên điện thoại, Studio Player, đầu xe Android, Widget ngoài màn hình, Android Auto lẫn nút vô-lăng Bluetooth AVRCP đều đi qua hàng đợi 12 đài thống nhất — kể cả bấm **Lui (`⏮`)** trên luồng trực tiếp có bộ đệm DVR cũng chuyển ngay sang đài trước đó thay vì tua lại 3 giây.
+
 ## `v38.0` (`Build 38` · 2026-12-27)
 - **Gia cố toàn diện độ ổn định Audio Focus & Sửa triệt để lỗi tắt Radio khi bản đồ đọc điều hướng qua tai nghe (`SmartAudioFocusPolicy.kt`, `RadioPlaybackService.kt`, `VoicePromptPlayer.kt`):**
   - **Tự động hạ tiếng êm hoặc tự phát lại Radio 100% sau khi Google Maps / Vietmap đọc chỉ đường qua tai nghe dây & Bluetooth:** Thay thế cơ chế focus mặc định của ExoPlayer bằng máy trạng thái `SmartAudioFocusPolicy` kết hợp `AudioManager.AudioPlaybackCallback` (không cần thêm quyền):

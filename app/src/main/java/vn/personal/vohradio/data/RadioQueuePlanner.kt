@@ -5,6 +5,17 @@ package vn.personal.vohradio.data
  * all Vietnam stations followed seamlessly by all International stations,
  * looping back to the first Vietnam station cleanly with REPEAT_MODE_ALL.
  */
+enum class RadioQueueSyncMode {
+    NO_REBUILD_NEEDED,
+    REBUILD_UNIFIED_QUEUE
+}
+
+data class RadioQueueSyncPlan(
+    val mode: RadioQueueSyncMode,
+    val unifiedStations: List<RadioStation>,
+    val targetIndex: Int
+)
+
 object RadioQueuePlanner {
 
     fun buildUnifiedStations(
@@ -21,6 +32,30 @@ object RadioQueuePlanner {
             if (seen.add(st.id)) merged.add(st)
         }
         return merged
+    }
+
+    /**
+     * Plans how a live metadata/URL sync affects the active Radio playback queue.
+     * Guarantees International stations are NEVER dropped after refreshMetadataAsync(),
+     * while avoiding disruptive player resets when stream IDs and URLs are unchanged.
+     */
+    fun planMetadataSync(
+        currentQueueIds: List<String>,
+        currentQueueUris: List<String>,
+        currentStationId: String?,
+        vnStations: List<RadioStation>,
+        intlStations: List<RadioStation> = InternationalCatalog.stations
+    ): RadioQueueSyncPlan {
+        val unified = buildUnifiedStations(vnStations, intlStations)
+        val targetIndex = indexOfStation(unified, currentStationId)
+        val expectedIds = unified.map { it.id }
+        val expectedUris = unified.map { it.streamUrl }
+        val matchesExactly = currentQueueIds == expectedIds && currentQueueUris == expectedUris
+        return RadioQueueSyncPlan(
+            mode = if (matchesExactly) RadioQueueSyncMode.NO_REBUILD_NEEDED else RadioQueueSyncMode.REBUILD_UNIFIED_QUEUE,
+            unifiedStations = unified,
+            targetIndex = targetIndex
+        )
     }
 
     fun resolveStartupStationId(

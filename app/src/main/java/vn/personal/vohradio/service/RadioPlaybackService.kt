@@ -29,6 +29,7 @@ import java.util.ArrayDeque
 import java.util.Locale
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -69,6 +70,7 @@ import vn.personal.vohradio.data.LocalTrack
 import vn.personal.vohradio.data.MorningWeatherService
 import vn.personal.vohradio.data.PodcastRepository
 import vn.personal.vohradio.data.RadioQueuePlanner
+import vn.personal.vohradio.data.RadioQueueSyncMode
 import vn.personal.vohradio.data.RadioStation
 import vn.personal.vohradio.data.SmartAudioFocusPolicy
 import vn.personal.vohradio.data.StationRepository
@@ -86,6 +88,7 @@ class RadioPlaybackService : MediaLibraryService() {
     private lateinit var musicRepository: LocalMusicRepository
     private lateinit var podcastRepository: PodcastRepository
     private lateinit var player: ExoPlayer
+    private lateinit var sessionPlayer: ForwardingPlayer
     private lateinit var voicePlayer: VoicePromptPlayer
     private val audioEnhancer = AudioEnhancerManager()
     private var mediaLibrarySession: MediaLibrarySession? = null
@@ -638,6 +641,36 @@ class RadioPlaybackService : MediaLibraryService() {
         player = buildResilientPlayer()
         audioEnhancer.attachSession(player.audioSessionId, currentEffectiveEqPreset())
 
+        sessionPlayer = object : ForwardingPlayer(player) {
+            override fun seekToNext() {
+                seekToNextMediaItem()
+            }
+
+            override fun seekToNextMediaItem() {
+                if (isLiveRadioActive()) {
+                    stepUnifiedRadio(forward = true)
+                } else {
+                    super.seekToNextMediaItem()
+                }
+            }
+
+            override fun seekToPrevious() {
+                if (isLiveRadioActive()) {
+                    stepUnifiedRadio(forward = false)
+                } else {
+                    super.seekToPrevious()
+                }
+            }
+
+            override fun seekToPreviousMediaItem() {
+                if (isLiveRadioActive()) {
+                    stepUnifiedRadio(forward = false)
+                } else {
+                    super.seekToPreviousMediaItem()
+                }
+            }
+        }
+
         val launchIntent = PendingIntent.getActivity(
             this,
             0,
@@ -645,7 +678,7 @@ class RadioPlaybackService : MediaLibraryService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        mediaLibrarySession = MediaLibrarySession.Builder(this, player, libraryCallback)
+        mediaLibrarySession = MediaLibrarySession.Builder(this, sessionPlayer, libraryCallback)
             .setSessionActivity(launchIntent)
             .build()
 
@@ -869,7 +902,7 @@ class RadioPlaybackService : MediaLibraryService() {
                         resolveLastRadioStationId()?.let { switchToRadioQueue(it) }
                     } else {
                         userWantsPlayback = true
-                        player.seekToPreviousMediaItem()
+                        sessionPlayer.seekToPreviousMediaItem()
                         if (!player.isPlaying) {
                             player.prepare()
                             player.play()
@@ -881,7 +914,7 @@ class RadioPlaybackService : MediaLibraryService() {
                         resolveLastRadioStationId()?.let { switchToRadioQueue(it) }
                     } else {
                         userWantsPlayback = true
-                        player.seekToNextMediaItem()
+                        sessionPlayer.seekToNextMediaItem()
                         if (!player.isPlaying) {
                             player.prepare()
                             player.play()
@@ -990,6 +1023,46 @@ class RadioPlaybackService : MediaLibraryService() {
 
     private fun buildUnifiedRadioMediaItems(): List<MediaItem> =
         buildStationMediaItems(buildUnifiedRadioStations())
+
+    private fun stepUnifiedRadio(forward: Boolean) {
+        val unified = buildUnifiedRadioStations()
+        if (unified.isEmpty()) return
+        val curId = player.currentMediaItem?.mediaId ?: resolveLastRadioStationId()
+        val curIdx = RadioQueuePlanner.indexOfStation(unified, curId)
+        val nextIdx = if (forward) {
+            RadioQueuePlanner.nextIndex(curIdx, unified.size)
+        } else {
+            RadioQueuePlanner.prevIndex(curIdx, unified.size)
+        }
+        val nextStation = unified.getOrNull(nextIdx) ?: return
+        val queueMismatch = player.mediaItemCount != unified.size ||
+            (0 until player.mediaItemCount).any { idx -> player.getMediaItemAt(idx).mediaId != unified[idx].id }
+        player.shuffleModeEnabled = false
+        player.repeatMode = Player.REPEAT_MODE_ALL
+        if (queueMismatch) {
+            val wasWantsPlay = userWantsPlayback || player.isPlaying || player.playWhenReady
+            player.setMediaItems(buildStationMediaItems(unified), nextIdx, C.TIME_UNSET)
+            if (wasWantsPlay) {
+                userWantsPlayback = true
+                ensurePlaybackFocusBeforePlay()
+                player.prepare()
+                player.play()
+            }
+            val prevId = curId
+            if (nextStation.id != prevId) {
+                repository.setLastStationId(nextStation.id)
+                lastAnnouncedStationId = nextStation.id
+                if (wasWantsPlay) announceChannel(nextStation.id, prevStationId = prevId)
+            }
+            pushWidgetUpdate()
+        } else {
+            player.seekToDefaultPosition(nextIdx)
+            if (player.playbackState == Player.STATE_IDLE && (userWantsPlayback || player.playWhenReady)) {
+                player.prepare()
+                player.play()
+            }
+        }
+    }
 
     private fun resolveLastRadioStationId(): String? {
         val unified = buildUnifiedRadioStations()
@@ -1445,16 +1518,30 @@ class RadioPlaybackService : MediaLibraryService() {
                 repository.setLastSyncTime(stamp)
                 mainHandler.post {
                     val wasPlaying = player.isPlaying
-                    val currentId = player.currentMediaItem?.mediaId ?: repository.getLastStationId()
+                    val currentId = player.currentMediaItem?.mediaId ?: resolveLastRadioStationId()
                     stations = repository.loadConfig().stations
-                    if (notifyPlayer && !isCurrentlyLocalMusic() && !isPodcastQueueActive && !InternationalCatalog.isInternationalId(currentId)) {
-                        val updatedItems = buildPlayableMediaItems()
-                        val idx = updatedItems.indexOfFirst { it.mediaId == currentId }.coerceAtLeast(0)
-                        lastAnnouncedStationId = updatedItems.getOrNull(idx)?.mediaId
-                        player.setMediaItems(updatedItems, idx, C.TIME_UNSET)
-                        if (wasPlaying || userWantsPlayback) {
-                            player.prepare()
-                            player.play()
+                    if (notifyPlayer && !isCurrentlyLocalMusic() && !isPodcastQueueActive) {
+                        val currentIds = (0 until player.mediaItemCount).map { i -> player.getMediaItemAt(i).mediaId }
+                        val currentUris = (0 until player.mediaItemCount).map { i ->
+                            player.getMediaItemAt(i).localConfiguration?.uri?.toString().orEmpty()
+                        }
+                        val plan = RadioQueuePlanner.planMetadataSync(
+                            currentQueueIds = currentIds,
+                            currentQueueUris = currentUris,
+                            currentStationId = currentId,
+                            vnStations = stations,
+                            intlStations = internationalStations
+                        )
+                        if (plan.mode == RadioQueueSyncMode.REBUILD_UNIFIED_QUEUE) {
+                            val updatedItems = buildStationMediaItems(plan.unifiedStations)
+                            lastAnnouncedStationId = updatedItems.getOrNull(plan.targetIndex)?.mediaId
+                            player.shuffleModeEnabled = false
+                            player.repeatMode = Player.REPEAT_MODE_ALL
+                            player.setMediaItems(updatedItems, plan.targetIndex, C.TIME_UNSET)
+                            if (wasPlaying || userWantsPlayback) {
+                                player.prepare()
+                                player.play()
+                            }
                         }
                     }
                     notifyAutoBrowseChanged()
