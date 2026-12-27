@@ -24,8 +24,11 @@ android {
         applicationId = "vn.personal.vohradio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 39
-        versionName = "39.0"
+        versionCode = 40
+        versionName = "40.0"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
         val buildDateStr = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
         }.format(Date())
@@ -95,6 +98,10 @@ dependencies {
 
     // Guava ListenableFuture support for Media3 / MediaController
     implementation("com.google.guava:guava:33.3.1-android")
+
+    // Optional Phone-only Live Captions (On-device Vosk ASR + ML Kit En->Vi Translation; models downloaded only if opted in)
+    implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation("com.google.mlkit:translate:17.0.3")
 
     // Unit testing
     testImplementation("junit:junit:4.13.2")

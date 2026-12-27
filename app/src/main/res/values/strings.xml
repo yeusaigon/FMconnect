@@ -104,4 +104,17 @@
     <string name="guide_s5_title">5. Lái xe an toàn &amp; Cảnh báo thông minh</string>
     <string name="guide_s5_body">• Cứu sóng mất mạng qua hầm tự phát Nhạc máy, báo giọng AI khi có sóng lại.\n• Trong Cài đặt → Tiện ích Tài xế: Sổ nhắc hạn xe (Đăng kiểm/Bảo hiểm/Nhớt + Test thông báo), Cứu hộ &amp; Tọa độ GPS offline, Maps Về Nhà/Đi Làm và Thời tiết buổi sáng.</string>
     <string name="guide_open_scenarios">Đóng</string>
+
+    <!-- Live Subtitles EN -> VI (Phone-only Optional Pack, v40.0) -->
+    <string name="cd_live_captions">Phụ đề trực tiếp EN → VI</string>
+    <string name="captions_setting_title">Phụ đề trực tiếp Radio Quốc tế (EN → VI)</string>
+    <string name="captions_setting_desc">Chỉ hoạt động trên điện thoại với các đài Quốc tế (BBC…). Tải gói ~70 MB (Vosk EN + Dịch Việt) hoàn toàn tùy chọn, không xin quyền Micro.</string>
+    <string name="captions_translate_switch">Tự động dịch sang Tiếng Việt</string>
+    <string name="captions_badge_en_vi">EN → VI · OFFLINE AI</string>
+    <string name="captions_badge_en_only">ENGLISH · OFFLINE AI</string>
+    <string name="captions_btn_translate_vi">Dịch VI</string>
+    <string name="captions_btn_en_only">Gốc EN</string>
+    <string name="captions_btn_hide">Ẩn</string>
+    <string name="captions_action_download">Tải (~70 MB)</string>
+    <string name="captions_action_manage">Quản lý</string>
 </resources>

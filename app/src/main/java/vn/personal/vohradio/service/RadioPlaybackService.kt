@@ -1640,6 +1640,7 @@ class RadioPlaybackService : MediaLibraryService() {
             }
             // Never announce MHz frequency or overwrite last radio station when playing offline Music or Podcast!
             if (isLocalQueueActive || isPodcastQueueActive) {
+                LiveCaptionManager.stop()
                 lastAnnouncedStationId = newId
                 if (isLocalQueueActive && repository.isSmartResumeEnabled()) {
                     repository.saveLocalResumeState(newId, player.currentPosition.coerceAtLeast(0L))
@@ -1648,6 +1649,9 @@ class RadioPlaybackService : MediaLibraryService() {
                 return
             }
             val prevStationId = lastAnnouncedStationId
+            if (!InternationalCatalog.isInternationalId(newId)) {
+                LiveCaptionManager.stop()
+            }
             repository.setLastStationId(newId)
             if (userWantsPlayback && newId != prevStationId) {
                 lastAnnouncedStationId = newId
@@ -1697,6 +1701,9 @@ class RadioPlaybackService : MediaLibraryService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             AudioVisualizerHub.isPlayingLive = isPlaying
+            if (!isPlaying) {
+                LiveCaptionManager.stop()
+            }
             if (isPlaying) {
                 retryCount = 0
                 liveEndedRetryCount = 0
@@ -2537,6 +2544,8 @@ class RadioPlaybackService : MediaLibraryService() {
         try {
             audioManager?.unregisterAudioPlaybackCallback(audioPlaybackCallback)
         } catch (_: Throwable) { }
+        AudioVisualizerHub.isPlayingLive = false
+        LiveCaptionManager.stop()
         voicePlayer.release()
         audioEnhancer.release()
         try {

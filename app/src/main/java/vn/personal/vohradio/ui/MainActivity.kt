@@ -40,6 +40,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.CheckBox
 import android.widget.FrameLayout
+import android.widget.ProgressBar
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -102,6 +103,8 @@ import vn.personal.vohradio.data.PodcastResolveResult
 import vn.personal.vohradio.data.PodcastSearchHit
 import vn.personal.vohradio.data.PostureLayoutSpec
 import vn.personal.vohradio.data.RadioStation
+import vn.personal.vohradio.data.LiveCaptionPolicy
+import vn.personal.vohradio.data.LiveCaptionRepository
 import vn.personal.vohradio.data.LiveScenarioContext
 import vn.personal.vohradio.data.ScenarioAction
 import vn.personal.vohradio.data.ScenarioCategory
@@ -118,6 +121,8 @@ import vn.personal.vohradio.databinding.ActivityMainBinding
 import vn.personal.vohradio.service.ArtworkGenerator
 import vn.personal.vohradio.service.AudioEnhancerManager
 import vn.personal.vohradio.service.AudioVisualizerHub
+import vn.personal.vohradio.service.LiveCaptionManager
+import vn.personal.vohradio.service.LiveCaptionState
 import vn.personal.vohradio.service.RadioPlaybackService
 import vn.personal.vohradio.service.VehicleReminderNotifier
 import vn.personal.vohradio.widget.FMConnectCompactWidgetProvider
@@ -134,6 +139,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var musicRepository: LocalMusicRepository
     private lateinit var podcastRepository: PodcastRepository
     private lateinit var appShortcutRepo: AppShortcutRepository
+    private lateinit var liveCaptionRepo: LiveCaptionRepository
+    private var currentCaptionState: LiveCaptionState = LiveCaptionState()
+    private val liveCaptionListener: (LiveCaptionState) -> Unit = { state ->
+        currentCaptionState = state
+        renderLiveCaptionsUi()
+    }
     private var selectedPodcastChannelId: String? = null
     private var lastPodcastActiveId: String? = null
     private var lastPodcastPlaying: Boolean = false
@@ -421,6 +432,7 @@ class MainActivity : AppCompatActivity() {
                     applyWallpaperTheme()
                     applyVisualizerStyle(repository.getVisualizerStyle())
                     applyNightDimmerUi()
+        LiveCaptionManager.addListener(liveCaptionListener)
                     renderPodcastChannelGrid()
                     renderPodcastCatalogManager()
                     rebuildStartupStationOptions()
@@ -469,6 +481,7 @@ class MainActivity : AppCompatActivity() {
         musicRepository = LocalMusicRepository(this)
         podcastRepository = PodcastRepository(this)
         appShortcutRepo = AppShortcutRepository(this)
+        liveCaptionRepo = LiveCaptionRepository(this)
         applySavedAppLanguage(repository.getAppLanguage())
         applySavedNightMode(repository.getUiTheme())
 
@@ -551,6 +564,7 @@ class MainActivity : AppCompatActivity() {
             sensorDarkNow = isDark
             runOnUiThread {
                 applyNightDimmerUi()
+        LiveCaptionManager.addListener(liveCaptionListener)
                 if (isDark) evaluateLiveScenariosNow()
             }
         }
@@ -563,6 +577,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         applyNightDimmerUi()
+        LiveCaptionManager.addListener(liveCaptionListener)
 
         binding.bottomNav.selectedItemId = activeTabId
         binding.tvSheetHeaderTag.visibility = View.GONE
@@ -1120,6 +1135,21 @@ class MainActivity : AppCompatActivity() {
         stage.btnStudioExpand.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             openNowPlayingSheet()
+        }
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(
+            stage.btnStudioCaptions,
+            getString(R.string.cd_live_captions)
+        )
+        stage.btnStudioCaptions.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            handleLiveCaptionsButtonTap()
+        }
+        stage.btnStudioCaptions.setOnLongClickListener {
+            showLiveCaptionsManageDialog()
+            true
+        }
+        stage.cardStudioCaptions.setOnClickListener {
+            toggleCaptionTranslateQuick()
         }
         stage.btnStudioExpand.setOnLongClickListener {
             Toast.makeText(
@@ -2693,6 +2723,26 @@ class MainActivity : AppCompatActivity() {
             syncSettingsControls()
         }
         binding.btnSheetWaveMode.setOnClickListener(cycleWave)
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(
+            binding.btnSheetCaptions,
+            getString(R.string.cd_live_captions)
+        )
+        binding.btnSheetCaptions.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            handleLiveCaptionsButtonTap()
+        }
+        binding.btnSheetCaptions.setOnLongClickListener {
+            showLiveCaptionsManageDialog()
+            true
+        }
+        binding.btnSheetCaptionTranslate.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            toggleCaptionTranslateQuick()
+        }
+        binding.btnSheetCaptionHide.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            hideLiveCaptionsQuick()
+        }
 
         // Quick sleep timer cycler right on Player lớn (starts live countdown immediately)
         binding.btnSheetSleepTimer.setOnClickListener { v ->
@@ -2872,7 +2922,7 @@ class MainActivity : AppCompatActivity() {
             binding.btnSheetJumpVovgt, binding.btnSheetJumpLastRadio,
             binding.btnSheetSeekBack15, binding.btnSheetSeekFwd30, binding.btnSheetPodcastSpeed,
             binding.btnSheetSleepTimer, binding.btnSheetReconnect,
-            binding.btnSheetWaveMode, binding.btnRescanMusic, binding.btnRefreshPodcasts,
+            binding.btnSheetCaptions, binding.btnSheetWaveMode, binding.btnRescanMusic, binding.btnRefreshPodcasts,
             binding.btnUserAvatar
         ).forEach { attachPressFeedback(it, 0.91f) }
 
@@ -3210,6 +3260,14 @@ class MainActivity : AppCompatActivity() {
         })
         binding.btnTestVoiceVol.setOnClickListener {
             sendServiceCommand(RadioPlaybackService.CMD_PREVIEW_VOICE)
+        }
+        binding.btnCaptionsSettingAction.setOnClickListener {
+            showLiveCaptionsManageDialog()
+        }
+        binding.switchCaptionsViTranslate.setOnCheckedChangeListener { _, isChecked ->
+            liveCaptionRepo.setTranslateToViEnabled(isChecked)
+            LiveCaptionManager.translateToVi = isChecked
+            renderLiveCaptionsUi()
         }
         binding.btnDuckLight.setOnClickListener {
             repository.setDuckVolumePercent(25)
@@ -3771,6 +3829,7 @@ class MainActivity : AppCompatActivity() {
     private fun setNightDimMode(mode: String) {
         repository.setNightDimMode(mode)
         applyNightDimmerUi()
+        LiveCaptionManager.addListener(liveCaptionListener)
         syncSettingsControls()
     }
 
@@ -4072,7 +4131,10 @@ class MainActivity : AppCompatActivity() {
         val duckPct = repository.getDuckVolumePercent()
         styleSegPillButton(binding.btnDuckLight, duckPct >= 20)
         styleSegPillButton(binding.btnDuckMid, duckPct in 10..19)
-        styleSegPillButton(binding.btnDuckDeep, duckPct < 10)
+        binding.btnDuckDeep.let {
+            styleSegPillButton(it, duckPct < 10)
+        }
+        syncLiveCaptionsSettingsCard()
 
         val isGrid = repository.isGridMode()
         styleSegPillButton(binding.btnAaGrid, isGrid)
@@ -4281,6 +4343,7 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Throwable) { }
         }
         applyNightDimmerUi()
+        LiveCaptionManager.addListener(liveCaptionListener)
         val dueMsg = VehicleReminderNotifier.checkAndNotifyDue(this, isEnglishUi())
         if (!dueMsg.isNullOrBlank()) {
             Toast.makeText(this, dueMsg, Toast.LENGTH_LONG).show()
@@ -4322,6 +4385,8 @@ class MainActivity : AppCompatActivity() {
         ambientLightMonitor?.stop()
         drivingSensorFusion?.stop()
         syncVisualizerObservation(false)
+        LiveCaptionManager.removeListener(liveCaptionListener)
+        LiveCaptionManager.stop()
         controller?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
@@ -4542,6 +4607,7 @@ class MainActivity : AppCompatActivity() {
             stage.studioAiGlow.setAccentPalette("#A855F7", isNightActive())
             stage.flexAiGlow.setAccentPalette("#A855F7", isNightActive())
             updateAmbientGlowHex("#A855F7")
+            syncLiveCaptionsForPlayback(null, false)
             stationAdapter.updatePlaybackState(null, false)
             intlStationAdapter.updatePlaybackState(null, false)
             trackAdapter.updateActive(activeMediaId, wpTheme, player.isPlaying)
@@ -4648,6 +4714,7 @@ class MainActivity : AppCompatActivity() {
             stage.studioAiGlow.setAccentPalette(accentHex, isNightActive())
             stage.flexAiGlow.setAccentPalette(accentHex, isNightActive())
             updateAmbientGlowHex(accentHex)
+            syncLiveCaptionsForPlayback(null, false)
             stationAdapter.updatePlaybackState(null, false)
             intlStationAdapter.updatePlaybackState(null, false)
             trackAdapter.updateActive(null, wpTheme, false)
@@ -4726,6 +4793,7 @@ class MainActivity : AppCompatActivity() {
         stage.tvStudioSubtitle.text = sheetSub
         stage.tvFlexTitle.text = liveTitle
         stage.tvFlexSubtitle.text = subText
+        syncLiveCaptionsForPlayback(station?.id, player.isPlaying)
 
         if (station != null) {
             val wpTheme = repository.getWallpaperTheme()
@@ -5732,6 +5800,283 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun isCaptionsDeviceEligibleNow(): Boolean =
+        LiveCaptionPolicy.isDeviceEligibleForCaptions(
+            currentDeviceEnvironment().mode,
+            currentPostureSpec.mode,
+            isCarLandscape()
+        )
+
+    private fun syncLiveCaptionsSettingsCard() {
+        val eligible = isCaptionsDeviceEligibleNow()
+        binding.cardLiveCaptionsSetting.visibility = if (eligible) View.VISIBLE else View.GONE
+        if (!eligible) return
+
+        val en = isEnglishUi()
+        val hasAsr = liveCaptionRepo.isAsrModelDownloaded()
+        val enabled = liveCaptionRepo.isCaptionsEnabled() && hasAsr
+        val storageMb = liveCaptionRepo.getLocalStorageMb()
+        binding.tvCaptionsPackStatus.text = when {
+            LiveCaptionManager.isDownloading() -> if (en) "Downloading offline model…" else "Đang tải gói mô hình AI…"
+            hasAsr && enabled -> if (en) "Ready & ON (~$storageMb MB offline)" else "Sẵn sàng & Đang BẬT (~$storageMb MB offline)"
+            hasAsr -> if (en) "Downloaded (~$storageMb MB) · OFF" else "Đã tải (~$storageMb MB) · Đang TẮT"
+            else -> if (en) "Not downloaded (~70 MB) · Default OFF" else "Chưa tải (~70 MB) · Mặc định TẮT"
+        }
+        binding.btnCaptionsSettingAction.setText(
+            if (hasAsr) R.string.captions_action_manage else R.string.captions_action_download
+        )
+        val wantVi = liveCaptionRepo.isTranslateToViEnabled()
+        if (binding.switchCaptionsViTranslate.isChecked != wantVi) {
+            binding.switchCaptionsViTranslate.isChecked = wantVi
+        }
+        binding.switchCaptionsViTranslate.isEnabled = hasAsr
+    }
+
+    private fun syncLiveCaptionsForPlayback(stationId: String?, isPlaying: Boolean) {
+        val deviceOk = isCaptionsDeviceEligibleNow()
+        val stationOk = LiveCaptionPolicy.isStationEligibleForCaptions(stationId)
+        val hasAsr = liveCaptionRepo.isAsrModelDownloaded()
+        val captionsOn = deviceOk && stationOk && hasAsr && liveCaptionRepo.isCaptionsEnabled()
+
+        val stage = binding.foldableStage
+        val showBtn = deviceOk && stationOk
+        binding.btnSheetCaptions.visibility = if (showBtn) View.VISIBLE else View.GONE
+        stage.btnStudioCaptions.visibility = if (showBtn) View.VISIBLE else View.GONE
+
+        val activeTint = ContextCompat.getColor(
+            this,
+            if (captionsOn) R.color.fm_accent_cyan else R.color.fm_text_secondary
+        )
+        binding.btnSheetCaptions.imageTintList = ColorStateList.valueOf(activeTint)
+        stage.btnStudioCaptions.imageTintList = ColorStateList.valueOf(activeTint)
+
+        binding.cardSheetCaptions.visibility = if (captionsOn) View.VISIBLE else View.GONE
+        stage.cardStudioCaptions.visibility = if (captionsOn) View.VISIBLE else View.GONE
+
+        if (captionsOn) {
+            renderLiveCaptionsUi()
+            if (isPlaying) {
+                LiveCaptionManager.startIfReady(this, liveCaptionRepo.isTranslateToViEnabled())
+            } else {
+                LiveCaptionManager.stop()
+            }
+        } else {
+            LiveCaptionManager.stop()
+        }
+    }
+
+    private fun renderLiveCaptionsUi() {
+        val enUi = isEnglishUi()
+        val translateVi = liveCaptionRepo.isTranslateToViEnabled()
+        val state = currentCaptionState
+
+        binding.tvSheetCaptionModeBadge.setText(
+            if (translateVi) R.string.captions_badge_en_vi else R.string.captions_badge_en_only
+        )
+        binding.btnSheetCaptionTranslate.setText(
+            if (translateVi) R.string.captions_btn_translate_vi else R.string.captions_btn_en_only
+        )
+
+        val enDisplay = if (state.enText.isNotBlank()) {
+            state.enText
+        } else if (state.statusText.isNotBlank()) {
+            state.statusText
+        } else if (enUi) {
+            "Listening to International English radio…"
+        } else {
+            "Đang lắng nghe tiếng Anh trực tiếp…"
+        }
+
+        binding.tvSheetCaptionEn.text = enDisplay
+        binding.foldableStage.tvStudioCaptionEn.text = enDisplay
+
+        if (translateVi) {
+            val viDisplay = when {
+                state.viText.isNotBlank() -> state.viText
+                state.enText.isNotBlank() -> if (enUi) "Translating…" else "Đang dịch tiếng Việt…"
+                else -> if (enUi) "Subtitles appear automatically when a host speaks English" else "Phụ đề tự hiện khi phát thanh viên nói tiếng Anh"
+            }
+            binding.tvSheetCaptionVi.visibility = View.VISIBLE
+            binding.tvSheetCaptionVi.text = viDisplay
+            binding.foldableStage.tvStudioCaptionVi.visibility = View.VISIBLE
+            binding.foldableStage.tvStudioCaptionVi.text = viDisplay
+        } else {
+            binding.tvSheetCaptionVi.visibility = View.GONE
+            binding.foldableStage.tvStudioCaptionVi.visibility = View.GONE
+        }
+    }
+
+    private fun handleLiveCaptionsButtonTap() {
+        if (!isCaptionsDeviceEligibleNow()) return
+        if (!liveCaptionRepo.isAsrModelDownloaded()) {
+            showLiveCaptionsManageDialog()
+            return
+        }
+        val next = !liveCaptionRepo.isCaptionsEnabled()
+        liveCaptionRepo.setCaptionsEnabled(next)
+        controller?.let { syncUi(it) }
+        syncLiveCaptionsSettingsCard()
+        val msg = if (isEnglishUi()) {
+            if (next) "Live Subtitles ON" else "Live Subtitles OFF"
+        } else {
+            if (next) "Đã bật phụ đề EN → VI" else "Đã tắt phụ đề trực tiếp"
+        }
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun toggleCaptionTranslateQuick() {
+        val next = !liveCaptionRepo.isTranslateToViEnabled()
+        liveCaptionRepo.setTranslateToViEnabled(next)
+        LiveCaptionManager.translateToVi = next
+        syncLiveCaptionsSettingsCard()
+        renderLiveCaptionsUi()
+    }
+
+    private fun hideLiveCaptionsQuick() {
+        liveCaptionRepo.setCaptionsEnabled(false)
+        controller?.let { syncUi(it) }
+        syncLiveCaptionsSettingsCard()
+    }
+
+    private fun showLiveCaptionsManageDialog() {
+        if (!isCaptionsDeviceEligibleNow()) return
+        val en = isEnglishUi()
+        val hasAsr = liveCaptionRepo.isAsrModelDownloaded()
+        val storageMb = liveCaptionRepo.getLocalStorageMb()
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(14), dp(22), dp(6))
+        }
+        val tvInfo = TextView(this).apply {
+            textSize = 13.5f
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
+            text = if (hasAsr) {
+                if (en) {
+                    "Offline AI Pack installed (~$storageMb MB: Vosk Small English + Google ML Kit EN → VI).\n\n100% phone-only, zero Microphone permission."
+                } else {
+                    "Đã cài bộ AI phụ đề offline (~$storageMb MB: Vosk Tiếng Anh + Dịch Tiếng Việt).\n\nChỉ chạy trên điện thoại, KHÔNG xin quyền Micro."
+                }
+            } else {
+                if (en) {
+                    "Optional offline download (~40 MB Vosk English + ~30 MB ML Kit Vietnamese).\n\n• 100% optional, only downloads when you tap Download\n• Runs locally on your phone when listening to BBC / International stations\n• Zero Microphone permission needed"
+                } else {
+                    "Tùy chọn tải bộ nhận diện & dịch offline (~40 MB Vosk Tiếng Anh + ~30 MB Dịch Việt).\n\n• Mặc định Tắt, chỉ tải khi bạn bấm Tải ngay\n• Chỉ chạy trên điện thoại khi nghe đài Quốc tế (BBC…)\n• Tuyệt đối KHÔNG xin quyền Micro (RECORD_AUDIO)"
+                }
+            }
+        }
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        val tvProgress = TextView(this).apply {
+            textSize = 12f
+            visibility = View.GONE
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_accent_cyan))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        }
+        root.addView(tvInfo)
+        root.addView(progressBar)
+        root.addView(tvProgress)
+
+        val title = if (en) "International Live Subtitles" else "Phụ đề trực tiếp Đài Quốc tế"
+        val builder = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(root)
+
+        if (hasAsr) {
+            val enabledNow = liveCaptionRepo.isCaptionsEnabled()
+            builder.setPositiveButton(
+                if (enabledNow) (if (en) "Turn OFF" else "Tắt phụ đề") else (if (en) "Turn ON" else "Bật phụ đề")
+            ) { _, _ ->
+                liveCaptionRepo.setCaptionsEnabled(!enabledNow)
+                controller?.let { syncUi(it) }
+                syncLiveCaptionsSettingsCard()
+            }
+            builder.setNeutralButton(if (en) "Delete (~$storageMb MB)" else "Xóa gói (~$storageMb MB)") { _, _ ->
+                LiveCaptionManager.deleteAllModelsAsync(this) {
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        controller?.let { syncUi(it) }
+                        syncLiveCaptionsSettingsCard()
+                        Toast.makeText(
+                            this,
+                            if (en) "Subtitle pack deleted" else "Đã xóa gói phụ đề, giải phóng bộ nhớ",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+            builder.setNegativeButton(if (en) "Close" else "Đóng", null)
+            builder.show()
+            return
+        }
+
+        builder.setPositiveButton(if (en) "Download (~70 MB)" else "Tải gói (~70 MB)", null)
+        builder.setNegativeButton(if (en) "Later" else "Để sau", null)
+        val dialog = builder.show()
+        val btnPos = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+        val btnNeg = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE)
+
+        btnPos.setOnClickListener {
+            btnPos.isEnabled = false
+            btnPos.text = if (en) "Downloading…" else "Đang tải…"
+            btnNeg.text = if (en) "Cancel" else "Hủy"
+            btnNeg.setOnClickListener {
+                LiveCaptionManager.cancelDownload()
+                dialog.dismiss()
+                syncLiveCaptionsSettingsCard()
+            }
+            progressBar.visibility = View.VISIBLE
+            tvProgress.visibility = View.VISIBLE
+            tvProgress.text = "0%"
+            syncLiveCaptionsSettingsCard()
+
+            LiveCaptionManager.downloadPackAsync(
+                context = this,
+                onProgress = { pct, msg ->
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed || !dialog.isShowing) return@runOnUiThread
+                        progressBar.progress = pct.coerceIn(0, 100)
+                        tvProgress.text = "$pct% · $msg"
+                    }
+                },
+                onComplete = { ok, msg ->
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        if (ok) {
+                            liveCaptionRepo.setCaptionsEnabled(true)
+                            if (dialog.isShowing) dialog.dismiss()
+                            controller?.let { syncUi(it) }
+                            syncLiveCaptionsSettingsCard()
+                            Toast.makeText(
+                                this,
+                                if (en) "Live Subtitles ready & ON!" else "Đã tải xong & Bật phụ đề EN → VI!",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } else {
+                            btnPos.isEnabled = true
+                            btnPos.text = if (en) "Retry" else "Thử lại"
+                            btnNeg.text = if (en) "Close" else "Đóng"
+                            btnNeg.setOnClickListener { dialog.dismiss() }
+                            tvProgress.text = msg
+                            syncLiveCaptionsSettingsCard()
+                        }
+                    }
+                }
+            )
         }
     }
 

@@ -1,5 +1,11 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v40.0` (`Build 40` · 2026-12-27)
+- **Phụ đề trực tiếp Tiếng Anh → Tiếng Việt cho Đài Quốc tế — Chỉ dành cho Điện thoại & Tải tùy chọn (`LiveCaptionManager`, `LiveCaptionPolicy`, `LiveCaptionRepository`):**
+  - **Chỉ hoạt động trên Điện thoại (`STANDALONE_PHONE`) & tự động ẩn hoàn toàn trên Đầu Android ô tô / Android Auto / Car Landscape:** Đảm bảo an toàn tuyệt đối khi lái xe và nhẹ RAM cho màn hình xe hơi.
+  - **Hoàn toàn tùy chọn (Mặc định Tắt · Không độn dung lượng APK gốc):** Người dùng điện thoại khi mở Đài Quốc tế (như `BBC World Service`) có thể chạm nút **CC** trên trình phát lớn hoặc vào *Cài đặt → Giọng nói → Phụ đề trực tiếp* để tự chọn tải bộ mô hình AI offline (~40 MB Vosk English ASR + ~30 MB Google ML Kit Dịch Anh–Việt), xử lý 100% offline trên máy và có thể xóa bất cứ lúc nào để giải phóng bộ nhớ.
+  - **Không xin quyền Micro (`RECORD_AUDIO`):** Âm thanh được lấy trực tiếp từ luồng giải mã nội bộ của `ExoPlayer` qua `AudioVisualizerProcessor` (giảm mẫu 16 kHz mono với bộ đệm giới hạn chống giật nhạc), giữ nguyên danh sách quyền tối giản tuyệt đối của FM Connect.
+
 ## `v39.0` (`Build 39` · 2026-12-27)
 - **Sửa triệt để lỗi đồng bộ làm rơi 6 đài Quốc tế khỏi vòng chuyển đài (`RadioPlaybackService.kt`, `RadioQueuePlanner.kt`):**
   - **Tìm ra & vá tận gốc nguyên nhân ở `refreshMetadataAsync()`:** Trước đây khi vừa khởi động app (và mỗi 5 phút làm mới thông tin chương trình đài), hàm `refreshMetadataAsync` gọi `buildPlayableMediaItems()` (chỉ có 6 đài VN) và ghi đè lên hàng đợi 12 đài hợp nhất, khiến bấm Next hết 6 đài VN lại quay vòng về đài VN đầu tiên mà bỏ qua 6 đài Quốc tế. Nay chuyển sang `RadioQueuePlanner.planMetadataSync()` luôn giữ trọn vẹn **12 đài (`6 VN → 6 Quốc tế 24/7 → quay lại VN`)** và không làm ngắt tiếng luồng đang phát khi URL không đổi.

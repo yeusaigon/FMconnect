@@ -76,6 +76,13 @@ class AudioVisualizerProcessor : BaseAudioProcessor() {
     private val imag = FloatArray(fftSize)
     private val rawBands = FloatArray(AudioVisualizerHub.BAND_COUNT)
 
+    // Pre-allocated 16kHz mono speech tap for optional Phone-only Live Captions
+    private val captionChunkSize = 2048
+    private val captionChunk = ShortArray(captionChunkSize)
+    private var captionChunkPos = 0
+    private var captionPhase = 0.0
+    private var prevCaptionMono = 0f
+
     // Log-spaced bin indices across bins 1..120 (~170 Hz .. 10 kHz at 44.1/48 kHz)
     private val binStarts = IntArray(AudioVisualizerHub.BAND_COUNT)
     private val binEnds = IntArray(AudioVisualizerHub.BAND_COUNT)
@@ -106,26 +113,38 @@ class AudioVisualizerProcessor : BaseAudioProcessor() {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
 
-        val shouldAnalyze = AudioVisualizerHub.isUiObserving
-        if (shouldAnalyze) {
+        val needViz = AudioVisualizerHub.isUiObserving
+        val needCap = LiveCaptionManager.isCapturingActive
+        if (needViz || needCap) {
             val startPos = inputBuffer.position()
             val channels = inputAudioFormat.channelCount.coerceAtLeast(1)
+            val srcRate = inputAudioFormat.sampleRate.coerceAtLeast(8000)
             inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
 
             if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) {
                 val frameBytes = channels * 2
                 var pos = startPos
                 while (pos + frameBytes <= inputBuffer.limit()) {
-                    val sample = inputBuffer.getShort(pos) / 32768f
-                    pushSample(sample)
+                    val s0 = inputBuffer.getShort(pos) / 32768f
+                    val mono = if (needCap && channels >= 2) {
+                        val s1 = inputBuffer.getShort(pos + 2) / 32768f
+                        (s0 + s1) * 0.5f
+                    } else s0
+                    if (needViz) pushSample(s0)
+                    if (needCap) pushCaptionSample(mono, srcRate)
                     pos += frameBytes
                 }
             } else if (inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) {
                 val frameBytes = channels * 4
                 var pos = startPos
                 while (pos + frameBytes <= inputBuffer.limit()) {
-                    val sample = inputBuffer.getFloat(pos).coerceIn(-1f, 1f)
-                    pushSample(sample)
+                    val s0 = inputBuffer.getFloat(pos).coerceIn(-1f, 1f)
+                    val mono = if (needCap && channels >= 2) {
+                        val s1 = inputBuffer.getFloat(pos + 4).coerceIn(-1f, 1f)
+                        (s0 + s1) * 0.5f
+                    } else s0
+                    if (needViz) pushSample(s0)
+                    if (needCap) pushCaptionSample(mono, srcRate)
                     pos += frameBytes
                 }
             }
@@ -135,6 +154,20 @@ class AudioVisualizerProcessor : BaseAudioProcessor() {
         val out = replaceOutputBuffer(remaining)
         out.put(inputBuffer)
         out.flip()
+    }
+
+    private fun pushCaptionSample(mono: Float, srcRate: Int) {
+        val smoothed = (prevCaptionMono + mono) * 0.5f
+        prevCaptionMono = mono
+        captionPhase += 16000.0 / srcRate.toDouble()
+        while (captionPhase >= 1.0) {
+            captionPhase -= 1.0
+            captionChunk[captionChunkPos++] = (smoothed.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+            if (captionChunkPos >= captionChunkSize) {
+                captionChunkPos = 0
+                LiveCaptionManager.offerPcm16k(captionChunk.copyOf())
+            }
+        }
     }
 
     private fun pushSample(s: Float) {
@@ -228,6 +261,9 @@ class AudioVisualizerProcessor : BaseAudioProcessor() {
         sampleRing.fill(0f)
         ringPos = 0
         samplesSinceFft = 0
+        captionChunkPos = 0
+        captionPhase = 0.0
+        prevCaptionMono = 0f
     }
 
     override fun onReset() {

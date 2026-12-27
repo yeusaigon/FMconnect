@@ -85,6 +85,12 @@ object SettingsSearchEngine {
             "Tối ưu giọng MC, tăng trầm hoặc nghe đêm êm ái", "Voice clarity, bass boost or night mode EQ",
             "equalizer eq am thanh bass giong noi ban dem audio preset dsp"
         ),
+        SettingsSearchItem(
+            "live_captions", SUB_VOICE, "cardLiveCaptionsSetting",
+            "Phụ đề trực tiếp Radio Quốc tế (EN → VI)", "International Radio Live Subtitles (EN → VI)",
+            "Tải gói AI offline ~70 MB cho điện thoại nghe đài BBC (không quyền Micro)", "Optional ~70 MB offline AI subtitles for phone listening on BBC/International streams",
+            "phu de tieng anh dich tieng viet bbc quoc te subtitle caption cc vosk translate ai phone"
+        ),
 
         // Theme, Language & Auto Display
         SettingsSearchItem(

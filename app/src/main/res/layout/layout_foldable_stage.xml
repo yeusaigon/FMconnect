@@ -82,6 +82,19 @@
                             android:layout_weight="1" />
 
                         <ImageButton
+                            android:id="@+id/btnStudioCaptions"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:layout_marginEnd="4dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/cd_live_captions"
+                            android:padding="6dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_subtitles"
+                            android:visibility="gone"
+                            app:tint="@color/fm_text_secondary" />
+
+                        <ImageButton
                             android:id="@+id/btnStudioExpand"
                             android:layout_width="32dp"
                             android:layout_height="32dp"
@@ -184,6 +197,47 @@
                             android:textColor="@color/fm_text_secondary"
                             android:textSize="10.5sp" />
                     </LinearLayout>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardStudioCaptions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:visibility="gone"
+                        app:cardBackgroundColor="@color/fm_card_bg"
+                        app:cardCornerRadius="12dp"
+                        app:cardElevation="0dp"
+                        app:strokeColor="@color/fm_card_stroke"
+                        app:strokeWidth="1dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:paddingHorizontal="11dp"
+                            android:paddingVertical="8dp">
+
+                            <TextView
+                                android:id="@+id/tvStudioCaptionEn"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="start"
+                                android:maxLines="2"
+                                android:textColor="@color/fm_text_secondary"
+                                android:textSize="11sp" />
+
+                            <TextView
+                                android:id="@+id/tvStudioCaptionVi"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:ellipsize="start"
+                                android:maxLines="2"
+                                android:textColor="@color/fm_text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
 
                     <Space
                         android:layout_width="1dp"
