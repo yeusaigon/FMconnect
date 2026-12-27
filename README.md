@@ -3,7 +3,7 @@
 **Ứng dụng nghe Radio Việt Nam, Radio Quốc tế 24/7, Podcast Tiếng Việt và Nhạc Offline** tối ưu chuyên biệt cho **Điện thoại Android**, **Điện thoại Màn hình Gập (Z Fold / Z Flip / Pixel Fold)**, **Điện thoại xoay ngang**, **Android Auto (Wi-Fi / USB)** và **Màn hình ngang đầu Android ô tô**.
 
 🌐 **Ngôn ngữ / Language:** **Tiếng Việt** | [English](README.en.md)  
-📦 **Phiên bản mới nhất:** `v40.0` (`Build 40`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
+📦 **Phiên bản mới nhất:** `v40.1` (`Build 41`) · Android `8.0+` (`minSdk 26`, `targetSdk 35`)  
 ⬇️ **Tải bản cài đặt APK:** [GitHub Releases](https://github.com/yeusaigon/FMconnect/releases/latest) · 📜 [Lịch sử phiên bản](CHANGELOG.md)
 
 ---

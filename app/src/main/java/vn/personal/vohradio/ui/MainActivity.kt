@@ -1167,10 +1167,12 @@ class MainActivity : AppCompatActivity() {
         }
         val goPrev = View.OnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            animateTrackSwitchArt(-1)
             controller?.seekToPreviousMediaItem()
         }
         val goNext = View.OnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            animateTrackSwitchArt(+1)
             controller?.seekToNextMediaItem()
         }
         stage.btnStudioPlay.setOnClickListener(togglePlay)
@@ -1825,20 +1827,21 @@ class MainActivity : AppCompatActivity() {
                     rightLp.weight = 1f
                     rightLp.topMargin = 0
                     rightLp.marginStart = dp(20)
-                    binding.tvSheetTitle.textSize = 18.5f
-                    binding.tvSheetSub.textSize = 12f
-                    deckLp.topMargin = dp(8)
-                    binding.transportDeck.setPadding(dp(8), dp(6), dp(8), dp(6))
-                    binding.btnSheetPlayPause.customSize = dp(52)
+                    binding.tvSheetTitle.textSize = 17f
+                    binding.tvSheetSub.textSize = 11.5f
+                    applyCaptionCompactMode(compact = true)
+                    deckLp.topMargin = dp(6)
+                    binding.transportDeck.setPadding(dp(8), dp(5), dp(8), dp(5))
+                    setSheetPlayButtonSize(dp(48), dp(12))
                     listOf(binding.btnSheetPrev, binding.btnSheetNext).forEach { btn ->
-                        btn.layoutParams = btn.layoutParams.apply { width = dp(44); height = dp(44) }
+                        btn.layoutParams = btn.layoutParams.apply { width = dp(42); height = dp(42) }
                     }
-                    actionRowLp?.topMargin = dp(8)
+                    actionRowLp?.topMargin = dp(6)
                     actionButtons.forEach { btn ->
-                        btn.layoutParams = btn.layoutParams.apply { height = dp(36) }
+                        btn.layoutParams = btn.layoutParams.apply { height = dp(34) }
                     }
-                    visLp.height = dp(64)
-                    aiLp.height = dp(40)
+                    visLp.height = dp(56)
+                    aiLp.height = dp(38)
                 } else {
                     headerLp.height = dp(44)
                     binding.sheetMainArea.setPadding(dp(16), dp(8), dp(16), dp(8))
@@ -1852,9 +1855,10 @@ class MainActivity : AppCompatActivity() {
                     rightLp.marginStart = dp(28)
                     binding.tvSheetTitle.textSize = 24f
                     binding.tvSheetSub.textSize = 13f
+                    applyCaptionCompactMode(compact = false)
                     deckLp.topMargin = dp(18)
                     binding.transportDeck.setPadding(dp(10), dp(10), dp(10), dp(10))
-                    binding.btnSheetPlayPause.customSize = dp(68)
+                    setSheetPlayButtonSize(dp(68), dp(18))
                     listOf(binding.btnSheetPrev, binding.btnSheetNext).forEach { btn ->
                         btn.layoutParams = btn.layoutParams.apply { width = dp(52); height = dp(52) }
                     }
@@ -1881,9 +1885,10 @@ class MainActivity : AppCompatActivity() {
                 rightLp.marginStart = 0
                 binding.tvSheetTitle.textSize = 24f
                 binding.tvSheetSub.textSize = 13f
+                applyCaptionCompactMode(compact = false)
                 deckLp.topMargin = dp(20)
                 binding.transportDeck.setPadding(dp(10), dp(10), dp(10), dp(10))
-                binding.btnSheetPlayPause.customSize = dp(68)
+                setSheetPlayButtonSize(dp(68), dp(18))
                 listOf(binding.btnSheetPrev, binding.btnSheetNext).forEach { btn ->
                     btn.layoutParams = btn.layoutParams.apply { width = dp(52); height = dp(52) }
                 }
@@ -2786,6 +2791,7 @@ class MainActivity : AppCompatActivity() {
 
         val togglePlay = View.OnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            pulsePlayToggle(v)
             val ctrl = controller ?: return@OnClickListener
             if (ctrl.isPlaying) {
                 ctrl.pause()
@@ -2813,10 +2819,12 @@ class MainActivity : AppCompatActivity() {
 
         val goPrev = View.OnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            animateTrackSwitchArt(-1)
             controller?.seekToPreviousMediaItem()
         }
         val goNext = View.OnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            animateTrackSwitchArt(+1)
             controller?.seekToNextMediaItem()
         }
         binding.btnMiniPrev.setOnClickListener(goPrev)
@@ -2922,7 +2930,13 @@ class MainActivity : AppCompatActivity() {
             binding.btnSheetJumpVovgt, binding.btnSheetJumpLastRadio,
             binding.btnSheetSeekBack15, binding.btnSheetSeekFwd30, binding.btnSheetPodcastSpeed,
             binding.btnSheetSleepTimer, binding.btnSheetReconnect,
-            binding.btnSheetCaptions, binding.btnSheetWaveMode, binding.btnRescanMusic, binding.btnRefreshPodcasts,
+            binding.btnSheetCaptions, binding.btnSheetCaptionTranslate, binding.btnSheetCaptionHide,
+            binding.btnSheetWaveMode, binding.btnRescanMusic, binding.btnRefreshPodcasts,
+            binding.foldableStage.btnStudioCaptions, binding.foldableStage.btnStudioExpand,
+            binding.foldableStage.btnStudioQuickRadio, binding.foldableStage.btnStudioToggleMode,
+            binding.foldableStage.btnStudioTimer, binding.foldableStage.btnStudioPlay,
+            binding.foldableStage.btnStudioPrev, binding.foldableStage.btnStudioNext,
+            binding.btnMiniToggleMode, binding.carUnifiedBar.btnCarMiniToggleMode,
             binding.btnUserAvatar
         ).forEach { attachPressFeedback(it, 0.91f) }
 
@@ -5853,8 +5867,14 @@ class MainActivity : AppCompatActivity() {
         binding.btnSheetCaptions.imageTintList = ColorStateList.valueOf(activeTint)
         stage.btnStudioCaptions.imageTintList = ColorStateList.valueOf(activeTint)
 
+        val sheetWasGone = binding.cardSheetCaptions.visibility != View.VISIBLE
+        val studioWasGone = stage.cardStudioCaptions.visibility != View.VISIBLE
         binding.cardSheetCaptions.visibility = if (captionsOn) View.VISIBLE else View.GONE
         stage.cardStudioCaptions.visibility = if (captionsOn) View.VISIBLE else View.GONE
+        if (captionsOn) {
+            if (sheetWasGone) revealCaptionCardSmooth(binding.cardSheetCaptions)
+            if (studioWasGone) revealCaptionCardSmooth(stage.cardStudioCaptions)
+        }
 
         if (captionsOn) {
             renderLiveCaptionsUi()
@@ -5927,12 +5947,88 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
 
+    private fun setSheetPlayButtonSize(sizePx: Int, padPx: Int) {
+        val lp = binding.btnSheetPlayPause.layoutParams
+        if (lp.width != sizePx || lp.height != sizePx) {
+            lp.width = sizePx
+            lp.height = sizePx
+            binding.btnSheetPlayPause.layoutParams = lp
+        }
+        binding.btnSheetPlayPause.setPadding(padPx, padPx, padPx, padPx)
+    }
+
+    private fun applyCaptionCompactMode(compact: Boolean) {
+        val lp = binding.cardSheetCaptions.layoutParams as? LinearLayout.LayoutParams
+        if (lp != null) {
+            val top = dp(if (compact) 4 else 10)
+            if (lp.topMargin != top) {
+                lp.topMargin = top
+                binding.cardSheetCaptions.layoutParams = lp
+            }
+        }
+        (binding.cardSheetCaptions.getChildAt(0) as? LinearLayout)?.setPadding(
+            dp(if (compact) 10 else 12),
+            dp(if (compact) 5 else 9),
+            dp(if (compact) 10 else 12),
+            dp(if (compact) 5 else 9)
+        )
+        binding.tvSheetCaptionEn.maxLines = if (compact) 1 else 2
+        binding.tvSheetCaptionEn.textSize = if (compact) 11f else 12f
+        binding.tvSheetCaptionVi.maxLines = if (compact) 2 else 3
+        binding.tvSheetCaptionVi.textSize = if (compact) 12.5f else 14f
+    }
+
+    private fun pulsePlayToggle(view: View) {
+        view.animate().cancel()
+        view.scaleX = 0.85f
+        view.scaleY = 0.85f
+        view.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(240L)
+            .setInterpolator(OvershootInterpolator(1.9f))
+            .start()
+    }
+
+    private fun animateTrackSwitchArt(direction: Int) {
+        val shift = dp(16) * direction.toFloat()
+        listOf(binding.ivSheetArt, binding.foldableStage.ivStudioArt).forEach { art ->
+            if (art.visibility == View.VISIBLE) {
+                art.animate().cancel()
+                art.alpha = 0.82f
+                art.translationX = shift
+                art.animate()
+                    .translationX(0f)
+                    .alpha(1f)
+                    .setDuration(220L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+        }
+    }
+
+    private fun revealCaptionCardSmooth(card: View) {
+        card.animate().cancel()
+        card.alpha = 0f
+        card.translationY = dp(8).toFloat()
+        card.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(210L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+    }
+
     private fun toggleCaptionTranslateQuick() {
         val next = !liveCaptionRepo.isTranslateToViEnabled()
         liveCaptionRepo.setTranslateToViEnabled(next)
         LiveCaptionManager.translateToVi = next
         syncLiveCaptionsSettingsCard()
         renderLiveCaptionsUi()
+        if (next) {
+            binding.tvSheetCaptionVi.alpha = 0f
+            binding.tvSheetCaptionVi.animate().alpha(1f).setDuration(180L).start()
+        }
     }
 
     private fun hideLiveCaptionsQuick() {

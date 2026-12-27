@@ -167,6 +167,7 @@ class StationAdapter(
                 binding.tvVnGenreV.text = spec.shortGenre
                 binding.tvVnGenreV.visibility = if (metrics.showSubtitle) View.VISIBLE else View.GONE
                 binding.liveDotV.visibility = if (isSelected && playing) View.VISIBLE else View.GONE
+                updatePulseDot(binding.liveDotV, isSelected && playing)
             } else {
                 binding.vnCardVertical.visibility = View.GONE
                 binding.vnCardHorizontal.visibility = View.VISIBLE
@@ -202,6 +203,7 @@ class StationAdapter(
                 binding.tvVnFreqH.text = station.freq
                 binding.tvVnSubH.text = "${station.unit} · ${spec.shortGenre}"
                 binding.liveDotH.visibility = if (isSelected && playing) View.VISIBLE else View.GONE
+                updatePulseDot(binding.liveDotH, isSelected && playing)
             }
 
             binding.cardStation.setCardBackgroundColor(
@@ -215,7 +217,23 @@ class StationAdapter(
                 if (isSelected) R.color.fm_accent_cyan else R.color.fm_card_stroke
             )
             binding.cardStation.strokeWidth = if (isSelected) 4 else 2
+            binding.cardStation.cardElevation = if (isSelected) dp(3).toFloat() else 0f
             binding.cardStation.contentDescription = "${station.title}, ${spec.shortGenre}"
+        }
+
+        private fun updatePulseDot(dot: View, active: Boolean) {
+            if (active) {
+                if (dot.animation == null) {
+                    val pulse = android.view.animation.AlphaAnimation(1.0f, 0.35f).apply {
+                        duration = 850L
+                        repeatMode = android.view.animation.Animation.REVERSE
+                        repeatCount = android.view.animation.Animation.INFINITE
+                    }
+                    dot.startAnimation(pulse)
+                }
+            } else {
+                dot.clearAnimation()
+            }
         }
     }
 

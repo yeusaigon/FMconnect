@@ -4176,17 +4176,18 @@
                             android:src="@drawable/ic_prev"
                             app:tint="@color/fm_text_primary" />
 
-                        <com.google.android.material.floatingactionbutton.FloatingActionButton
+                        <ImageButton
                             android:id="@+id/btnSheetPlayPause"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
+                            android:layout_width="68dp"
+                            android:layout_height="68dp"
                             android:layout_marginHorizontal="14dp"
+                            android:background="@drawable/bg_widget_play_btn"
+                            android:backgroundTint="@color/fm_play_fab_bg"
                             android:contentDescription="Phát/Tạm dừng"
+                            android:elevation="6dp"
+                            android:padding="18dp"
+                            android:scaleType="fitCenter"
                             android:src="@drawable/ic_play"
-                            app:backgroundTint="@color/fm_play_fab_bg"
-                            app:elevation="6dp"
-                            app:fabCustomSize="68dp"
-                            app:shapeAppearanceOverlay="@style/CircleShape"
                             app:tint="@color/fm_play_fab_tint" />
 
                         <ImageButton

@@ -1,5 +1,11 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v40.1` (`Build 41` · 2026-12-27)
+- **Vá chuẩn giao diện Xoay Ngang điện thoại & Nâng cấp hiệu ứng tương tác hiện đại (`MainActivity.kt`, `activity_main.xml`, `StationAdapter.kt`, `IntlStationAdapter.kt`):**
+  - **Căn giữa tuyệt đối nút Play/Pause (`btnSheetPlayPause`) ở mọi kích thước:** Thay `FloatingActionButton` bằng `ImageButton` tròn bo góc chuẩn Studio Player để biểu tượng `▶` / `||` luôn nằm chính giữa tâm nút tròn khi co giãn giữa Dọc (`68dp`) và Ngang hẹp (`48dp`).
+  - **Thu gọn khung phụ đề thông minh khi Xoay Ngang hẹp (`compactLand`):** Tự rút gọn `1 dòng EN + 2 dòng VI` (12.5sp) và siết khoảng cách dọc để giữ trọn vẹn hàng 3 nút (`91.0 · Hẹn giờ · Làm mới`) cùng dải sóng âm đáy luôn hiển thị đầy đủ trên màn hình ngang điện thoại.
+  - **Hiệu ứng tương tác hiện đại (Micro-interactions):** Độ nảy lò xo khi chạm toàn bộ nút điều khiển & Studio Player, nảy nút Play/Pause, trượt nhẹ ảnh bìa theo hướng chuyển đài (Next/Prev), mờ nổi mượt khung phụ đề và chấm **LIVE** nhịp thở trên thẻ đài đang phát.
+
 ## `v40.0` (`Build 40` · 2026-12-27)
 - **Phụ đề trực tiếp Tiếng Anh → Tiếng Việt cho Đài Quốc tế — Chỉ dành cho Điện thoại & Tải tùy chọn (`LiveCaptionManager`, `LiveCaptionPolicy`, `LiveCaptionRepository`):**
   - **Chỉ hoạt động trên Điện thoại (`STANDALONE_PHONE`) & tự động ẩn hoàn toàn trên Đầu Android ô tô / Android Auto / Car Landscape:** Đảm bảo an toàn tuyệt đối khi lái xe và nhẹ RAM cho màn hình xe hơi.

@@ -192,7 +192,24 @@ class IntlStationAdapter(
                 if (isSelected) R.color.fm_accent_cyan else R.color.fm_card_stroke
             )
             binding.cardIntl.strokeWidth = if (isSelected) 4 else 2
+            binding.cardIntl.cardElevation = if (isSelected) dp(3).toFloat() else 0f
             binding.liveDotIntl.visibility = if (isSelected && playing) View.VISIBLE else View.GONE
+            updatePulseDot(binding.liveDotIntl, isSelected && playing)
+        }
+
+        private fun updatePulseDot(dot: View, active: Boolean) {
+            if (active) {
+                if (dot.animation == null) {
+                    val pulse = android.view.animation.AlphaAnimation(1.0f, 0.35f).apply {
+                        duration = 850L
+                        repeatMode = android.view.animation.Animation.REVERSE
+                        repeatCount = android.view.animation.Animation.INFINITE
+                    }
+                    dot.startAnimation(pulse)
+                }
+            } else {
+                dot.clearAnimation()
+            }
         }
     }
 
