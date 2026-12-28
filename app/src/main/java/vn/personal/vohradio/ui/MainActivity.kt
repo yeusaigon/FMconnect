@@ -328,6 +328,7 @@ class MainActivity : AppCompatActivity() {
                 btn.backgroundTintList = softBg
                 btn.setTextColor(softText)
                 btn.iconTint = softIcon
+                btn.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_accent_cyan))
             }
             binding.tvSheetSub.text = if (currentSheetBaseSub.isNotBlank()) {
                 "$currentSheetBaseSub · Tắt $countdown"
@@ -344,6 +345,7 @@ class MainActivity : AppCompatActivity() {
                 btn.backgroundTintList = tonalBg
                 btn.setTextColor(tonalText)
                 btn.iconTint = tonalIcon
+                btn.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_card_stroke))
             }
             if (currentSheetBaseSub.isNotBlank() || player != null) {
                 binding.tvSheetSub.text = currentSheetBaseSub
@@ -353,6 +355,7 @@ class MainActivity : AppCompatActivity() {
         styleSegPillButton(binding.btnTimer15, presetMin == 15)
         styleSegPillButton(binding.btnTimer30, presetMin == 30)
         styleSegPillButton(binding.btnTimer60, presetMin == 60)
+        styleSegPillButton(binding.btnTimer90, presetMin == 90)
     }
 
     private val notifPermissionLauncher =
@@ -1883,7 +1886,7 @@ class MainActivity : AppCompatActivity() {
                 binding.btnSheetSeekFwd30,
                 binding.btnSheetJumpLastRadio,
                 binding.btnSheetJumpVovgt,
-                binding.btnSheetSleepTimer,
+                binding.btnSheetToMusic,
                 binding.btnSheetReconnect
             )
 
@@ -1920,6 +1923,7 @@ class MainActivity : AppCompatActivity() {
                     actionButtons.forEach { btn ->
                         btn.layoutParams = btn.layoutParams.apply { height = dp(34) }
                     }
+                    binding.btnSheetSleepTimer.layoutParams = binding.btnSheetSleepTimer.layoutParams.apply { height = dp(30) }
                     visLp.height = dp(56)
                     aiLp.height = dp(38)
                 } else {
@@ -1946,6 +1950,7 @@ class MainActivity : AppCompatActivity() {
                     actionButtons.forEach { btn ->
                         btn.layoutParams = btn.layoutParams.apply { height = dp(44) }
                     }
+                    binding.btnSheetSleepTimer.layoutParams = binding.btnSheetSleepTimer.layoutParams.apply { height = dp(34) }
                     visLp.height = dp(82)
                     aiLp.height = dp(88)
                 }
@@ -1976,6 +1981,7 @@ class MainActivity : AppCompatActivity() {
                 actionButtons.forEach { btn ->
                     btn.layoutParams = btn.layoutParams.apply { height = dp(44) }
                 }
+                binding.btnSheetSleepTimer.layoutParams = binding.btnSheetSleepTimer.layoutParams.apply { height = dp(34) }
                 visLp.height = if (h > dp(820)) dp(76) else dp(58)
                 aiLp.height = if (h > dp(820)) dp(220) else dp(175)
             }
@@ -2858,19 +2864,10 @@ class MainActivity : AppCompatActivity() {
             hideLiveCaptionsQuick()
         }
 
-        // Quick sleep timer cycler right on Player lớn (starts live countdown immediately)
+        // Top-bar Sleep Timer button opens 30 / 60 / 90 / Off chooser dialog
         binding.btnSheetSleepTimer.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            val cur = if (repository.getRemainingSleepTimerMs() > 0L) repository.getSleepTimerMinutes() else 0
-            val next = when (cur) {
-                0 -> 15
-                15 -> 30
-                30 -> 60
-                else -> 0
-            }
-            setSleepTimer(next)
-            val msg = if (next > 0) "Bắt đầu đếm ngược $next:00" else "Đã tắt hẹn giờ"
-            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            showSleepTimerChooserDialog()
         }
 
         // Smooth swipe-down gesture on full player header to dismiss naturally
@@ -2964,6 +2961,10 @@ class MainActivity : AppCompatActivity() {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             sendServiceCommand(RadioPlaybackService.CMD_JUMP_LAST_RADIO)
         }
+        binding.btnSheetToMusic.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            toggleRadioOfflineMusicDirect()
+        }
         binding.btnSheetReconnect.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             spinRefreshIcon(v)
@@ -3036,7 +3037,7 @@ class MainActivity : AppCompatActivity() {
             binding.carUnifiedBar.btnCarMiniPrev, binding.carUnifiedBar.btnCarMiniPlayPause, binding.carUnifiedBar.btnCarMiniNext, binding.carUnifiedBar.btnCarMiniToggleMode,
             binding.btnSheetPrev, binding.btnSheetPlayPause, binding.btnSheetNext,
             binding.btnSheetShuffle, binding.btnSheetRepeat,
-            binding.btnSheetJumpVovgt, binding.btnSheetJumpLastRadio,
+            binding.btnSheetJumpVovgt, binding.btnSheetJumpLastRadio, binding.btnSheetToMusic,
             binding.btnSheetSeekBack15, binding.btnSheetSeekFwd30, binding.btnSheetPodcastSpeed,
             binding.btnSheetSleepTimer, binding.btnSheetReconnect,
             binding.btnSheetCaptions, binding.btnSheetCaptionTranslate, binding.btnSheetCaptionHide,
@@ -3073,6 +3074,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (!musicRepository.hasAudioPermission()) {
+            if (isSheetOpen) closeNowPlayingSheet()
             binding.bottomNav.selectedItemId = R.id.nav_music
             audioPermissionLauncher.launch(musicRepository.requiredPermission())
             Toast.makeText(
@@ -3472,6 +3474,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnTimer15.setOnClickListener { v -> v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); setSleepTimer(15) }
         binding.btnTimer30.setOnClickListener { v -> v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); setSleepTimer(30) }
         binding.btnTimer60.setOnClickListener { v -> v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); setSleepTimer(60) }
+        binding.btnTimer90.setOnClickListener { v -> v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); setSleepTimer(90) }
 
         binding.btnRestOff.setOnClickListener { setRestReminder(0) }
         binding.btnRest60.setOnClickListener { setRestReminder(60) }
@@ -4372,6 +4375,95 @@ class MainActivity : AppCompatActivity() {
         updateHubSummaries()
     }
 
+    private fun showSleepTimerChooserDialog() {
+        val remMs = repository.getRemainingSleepTimerMs()
+        val activePresetMin = if (remMs > 0L) repository.getSleepTimerMinutes() else 0
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(16))
+        }
+        val statusTv = TextView(this).apply {
+            text = if (remMs > 0L) {
+                getString(R.string.timer_dialog_sub_active, StationRepository.formatSleepTimerCountdown(remMs))
+            } else {
+                getString(R.string.timer_dialog_sub_off)
+            }
+            setTextColor(ContextCompat.getColor(context, R.color.fm_text_secondary))
+            textSize = 13.5f
+            setPadding(dp(2), 0, dp(2), dp(14))
+        }
+        container.addView(statusTv)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.timer_dialog_title))
+            .setView(container)
+            .create()
+
+        fun buildOptionPill(minutes: Int, label: String): MaterialButton {
+            val selected = (minutes == 0 && activePresetMin == 0) || (minutes > 0 && activePresetMin == minutes)
+            return MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = label
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                cornerRadius = dp(16)
+                insetTop = 0
+                insetBottom = 0
+                minHeight = dp(52)
+                val lp = LinearLayout.LayoutParams(0, dp(52), 1f)
+                layoutParams = lp
+                backgroundTintList = ColorStateList.valueOf(
+                    ContextCompat.getColor(context, if (selected) R.color.fm_accent_soft_bg else R.color.fm_tonal_bg)
+                )
+                setTextColor(
+                    ContextCompat.getColor(context, if (selected) R.color.fm_accent_soft_text else R.color.fm_tonal_text)
+                )
+                strokeColor = ColorStateList.valueOf(
+                    ContextCompat.getColor(context, if (selected) R.color.fm_accent_cyan else R.color.fm_card_stroke)
+                )
+                strokeWidth = dp(1)
+                setOnClickListener { btn ->
+                    btn.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    setSleepTimer(minutes)
+                    val msg = if (minutes > 0) {
+                        getString(R.string.timer_toast_started, minutes)
+                    } else {
+                        getString(R.string.timer_toast_stopped)
+                    }
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                }
+            }
+        }
+
+        val row1 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val b30 = buildOptionPill(30, getString(R.string.timer_opt_minutes, 30))
+            val b60 = buildOptionPill(60, getString(R.string.timer_opt_minutes, 60)).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginStart = dp(10)
+            }
+            addView(b30)
+            addView(b60)
+        }
+        val row2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val lpRow = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+            layoutParams = lpRow
+            val b90 = buildOptionPill(90, getString(R.string.timer_opt_minutes, 90))
+            val bOff = buildOptionPill(0, getString(R.string.timer_opt_off)).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginStart = dp(10)
+            }
+            addView(b90)
+            addView(bOff)
+        }
+        container.addView(row1)
+        container.addView(row2)
+        dialog.show()
+    }
+
     private fun setSleepTimer(minutes: Int) {
         val safeMin = minutes.coerceAtLeast(0)
         repository.setSleepTimerMinutes(safeMin)
@@ -4595,6 +4687,7 @@ class MainActivity : AppCompatActivity() {
         if (isLocal) {
             // Adaptive Full Player: Offline Local Music mode
             binding.btnSheetJumpVovgt.visibility = View.GONE
+            binding.btnSheetToMusic.visibility = View.GONE
             binding.btnSheetReconnect.visibility = View.GONE
             binding.btnSheetSeekBack15.visibility = View.GONE
             binding.btnSheetPodcastSpeed.visibility = View.GONE
@@ -4733,6 +4826,7 @@ class MainActivity : AppCompatActivity() {
         // Podcast episode playback (seekable HTTP/Offline MP3 + Podcast Pro -15s | speed | +30s)
         if (PodcastRepository.isPodcastId(activeMediaId)) {
             binding.btnSheetJumpVovgt.visibility = View.GONE
+            binding.btnSheetToMusic.visibility = View.GONE
             binding.btnSheetReconnect.visibility = View.GONE
             binding.btnSheetJumpLastRadio.visibility = View.GONE
             binding.slotSheetShuffle.visibility = View.GONE
@@ -4856,6 +4950,8 @@ class MainActivity : AppCompatActivity() {
         binding.slotSheetShuffle.visibility = View.GONE
         binding.slotSheetRepeat.visibility = View.GONE
         binding.btnSheetJumpVovgt.visibility = View.VISIBLE
+        binding.btnSheetToMusic.visibility = View.VISIBLE
+        binding.btnSheetToMusic.setText(R.string.btn_studio_to_music)
         binding.btnSheetReconnect.visibility = View.VISIBLE
 
         val allLive = allStations + InternationalCatalog.stations

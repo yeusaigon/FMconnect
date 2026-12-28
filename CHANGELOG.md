@@ -1,5 +1,11 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v42.2` (`Build 45` · 2026-12-28)
+- **Cân đối chuyển đổi Nhạc ↔ Đài & Hẹn giờ chọn nhanh `30 / 60 / 90 phút` trên Player lớn (`activity_main.xml`, `MainActivity.kt`, `RadioPlaybackService.kt`):**
+  - **Bổ sung nút `Nhạc máy` (`btnSheetToMusic`) ngay trên Player nghe Đài:** Giúp chuyển 1 chạm từ màn phát Radio sang Nhạc Offline (`[91.0] [Nhạc máy] [Làm mới]`), đối xứng hoàn toàn với nút quay lại Đài (`[Radio <tần số>]`) bên Player Nhạc.
+  - **Đưa nút `Hẹn giờ` (`btnSheetSleepTimer`) lên thanh trên cùng (`sheetHeader`) của Player lớn:** Giải phóng hàng nút dưới, đồng thời khi chạm mở hộp chọn trực tiếp **`30 phút` · `60 phút` · `90 phút` · `Tắt hẹn giờ`** thay vì bấm vòng lặp tuần tự.
+  - **Đồng bộ mức `90 phút`:** Thêm nút `90p` trong *Cài đặt → Phát & Điều khiển* (`btnTimer90`) và trình đơn *Hẹn giờ tắt* trên Android Auto (`opt_timer_90`).
+
 ## `v42.1` (`Build 44` · 2026-12-28)
 - **Tinh gọn khu vực *Cài đặt → Giao diện* (`activity_main.xml`, `MainActivity.kt`, `SettingsSearchEngine.kt`, `StationRepository.kt`, `SmartScenarioEngine.kt`):**
   - **Bỏ thẻ chọn Sóng âm trong *Cài đặt*:** Người dùng vẫn đổi trực tiếp 3 hiệu ứng (*Cực quang AI / Cột phổ / Vòng hạt*) ngay trên nút góc trên-phải của trình phát lớn (`btnSheetWaveMode`) nên không cần lặp lại trong Cài đặt.

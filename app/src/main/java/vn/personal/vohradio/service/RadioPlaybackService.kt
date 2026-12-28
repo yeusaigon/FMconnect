@@ -1563,7 +1563,7 @@ class RadioPlaybackService : MediaLibraryService() {
         mediaLibrarySession?.notifyChildrenChanged("setting_voice", 4, null)
         mediaLibrarySession?.notifyChildrenChanged("setting_display", 2, null)
         mediaLibrarySession?.notifyChildrenChanged("setting_signal", 4, null)
-        mediaLibrarySession?.notifyChildrenChanged("setting_timer", 4, null)
+        mediaLibrarySession?.notifyChildrenChanged("setting_timer", 5, null)
         mediaLibrarySession?.notifyChildrenChanged("setting_rest", 5, null)
     }
 
@@ -1903,7 +1903,8 @@ class RadioPlaybackService : MediaLibraryService() {
             browsableItem("opt_timer_0", if (cur == 0) "✓ Tắt hẹn giờ" else "Tắt hẹn giờ", "Phát liên tục", if (cur == 0) R.drawable.ic_aa_check else R.drawable.ic_aa_timer),
             browsableItem("opt_timer_15", if (cur == 15) "✓ 15 phút" else "15 phút", "Tự dừng sau 15 phút", if (cur == 15) R.drawable.ic_aa_check else R.drawable.ic_aa_timer),
             browsableItem("opt_timer_30", if (cur == 30) "✓ 30 phút" else "30 phút", "Tự dừng sau 30 phút", if (cur == 30) R.drawable.ic_aa_check else R.drawable.ic_aa_timer),
-            browsableItem("opt_timer_60", if (cur == 60) "✓ 60 phút" else "60 phút", "Tự dừng sau 60 phút", if (cur == 60) R.drawable.ic_aa_check else R.drawable.ic_aa_timer)
+            browsableItem("opt_timer_60", if (cur == 60) "✓ 60 phút" else "60 phút", "Tự dừng sau 60 phút", if (cur == 60) R.drawable.ic_aa_check else R.drawable.ic_aa_timer),
+            browsableItem("opt_timer_90", if (cur == 90) "✓ 90 phút" else "90 phút", "Tự dừng sau 90 phút", if (cur == 90) R.drawable.ic_aa_check else R.drawable.ic_aa_timer)
         )
     }
 
@@ -2248,6 +2249,7 @@ class RadioPlaybackService : MediaLibraryService() {
                 "opt_timer_15" -> { applySleepTimer(15); buildTimerSettingItems() }
                 "opt_timer_30" -> { applySleepTimer(30); buildTimerSettingItems() }
                 "opt_timer_60" -> { applySleepTimer(60); buildTimerSettingItems() }
+                "opt_timer_90" -> { applySleepTimer(90); buildTimerSettingItems() }
 
                 "setting_rest" -> buildRestSettingItems()
                 "opt_rest_0" -> { repository.setRestReminderMinutes(0); lastRestThresholdMin = -1; notifyAutoBrowseChanged(); buildRestSettingItems() }

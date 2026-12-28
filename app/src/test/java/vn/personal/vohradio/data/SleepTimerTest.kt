@@ -14,5 +14,6 @@ class SleepTimerTest {
         assertEquals("14:59", StationRepository.formatSleepTimerCountdown(14 * 60_000L + 58_200L))
         assertEquals("15:00", StationRepository.formatSleepTimerCountdown(15 * 60_000L))
         assertEquals("60:00", StationRepository.formatSleepTimerCountdown(60 * 60_000L))
+        assertEquals("90:00", StationRepository.formatSleepTimerCountdown(90 * 60_000L))
     }
 }

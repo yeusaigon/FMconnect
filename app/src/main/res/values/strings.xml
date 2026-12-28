@@ -99,7 +99,7 @@
     <string name="cd_switch_to_radio">Quay lại Radio</string>
     <string name="btn_studio_to_music">Nhạc máy</string>
     <string name="btn_studio_to_radio">Về Radio</string>
-    <string name="guide_s3_body">• Ra lệnh: &quot;Mở đài / Mở 91.0 / Mở nhạc trên FM Connect&quot;.\n• Chạm nút Nhạc máy / Về Radio ngay trên thanh Media Bar hoặc trong Studio Player để đổi nhanh 1 chạm; hoặc bấm Play/Pause trên vô-lăng 3 lần.\n• Trong Player Nhạc, bấm nút Về Radio hoặc Hẹn giờ cân xứng ngay dưới thanh phát.</string>
+    <string name="guide_s3_body">• Ra lệnh: &quot;Mở đài / Mở 91.0 / Mở nhạc trên FM Connect&quot;.\n• Chạm nút Nhạc máy / Về Radio ngay trên thanh Media Bar hoặc trong Player lớn / Studio Player để đổi nhanh 1 chạm giữa Radio và Nhạc máy; hoặc bấm Play/Pause trên vô-lăng 3 lần.\n• Nút Hẹn giờ ở thanh trên cùng của Player lớn cho phép chọn nhanh 30 / 60 / 90 phút hoặc Tắt.</string>
     <string name="guide_s4_title">4. Quản lý Nguồn Podcast &amp; Nhạc máy</string>
     <string name="guide_s4_body">• Chạm &quot;Nguồn ›&quot; ở mục Podcast để dán link RSS, Apple Podcasts hoặc gõ tên kênh tự tìm; chọn số lượng hiện ngoài trang chủ (Ẩn / 2 / 4 / 6 / Tất cả) để khỏi rối.\n• Tab Music tự quét nhạc ≥ 3 phút, tự trộn &amp; nhớ đúng giây nghe dở (Smart Resume).</string>
     <string name="guide_s5_title">5. Lái xe an toàn &amp; Cảnh báo thông minh</string>
@@ -123,6 +123,13 @@
     <string name="podcast_page_title">Podcast</string>
     <string name="podcast_add_source">+ Nguồn</string>
     <string name="podcast_resume_badge">NGHE TIẾP TẬP DỞ</string>
+    <string name="timer_dialog_title">Hẹn giờ tắt</string>
+    <string name="timer_dialog_sub_off">Chọn thời gian tự động dừng phát</string>
+    <string name="timer_dialog_sub_active">Đang đếm ngược: %1$s</string>
+    <string name="timer_opt_minutes">%1$d phút</string>
+    <string name="timer_opt_off">Tắt hẹn giờ</string>
+    <string name="timer_toast_started">Hẹn tắt sau %1$d phút</string>
+    <string name="timer_toast_stopped">Đã tắt hẹn giờ</string>
     <string name="podcast_channels_heading">Kênh đang theo dõi</string>
     <string name="podcast_episodes_heading">Tập mới · %1$s</string>
     <string name="car_layout_title">Bố cục đầu Android ô tô</string>

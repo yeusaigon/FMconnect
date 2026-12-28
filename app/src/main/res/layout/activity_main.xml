@@ -2880,6 +2880,7 @@
                                 android:layout_weight="1"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
+                                android:paddingHorizontal="0dp"
                                 android:text="Tắt"
                                 android:textSize="11.5sp"
                                 app:cornerRadius="8dp" />
@@ -2893,6 +2894,7 @@
                                 android:layout_weight="1"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
+                                android:paddingHorizontal="0dp"
                                 android:text="15p"
                                 android:textSize="11.5sp"
                                 app:cornerRadius="8dp" />
@@ -2906,6 +2908,7 @@
                                 android:layout_weight="1"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
+                                android:paddingHorizontal="0dp"
                                 android:text="30p"
                                 android:textSize="11.5sp"
                                 app:cornerRadius="8dp" />
@@ -2919,7 +2922,22 @@
                                 android:layout_weight="1"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
+                                android:paddingHorizontal="0dp"
                                 android:text="60p"
+                                android:textSize="11.5sp"
+                                app:cornerRadius="8dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnTimer90"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_marginStart="2dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="0dp"
+                                android:text="90p"
                                 android:textSize="11.5sp"
                                 app:cornerRadius="8dp" />
                         </LinearLayout>
@@ -3775,6 +3793,38 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSheetSleepTimer"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="6dp"
+                    android:ellipsize="end"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:maxLines="1"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:text="@string/sheet_timer"
+                    android:textColor="@color/fm_tonal_text"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/fm_tonal_bg"
+                    app:cornerRadius="999dp"
+                    app:icon="@drawable/ic_setting_timer"
+                    app:iconGravity="textStart"
+                    app:iconPadding="5dp"
+                    app:iconSize="15dp"
+                    app:iconTint="@color/fm_tonal_text"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/btnSheetCaptions"
+                    app:layout_constraintHorizontal_bias="1.0"
+                    app:layout_constraintStart_toEndOf="@id/btnCloseSheet"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:layout_goneMarginEnd="6dp"
+                    app:strokeColor="@color/fm_card_stroke"
+                    app:strokeWidth="1dp" />
+
                 <ImageButton
                     android:id="@+id/btnSheetCaptions"
                     android:layout_width="44dp"
@@ -4103,8 +4153,9 @@
                     </LinearLayout>
 
                     <!-- Single Clean Action Pill Row:
-                         Music: [Về Radio · <freq>] [Hẹn giờ]
-                         Radio: [91.0] [Hẹn giờ] [Làm mới] -->
+                         Music: [Radio <freq>]
+                         Radio: [91.0] [Nhạc máy] [Làm mới]
+                         Podcast: [-15s] [1.0x] [+30s] -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -4214,39 +4265,40 @@
                             android:paddingHorizontal="6dp"
                             android:text="91.0"
                             android:textColor="@color/fm_tonal_text"
-                            android:textSize="12.5sp"
+                            android:textSize="12sp"
                             app:backgroundTint="@color/fm_tonal_bg"
                             app:cornerRadius="999dp"
                             app:icon="@drawable/ic_tab_traffic"
                             app:iconGravity="textStart"
-                            app:iconPadding="5dp"
-                            app:iconSize="16dp"
+                            app:iconPadding="4dp"
+                            app:iconSize="15dp"
                             app:iconTint="@color/fm_tonal_text" />
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnSheetSleepTimer"
+                            android:id="@+id/btnSheetToMusic"
                             style="@style/Widget.Material3.Button.TonalButton"
                             android:layout_width="0dp"
                             android:layout_height="44dp"
-                            android:layout_marginStart="9dp"
+                            android:layout_marginStart="8dp"
                             android:layout_weight="1"
                             android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:maxLines="1"
-                            android:paddingHorizontal="10dp"
-                            android:text="@string/sheet_timer"
-                            android:textColor="@color/fm_tonal_text"
-                            android:textSize="12.5sp"
+                            android:paddingHorizontal="6dp"
+                            android:text="@string/btn_studio_to_music"
+                            android:textColor="@color/fm_accent_soft_text"
+                            android:textSize="12sp"
                             android:textStyle="bold"
-                            app:backgroundTint="@color/fm_tonal_bg"
+                            android:visibility="gone"
+                            app:backgroundTint="@color/fm_accent_soft_bg"
                             app:cornerRadius="999dp"
-                            app:icon="@drawable/ic_setting_timer"
+                            app:icon="@drawable/ic_tab_music"
                             app:iconGravity="textStart"
-                            app:iconPadding="6dp"
-                            app:iconSize="16dp"
-                            app:iconTint="@color/fm_tonal_text"
-                            app:strokeColor="@color/fm_card_stroke"
+                            app:iconPadding="5dp"
+                            app:iconSize="15dp"
+                            app:iconTint="@color/fm_accent_soft_text"
+                            app:strokeColor="@color/fm_accent_cyan"
                             app:strokeWidth="1dp" />
 
                         <com.google.android.material.button.MaterialButton
@@ -4254,7 +4306,7 @@
                             style="@style/Widget.Material3.Button.TonalButton"
                             android:layout_width="0dp"
                             android:layout_height="44dp"
-                            android:layout_marginStart="9dp"
+                            android:layout_marginStart="8dp"
                             android:layout_weight="1"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
@@ -4262,13 +4314,13 @@
                             android:paddingHorizontal="6dp"
                             android:text="@string/sheet_refresh"
                             android:textColor="@color/fm_tonal_text"
-                            android:textSize="12.5sp"
+                            android:textSize="12sp"
                             app:backgroundTint="@color/fm_tonal_bg"
                             app:cornerRadius="999dp"
                             app:icon="@drawable/ic_action_refresh"
                             app:iconGravity="textStart"
-                            app:iconPadding="5dp"
-                            app:iconSize="16dp"
+                            app:iconPadding="4dp"
+                            app:iconSize="15dp"
                             app:iconTint="@color/fm_tonal_text" />
                     </LinearLayout>
 
