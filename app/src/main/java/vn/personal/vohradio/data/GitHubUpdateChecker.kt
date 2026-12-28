@@ -166,6 +166,45 @@ object GitHubUpdateChecker {
         return if (path.startsWith("http", ignoreCase = true)) path else "https://github.com$path"
     }
 
+    internal fun formatConciseReleaseNotes(rawBody: String, maxBullets: Int = 3, maxChars: Int = 220): String {
+        if (rawBody.isBlank()) return ""
+        val cleanLines = rawBody.lines().mapNotNull { line ->
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() ||
+                trimmed.startsWith("#") ||
+                trimmed.startsWith("---") ||
+                trimmed.startsWith("***") ||
+                trimmed.contains("SHA-256", ignoreCase = true) ||
+                trimmed.contains("SHA256", ignoreCase = true) ||
+                trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true)
+            ) {
+                return@mapNotNull null
+            }
+            var plain = trimmed
+                .replace("**", "")
+                .replace("__", "")
+                .replace("`", "")
+                .replace(Regex("""\s*\([^)]*(?:\.kt|\.xml|_|btn[A-Z]\w*|tv[A-Z]\w*|sheet[A-Z]\w*|MainActivity)[^)]*\)"""), "")
+                .replace(Regex("""\s{2,}"""), " ")
+                .trim()
+            if (plain.startsWith("- ") || plain.startsWith("* ") || plain.startsWith("+ ")) {
+                plain = "• " + plain.substring(2).trim()
+            } else if (plain.startsWith("• ")) {
+                plain = "• " + plain.substring(2).trim()
+            }
+            plain = plain.replace("::", ":").trim()
+            plain.takeIf { it.length > 2 }
+        }.take(maxBullets)
+
+        if (cleanLines.isEmpty()) return ""
+        val joined = cleanLines.joinToString("\n")
+        if (joined.length <= maxChars) return joined
+        val cut = joined.take(maxChars)
+        val lastSpace = cut.lastIndexOf(' ')
+        return (if (lastSpace > maxChars / 2) cut.substring(0, lastSpace) else cut).trimEnd('.', ',', ':', ';', ' ') + "…"
+    }
+
     internal fun parseReleaseJson(jsonText: String): GitHubReleaseInfo? {
         val obj = JSONObject(jsonText)
         if (obj.optBoolean("draft", false) || obj.optBoolean("prerelease", false)) return null
@@ -173,7 +212,7 @@ object GitHubUpdateChecker {
         if (tag.isEmpty()) return null
         val title = obj.optString("name").trim().ifEmpty { tag }
         val rawBody = obj.optString("body").trim()
-        val notes = if (rawBody.length > 420) rawBody.take(420).trimEnd() + "…" else rawBody
+        val notes = formatConciseReleaseNotes(rawBody)
         val htmlUrl = obj.optString("html_url").trim().ifEmpty { RELEASES_URL }
 
         var apkUrl: String? = null

@@ -1,5 +1,10 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v42.3` (`Build 46` · 2026-12-28)
+- **Gọn hóa hộp thoại cập nhật bản mới chuẩn họ `Connect` (`GitHubUpdateChecker.kt`, `MainActivity.kt`):**
+  - Tự lọc bỏ tiêu đề Markdown, ký tự in đậm/code, tên biến kỹ thuật và `SHA-256`, chỉ hiển thị 2–3 ý ngắn gọn dễ đọc.
+  - Chỉ giữ đúng 2 nút **`Cập nhật`** và **`Để sau`** (loại bỏ nút thứ 3 *Bỏ qua bản này*).
+
 ## `v42.2` (`Build 45` · 2026-12-28)
 - **Cân đối chuyển đổi Nhạc ↔ Đài & Hẹn giờ chọn nhanh `30 / 60 / 90 phút` trên Player lớn (`activity_main.xml`, `MainActivity.kt`, `RadioPlaybackService.kt`):**
   - **Bổ sung nút `Nhạc máy` (`btnSheetToMusic`) ngay trên Player nghe Đài:** Giúp chuyển 1 chạm từ màn phát Radio sang Nhạc Offline (`[91.0] [Nhạc máy] [Làm mới]`), đối xứng hoàn toàn với nút quay lại Đài (`[Radio <tần số>]`) bên Player Nhạc.

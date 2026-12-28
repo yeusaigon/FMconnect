@@ -3704,7 +3704,7 @@ class MainActivity : AppCompatActivity() {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             val cached = latestFoundRelease
             if (cached != null) {
-                showUpdateAvailableDialog(cached, resolveInstalledVersion().first, manual = true)
+                showUpdateAvailableDialog(cached, resolveInstalledVersion().first)
             } else {
                 checkAppUpdates(manual = true)
             }
@@ -3715,7 +3715,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var latestFoundRelease: GitHubReleaseInfo? = null
-    private var latestFoundReleaseSkipped: Boolean = false
     private var isCheckingUpdateNow: Boolean = false
     private var lastAutoPromptedTag: String? = null
     private var lastAutoScrolledIntlId: String? = null
@@ -3741,9 +3740,9 @@ class MainActivity : AppCompatActivity() {
         val cached = latestFoundRelease
         if (cached != null) {
             styleAuthorUpdateButton()
-            if (!latestFoundReleaseSkipped && lastAutoPromptedTag != cached.tagName) {
+            if (lastAutoPromptedTag != cached.tagName) {
                 lastAutoPromptedTag = cached.tagName
-                showUpdateAvailableDialog(cached, resolveInstalledVersion().first, manual = false)
+                showUpdateAvailableDialog(cached, resolveInstalledVersion().first)
             }
         }
         checkAppUpdates(
@@ -3799,22 +3798,19 @@ class MainActivity : AppCompatActivity() {
                 when (result) {
                     is GitHubUpdateChecker.CheckResult.UpdateAvailable -> {
                         latestFoundRelease = result.release
-                        latestFoundReleaseSkipped = result.userPreviouslySkipped
                         latestUpdateAvailableNow = true
                         styleAuthorUpdateButton()
                         evaluateLiveScenariosNow()
                         val shouldAutoShowDialog = manual ||
-                            (!result.userPreviouslySkipped &&
-                                (fromSettingsOpen || activeTabId == R.id.nav_settings) &&
+                            ((fromSettingsOpen || activeTabId == R.id.nav_settings) &&
                                 lastAutoPromptedTag != result.release.tagName)
                         if (shouldAutoShowDialog) {
                             lastAutoPromptedTag = result.release.tagName
-                            showUpdateAvailableDialog(result.release, verName, manual)
+                            showUpdateAvailableDialog(result.release, verName)
                         }
                     }
                     GitHubUpdateChecker.CheckResult.UpToDate -> {
                         latestFoundRelease = null
-                        latestFoundReleaseSkipped = false
                         latestUpdateAvailableNow = false
                         styleAuthorUpdateButton()
                         if (manual) {
@@ -3834,28 +3830,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showUpdateAvailableDialog(release: GitHubReleaseInfo, currentVer: String, manual: Boolean) {
-        val msg = buildString {
-            append("Phiên bản hiện tại: v$currentVer\n")
-            append("Phiên bản mới: ${release.tagName}")
-            if (release.notes.isNotBlank()) {
-                append("\n\n${release.notes}")
-            }
+    private fun showUpdateAvailableDialog(release: GitHubReleaseInfo, currentVer: String) {
+        val en = isEnglishUi()
+        val summary = release.notes.ifBlank {
+            if (en) "A new release is ready to install." else "Đã có phiên bản mới sẵn sàng cài đặt."
         }
-        val builder = MaterialAlertDialogBuilder(this)
-            .setTitle("Có bản cập nhật mới (${release.tagName})")
+        val msg = if (en) {
+            "Current: v$currentVer  →  New: ${release.tagName}\n\n$summary"
+        } else {
+            "Hiện tại: v$currentVer  →  Mới: ${release.tagName}\n\n$summary"
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (en) "Update available (${release.tagName})" else "Có bản cập nhật mới (${release.tagName})")
             .setMessage(msg)
-            .setPositiveButton("Tải cập nhật") { _, _ ->
+            .setPositiveButton(getString(R.string.btn_update_now)) { _, _ ->
                 openExternalUrl(release.apkDownloadUrl ?: release.htmlUrl)
             }
-            .setNegativeButton("Để sau", null)
-        if (!manual) {
-            builder.setNeutralButton("Bỏ qua bản này") { _, _ ->
-                latestFoundReleaseSkipped = true
-                GitHubUpdateChecker.markTagSkipped(this, release.tagName)
-            }
-        }
-        builder.show()
+            .setNegativeButton(if (en) "Later" else "Để sau", null)
+            .show()
     }
 
     private fun selectUiTheme(theme: String) {

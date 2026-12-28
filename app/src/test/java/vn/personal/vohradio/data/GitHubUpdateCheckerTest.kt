@@ -52,6 +52,8 @@ class GitHubUpdateCheckerTest {
         assertFalse(GitHubUpdateChecker.isNewerVersion("v42.1", "42.1", 44L))
         assertTrue(GitHubUpdateChecker.isNewerVersion("v42.2", "42.1", 44L))
         assertFalse(GitHubUpdateChecker.isNewerVersion("v42.2", "42.2", 45L))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("v42.3", "42.2", 45L))
+        assertFalse(GitHubUpdateChecker.isNewerVersion("v42.3", "42.3", 46L))
         assertFalse(GitHubUpdateChecker.isNewerVersion("v1.27.1", "30.0", 30L))
     }
 
@@ -89,5 +91,26 @@ class GitHubUpdateCheckerTest {
         assertTrue(GitHubUpdateChecker.shouldThrottleAutoCheck(t0, t0 + 30_000L, GitHubUpdateChecker.SETTINGS_OPEN_CHECK_INTERVAL_MS))
         assertFalse(GitHubUpdateChecker.shouldThrottleAutoCheck(t0, t0 + 60_000L, GitHubUpdateChecker.SETTINGS_OPEN_CHECK_INTERVAL_MS))
         assertTrue(GitHubUpdateChecker.shouldThrottleAutoCheck(t0, t0 + 60_000L, GitHubUpdateChecker.AUTO_CHECK_INTERVAL_MS))
+    }
+
+    @Test
+    fun formatConciseReleaseNotes_stripsMarkdownHashesAndTechnicalIds() {
+        val raw = """
+            ## FM Connect v42.2 (Build 45)
+
+            - **Chuyển đổi 2 chiều Đài ↔ Nhạc máy:** Bổ sung nút **`Nhạc máy`** (`btnSheetToMusic`) trên Player nghe Đài.
+            - **Đưa `Hẹn giờ` lên thanh trên cùng (`sheetHeader`):** Cho phép chọn `30 / 60 / 90 phút`.
+
+            **SHA-256 (`FM-Connect_release.apk`):** `b0184b9be`
+        """.trimIndent()
+        val formatted = GitHubUpdateChecker.formatConciseReleaseNotes(raw)
+        assertFalse(formatted.contains("##"))
+        assertFalse(formatted.contains("**"))
+        assertFalse(formatted.contains("`"))
+        assertFalse(formatted.contains("btnSheetToMusic"))
+        assertFalse(formatted.contains("sheetHeader"))
+        assertFalse(formatted.contains("SHA-256"))
+        assertTrue(formatted.contains("• Chuyển đổi 2 chiều Đài ↔ Nhạc máy"))
+        assertTrue(formatted.contains("• Đưa Hẹn giờ lên thanh trên cùng"))
     }
 }
