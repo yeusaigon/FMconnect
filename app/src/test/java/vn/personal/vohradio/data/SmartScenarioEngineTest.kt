@@ -96,7 +96,7 @@ class SmartScenarioEngineTest {
             restLimitMinutes = 120,
             hourOfDay = 2,
             isDarkAmbient = true,
-            isNightDimEnabled = false,
+            isDarkThemeEnabled = false,
             isPlayingRadio = true,
             currentStationId = "fm999mhz"
         )
@@ -149,7 +149,7 @@ class SmartScenarioEngineTest {
             isAutoWifiLink = true,
             isOnline = true,
             isDarkAmbient = true,
-            isNightDimEnabled = false,
+            isDarkThemeEnabled = false,
             isPlayingPodcast = true,
             podcastCachedCount = 0
         )
@@ -203,7 +203,7 @@ class SmartScenarioEngineTest {
             deviceMode = DeviceRunMode.DIRECT_HEAD_UNIT,
             isCarLandscape = true,
             isDarkAmbient = true,
-            isNightDimEnabled = false,
+            isDarkThemeEnabled = false,
             sensorVehicleMoving = false,
             appUptimeSeconds = 25L
         )
@@ -242,9 +242,9 @@ class SmartScenarioEngineTest {
             isOnline = false, offlineSeconds = 7, isPlayingPodcast = true, podcastWifiAutoCacheEnabled = false
         )) { true }?.id)
 
-        // S021: Night cabin anti-glare tip on head-unit
+        // S021: Night cabin dark theme tip on head-unit when UI is light
         assertEquals("S021", SmartScenarioEngine.evaluateLiveContext(LiveScenarioContext(
-            deviceMode = DeviceRunMode.DIRECT_HEAD_UNIT, isDarkAmbient = true, isNightDimEnabled = false, appUptimeSeconds = 25L
+            deviceMode = DeviceRunMode.DIRECT_HEAD_UNIT, isDarkAmbient = true, isDarkThemeEnabled = false, appUptimeSeconds = 25L
         )) { true }?.id)
 
         // S023: Late-night driving at 2 AM on moving head-unit
@@ -349,7 +349,7 @@ class SmartScenarioEngineTest {
                                     hasRealBattery = true,
                                     isCharging = false,
                                     isDarkAmbient = true,
-                                    isNightDimEnabled = false,
+                                    isDarkThemeEnabled = false,
                                     hourOfDay = 2,
                                     bluetoothEnabled = true,
                                     hasBluetoothDevice = false,

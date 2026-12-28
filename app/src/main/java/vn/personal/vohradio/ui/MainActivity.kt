@@ -431,8 +431,7 @@ class MainActivity : AppCompatActivity() {
                     applySavedAppLanguage(repository.getAppLanguage())
                     applyWallpaperTheme()
                     applyVisualizerStyle(repository.getVisualizerStyle())
-                    applyNightDimmerUi()
-        LiveCaptionManager.addListener(liveCaptionListener)
+                    LiveCaptionManager.addListener(liveCaptionListener)
                     renderPodcastChannelGrid()
                     renderPodcastCatalogManager()
                     rebuildStartupStationOptions()
@@ -563,8 +562,6 @@ class MainActivity : AppCompatActivity() {
         ambientLightMonitor = AmbientLightMonitor(this) { isDark ->
             sensorDarkNow = isDark
             runOnUiThread {
-                applyNightDimmerUi()
-        LiveCaptionManager.addListener(liveCaptionListener)
                 if (isDark) evaluateLiveScenariosNow()
             }
         }
@@ -576,7 +573,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        applyNightDimmerUi()
         LiveCaptionManager.addListener(liveCaptionListener)
 
         binding.bottomNav.selectedItemId = activeTabId
@@ -3328,10 +3324,6 @@ class MainActivity : AppCompatActivity() {
             sendServiceCommand(RadioPlaybackService.CMD_RELOAD_CONFIG)
         }
 
-        binding.btnVisWave.setOnClickListener { setVisualizerFromSettings("wave") }
-        binding.btnVisBars.setOnClickListener { setVisualizerFromSettings("bars") }
-        binding.btnVisPulse.setOnClickListener { setVisualizerFromSettings("pulse") }
-
         binding.languageSettingsCard.btnLangSystem.setOnClickListener { selectAppLanguage("system") }
         binding.languageSettingsCard.btnLangVi.setOnClickListener { selectAppLanguage("vi") }
         binding.languageSettingsCard.btnLangEn.setOnClickListener { selectAppLanguage("en") }
@@ -3527,10 +3519,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnEqBass.setOnClickListener { setAudioEqPreset(AudioEnhancerManager.PRESET_BASS) }
         binding.btnEqNight.setOnClickListener { setAudioEqPreset(AudioEnhancerManager.PRESET_NIGHT) }
 
-        // ---- v18: Night Anti-Glare Dimmer ----
-        binding.btnDimOff.setOnClickListener { setNightDimMode("off") }
-        binding.btnDimOn.setOnClickListener { setNightDimMode("on") }
-        binding.btnDimAuto.setOnClickListener { setNightDimMode("auto") }
+        // ---- Car Head-Unit Layout Toggle (New Big Icons vs Classic) ----
         binding.carLayoutSetting.btnCarLayoutNew.setOnClickListener {
             repository.setCarClassicLayoutEnabled(false)
             syncSettingsControls()
@@ -3866,12 +3855,6 @@ class MainActivity : AppCompatActivity() {
         builder.show()
     }
 
-    private fun setVisualizerFromSettings(style: String) {
-        repository.setVisualizerStyle(style)
-        applyVisualizerStyle(style)
-        syncSettingsControls()
-    }
-
     private fun selectUiTheme(theme: String) {
         repository.setUiTheme(theme)
         syncSettingsControls()
@@ -3971,22 +3954,6 @@ class MainActivity : AppCompatActivity() {
         binding.btnSheetPodcastSpeed.text = formatSpeedLabel(speed)
         sendServiceCommand(RadioPlaybackService.CMD_SET_PODCAST_PRO)
         syncSettingsControls()
-    }
-
-    private fun setNightDimMode(mode: String) {
-        repository.setNightDimMode(mode)
-        applyNightDimmerUi()
-        LiveCaptionManager.addListener(liveCaptionListener)
-        syncSettingsControls()
-    }
-
-    private fun applyNightDimmerUi() {
-        val shouldDim = when (repository.getNightDimMode()) {
-            "on" -> true
-            "auto" -> if (ambientLightMonitor?.hasSensor() == true) sensorDarkNow else StationRepository.isNightClockNow()
-            else -> false
-        }
-        binding.nightAmberOverlay.visibility = if (shouldDim) View.VISIBLE else View.GONE
     }
 
     private fun styleStudioBadgeDefault(badge: TextView) {
@@ -4249,11 +4216,6 @@ class MainActivity : AppCompatActivity() {
             binding.rowCustomWpPreview.visibility = View.GONE
         }
 
-        val vis = repository.getVisualizerStyle()
-        styleSegPillButton(binding.btnVisWave, vis == "wave")
-        styleSegPillButton(binding.btnVisBars, vis == "bars")
-        styleSegPillButton(binding.btnVisPulse, vis == "pulse")
-
         val dockSide = repository.getCarDockSide()
         styleSegPillButton(binding.btnDockAuto, dockSide == "auto")
         styleSegPillButton(binding.btnDockLeft, dockSide == "left")
@@ -4351,11 +4313,6 @@ class MainActivity : AppCompatActivity() {
         styleSegPillButton(binding.btnEqBass, eq == AudioEnhancerManager.PRESET_BASS)
         styleSegPillButton(binding.btnEqNight, eq == AudioEnhancerManager.PRESET_NIGHT)
 
-        binding.btnDimOff.isChecked = false
-        val dimMode = repository.getNightDimMode()
-        styleSegPillButton(binding.btnDimOff, dimMode == "off")
-        styleSegPillButton(binding.btnDimOn, dimMode == "on")
-        styleSegPillButton(binding.btnDimAuto, dimMode == "auto")
         val carClassic = repository.isCarClassicLayoutEnabled()
         styleSegPillButton(binding.carLayoutSetting.btnCarLayoutNew, !carClassic)
         styleSegPillButton(binding.carLayoutSetting.btnCarLayoutClassic, carClassic)
@@ -4492,7 +4449,6 @@ class MainActivity : AppCompatActivity() {
                 uiNetCallbackRegistered = true
             } catch (_: Throwable) { }
         }
-        applyNightDimmerUi()
         LiveCaptionManager.addListener(liveCaptionListener)
         val dueMsg = VehicleReminderNotifier.checkAndNotifyDue(this, isEnglishUi())
         if (!dueMsg.isNullOrBlank()) {
@@ -5755,7 +5711,7 @@ class MainActivity : AppCompatActivity() {
             continuousDriveMinutes = RadioPlaybackService.liveContinuousDriveMinutes,
             restLimitMinutes = repository.getRestReminderMinutes(),
             isDarkAmbient = sensorDarkNow || StationRepository.isNightClockNow(cal),
-            isNightDimEnabled = repository.getNightDimMode() != "off",
+            isDarkThemeEnabled = isNightActive(),
             hourOfDay = cal.get(java.util.Calendar.HOUR_OF_DAY),
             isTetWindow = info.isTetWindow,
             isNewYearsEve = info.isLunarEve,

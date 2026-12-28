@@ -222,7 +222,6 @@ class StationRepository(private val context: Context) {
             .putFloat(KEY_PODCAST_SPEED, 1.0f)
             .putBoolean(KEY_PODCAST_SKIP_SILENCE, false)
             .putBoolean(KEY_PODCAST_WIFI_CACHE, false)
-            .putString(KEY_NIGHT_DIM_MODE, "off")
             .putBoolean(KEY_BT_AUTO_TRIGGER, false)
             .putInt(KEY_REST_REMINDER_MIN, 120)
             .putBoolean(KEY_AUTO_FALLBACK, true)
@@ -424,10 +423,6 @@ class StationRepository(private val context: Context) {
     fun isSleepFadeOutEnabled(): Boolean = prefs.getBoolean(KEY_SLEEP_FADE_OUT, true)
     fun setSleepFadeOutEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_SLEEP_FADE_OUT, enabled).apply()
 
-    /** "off" | "on" | "auto" (auto uses ambient light sensor < 18 lux OR 20:00–05:30 clock) */
-    fun getNightDimMode(): String = prefs.getString(KEY_NIGHT_DIM_MODE, "off") ?: "off"
-    fun setNightDimMode(mode: String) = prefs.edit().putString(KEY_NIGHT_DIM_MODE, mode).apply()
-
     fun isBtAutoTriggerEnabled(): Boolean = prefs.getBoolean(KEY_BT_AUTO_TRIGGER, false)
     fun setBtAutoTriggerEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_BT_AUTO_TRIGGER, enabled).apply()
 
@@ -555,7 +550,6 @@ class StationRepository(private val context: Context) {
         private const val KEY_PODCAST_SPEED = "podcast_speed"
         private const val KEY_PODCAST_SKIP_SILENCE = "podcast_skip_silence"
         private const val KEY_PODCAST_WIFI_CACHE = "podcast_wifi_cache"
-        private const val KEY_NIGHT_DIM_MODE = "night_dim_mode"
         private const val KEY_BT_AUTO_TRIGGER = "bt_auto_trigger"
         private const val KEY_BT_CAR_ADDR = "bt_car_address"
         private const val KEY_BT_CAR_NAME = "bt_car_name"

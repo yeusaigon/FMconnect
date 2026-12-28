@@ -94,7 +94,7 @@ data class LiveScenarioContext(
     val continuousDriveMinutes: Int = 0,
     val restLimitMinutes: Int = 120,
     val isDarkAmbient: Boolean = false,
-    val isNightDimEnabled: Boolean = false,
+    val isDarkThemeEnabled: Boolean = true,
     val hourOfDay: Int = 12,
     val isTetWindow: Boolean = false,
     val isNewYearsEve: Boolean = false,
@@ -255,14 +255,14 @@ object SmartScenarioEngine {
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_PHONE_AND_HEAD_UNIT),
 
         // 3. NIGHT & EYE CARE (S021 - S030)
-        SmartScenario("S021", ScenarioCategory.NIGHT_EYECARE, "Đang đi xe trời tối — gợi ý Chống chói", "Night Cabin Anti-Glare Tip",
-            "Trời tối nhưng Chống chói đang tắt — bật Tự động để dịu ánh sáng hắt kính lái.",
-            "Night cabin detected — enable Auto Night Dimmer to reduce windshield glare.",
-            ScenarioAction.OPEN_THEME_SETTINGS, "Bật dịu mắt", "Enable Dim", 80, 12 * HOUR,
+        SmartScenario("S021", ScenarioCategory.NIGHT_EYECARE, "Đang đi xe trời tối — gợi ý Giao diện Tối", "Night Cabin Dark Theme Tip",
+            "Trời tối nhưng giao diện đang sáng — bật Giao diện Tối để dịu mắt khi lái.",
+            "Night cabin detected — switch to Dark Mode to reduce screen glare.",
+            ScenarioAction.OPEN_THEME_SETTINGS, "Bật Nền Tối", "Dark Mode", 80, 12 * HOUR,
             ScenarioTriggerKind.LIVE_CONTEXT, SmartScenario.MODE_PHONE_AND_HEAD_UNIT, allowWhileMoving = true),
-        SmartScenario("S022", ScenarioCategory.NIGHT_EYECARE, "Cảm biến ánh sáng tự bật lọc ấm qua hầm", "Tunnel Low-Light Auto Filter",
-            "Ánh sáng < 18 lux — lớp lọc hổ phách dịu mắt tự động bật khi đi qua hầm tối.",
-            "Ambient light < 18 lux — warm anti-glare overlay engaged automatically.",
+        SmartScenario("S022", ScenarioCategory.NIGHT_EYECARE, "Giảm độ lóa qua hầm nhờ nền tối OLED", "Tunnel Low-Light Contrast Protection",
+            "Ánh sáng < 18 lux — giữ bảng màu dịu mắt giúp không chói khi qua hầm tối.",
+            "Ambient light < 18 lux — dark high-contrast palette keeps cabin glare minimal.",
             ScenarioAction.NONE, null, null, 50, HOUR,
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_PHONE_AND_HEAD_UNIT),
         SmartScenario("S023", ScenarioCategory.NIGHT_EYECARE, "Lái xe khuya (00h–04h) cần tỉnh táo", "Late-Night Driving Alert (00:00–04:00)",
@@ -275,14 +275,14 @@ object SmartScenarioEngine {
             "Pure OLED dark palette reduces cabin glare on unlit rural highways.",
             ScenarioAction.NONE, null, null, 35, 12 * HOUR,
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_ALL),
-        SmartScenario("S025", ScenarioCategory.NIGHT_EYECARE, "Tự nhả lớp chống chói khi ra nắng", "Daylight Brightness Restored",
-            "Ánh sáng > 120 lux ổn định — tự tắt lớp phủ tối để chữ rõ nét dưới nắng.",
-            "Bright daylight (> 120 lux) confirmed — anti-glare dimmer disengaged cleanly.",
+        SmartScenario("S025", ScenarioCategory.NIGHT_EYECARE, "Hiển thị rõ nét dưới nắng ban ngày", "Daylight High-Legibility Mode",
+            "Ánh sáng > 120 lux ổn định — giao diện Tự động ưu tiên tương phản rõ dưới nắng.",
+            "Bright daylight (> 120 lux) confirmed — System theme preserves crisp sunlight legibility.",
             ScenarioAction.NONE, null, null, 30, 12 * HOUR,
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_PHONE_AND_HEAD_UNIT),
-        SmartScenario("S026", ScenarioCategory.NIGHT_EYECARE, "Khôi phục độ sáng chuẩn lúc bình minh", "Dawn Brightness Recovery",
-            "Sau 05:30 sáng, hệ thống tự nhả chế độ tối theo giờ để màn hình rõ ràng.",
-            "After 05:30 AM, clock-based night dimmer disengages automatically.",
+        SmartScenario("S026", ScenarioCategory.NIGHT_EYECARE, "Chuyển giao diện bình minh lúc 05:30", "Dawn Theme Clarity Sync",
+            "Sau 05:30 sáng, chế độ Theo hệ thống tự chuyển mượt sang tông sáng dễ đọc.",
+            "After 05:30 AM, System theme transitions smoothly for daytime visibility.",
             ScenarioAction.NONE, null, null, 20, 12 * HOUR,
             ScenarioTriggerKind.SILENT_PROTECTION, SmartScenario.MODE_PHONE_AND_HEAD_UNIT),
         SmartScenario("S027", ScenarioCategory.NIGHT_EYECARE, "Tương phản cao cho màn hình đầu xe ban đêm", "High-Contrast Car Cockpit Night Tokens",
@@ -833,7 +833,7 @@ object SmartScenarioEngine {
 
             // Direct Head-Unit-only checks (never on rotated phones, foldables, tablets, or Auto Wi-Fi!)
             if (ctx.deviceMode == DeviceRunMode.DIRECT_HEAD_UNIT) {
-                if (ctx.isDarkAmbient && !ctx.isNightDimEnabled) {
+                if (ctx.isDarkAmbient && !ctx.isDarkThemeEnabled) {
                     triggeredIds.add("S021")
                 }
                 if (ctx.voicePromptsEnabled && ctx.voiceVolumePercent in 1..15) {

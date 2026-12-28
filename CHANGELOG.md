@@ -1,5 +1,10 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v42.1` (`Build 44` · 2026-12-28)
+- **Tinh gọn khu vực *Cài đặt → Giao diện* (`activity_main.xml`, `MainActivity.kt`, `SettingsSearchEngine.kt`, `StationRepository.kt`, `SmartScenarioEngine.kt`):**
+  - **Bỏ thẻ chọn Sóng âm trong *Cài đặt*:** Người dùng vẫn đổi trực tiếp 3 hiệu ứng (*Cực quang AI / Cột phổ / Vòng hạt*) ngay trên nút góc trên-phải của trình phát lớn (`btnSheetWaveMode`) nên không cần lặp lại trong Cài đặt.
+  - **Gỡ bỏ tính năng *Chống chói kính lái ban đêm*:** Loại bỏ thẻ cài đặt, lớp phủ `nightAmberOverlay`, từ khóa tìm kiếm và cấu hình liên quan để giao diện nhẹ nhàng, tinh gọn hơn.
+
 ## `v42.0` (`Build 43` · 2026-12-27)
 - **Tách riêng tab `Podcast` — Bố cục 4 Tab (`Radio · Podcast · Music · Cài đặt`) trên Điện thoại, Galaxy Tab S5e, Màn hình Gập & Đầu Android Ô tô:**
   - **Trang `Radio` sạch & gọn hơn:** Chỉ giữ trọn vẹn **6 đài Việt Nam (`1B`) + 6 đài Quốc tế (`1A`)** (`3×2` vừa 1 màn hình trên Điện thoại/Tablet, `6×1` icon lớn trên Đầu xe rộng).

@@ -112,18 +112,6 @@ object SettingsSearchEngine {
             "hinh nen background wallpaper anh rieng mau sac oled crimson ruby titanium"
         ),
         SettingsSearchItem(
-            "night_dim", SUB_THEME, "btnDimAuto",
-            "Chống chói kính lái ban đêm", "Night Anti-Glare Dimmer",
-            "Lọc ánh sáng hổ phách dịu mắt theo cảm biến", "Warm amber overlay at night using light sensor",
-            "chong choi ban dem anh sang vang dimmer night amber light sensor lux"
-        ),
-        SettingsSearchItem(
-            "visualizer", SUB_THEME, "btnVisWave",
-            "Hiệu ứng sóng âm Player", "Audio Visualizer Effect",
-            "Chọn Cực quang AI, Cột phổ hoặc Vòng hạt", "Aurora wave, spectrum bars or harmonic pulse",
-            "song am hieu ung cuc quang cot pho vong hat visualizer spectrum aurora"
-        ),
-        SettingsSearchItem(
             "widgets", SUB_THEME, "btnPinWidgetFull",
             "Đưa Widget ra màn hình chính", "Pin Home Screen Widgets",
             "Ghim thanh 4x1 hoặc ô nhỏ 2x1 ngoài màn hình", "Add 4x1 bar or 2x1 compact launcher widget",

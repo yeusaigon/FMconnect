@@ -2023,82 +2023,6 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Card 3: Sóng âm (Segmented Pill) -->
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    app:cardBackgroundColor="@color/fm_card_bg"
-                    app:cardCornerRadius="18dp"
-                    app:strokeColor="@color/fm_card_stroke"
-                    app:strokeWidth="1dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="14dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Sóng âm màn phát lớn"
-                            android:textColor="@color/fm_text_primary"
-                            android:textSize="13.5sp"
-                            android:textStyle="bold" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="9dp"
-                            android:background="@drawable/bg_seg_track"
-                            android:orientation="horizontal"
-                            android:padding="3dp">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnVisWave"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="34dp"
-                                android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:paddingHorizontal="2dp"
-                                android:text="Cực quang AI"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnVisBars"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="34dp"
-                                android:layout_marginStart="3dp"
-                                android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:paddingHorizontal="2dp"
-                                android:text="Cột phổ"
-                                android:textSize="11.5sp"
-                                app:cornerRadius="8dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnVisPulse"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="34dp"
-                                android:layout_marginStart="3dp"
-                                android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:paddingHorizontal="2dp"
-                                android:text="Vòng hạt"
-                                android:textSize="11.5sp"
-                                app:cornerRadius="8dp" />
-                        </LinearLayout>
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
                 <!-- Card 4: Home Screen Widget Quick-Pin -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
@@ -2263,87 +2187,6 @@
                                 android:paddingHorizontal="2dp"
                                 android:text="Tắt"
                                 android:textSize="11sp"
-                                app:cornerRadius="8dp" />
-                        </LinearLayout>
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- Card: Night Anti-Glare Windshield Dimmer (Light Sensor + Clock) -->
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    app:cardBackgroundColor="@color/fm_card_bg"
-                    app:cardCornerRadius="18dp"
-                    app:strokeColor="@color/fm_card_stroke"
-                    app:strokeWidth="1dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="14dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Chống chói kính lái ban đêm"
-                            android:textColor="@color/fm_text_primary"
-                            android:textSize="13.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="Tự bật dịu mắt khi vào hầm/tối (&lt; 18 lux) hoặc 20:00–05:30."
-                            android:textColor="@color/fm_text_secondary"
-                            android:textSize="11.5sp" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:background="@drawable/bg_seg_track"
-                            android:orientation="horizontal"
-                            android:padding="3dp">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnDimOff"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="34dp"
-                                android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="Tắt"
-                                android:textSize="11.5sp"
-                                app:cornerRadius="8dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnDimOn"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="34dp"
-                                android:layout_marginStart="2dp"
-                                android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="Bật"
-                                android:textSize="11.5sp"
-                                app:cornerRadius="8dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnDimAuto"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="34dp"
-                                android:layout_marginStart="2dp"
-                                android:layout_weight="1.15"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="Tự động"
-                                android:textSize="11.5sp"
                                 app:cornerRadius="8dp" />
                         </LinearLayout>
                     </LinearLayout>
@@ -4517,21 +4360,5 @@
             android:textSize="12.5sp"
             android:textStyle="bold" />
     </FrameLayout>
-
-    <!-- Non-blocking warm anti-glare windshield dimmer overlay for night driving -->
-    <View
-        android:id="@+id/nightAmberOverlay"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:background="#2EFF8811"
-        android:clickable="false"
-        android:elevation="40dp"
-        android:focusable="false"
-        android:importantForAccessibility="no"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
