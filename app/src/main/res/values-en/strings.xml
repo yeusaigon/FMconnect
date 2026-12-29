@@ -20,7 +20,6 @@
     <string name="sec_vietnam">Vietnam Radio</string>
     <string name="sec_international">International 24/7</string>
     <string name="sec_podcast">Vietnamese Podcasts</string>
-    <string name="count_6_channels">6 ch</string>
     <string name="pod_back">← Back</string>
     <string name="pod_refresh_cd">Refresh Podcasts</string>
 
@@ -45,25 +44,25 @@
     <string name="settings_search_empty">No matching settings. Try: bluetooth, timer, podcast, language…</string>
     <string name="hub_voice">Voice &amp; Audio</string>
     <string name="hub_theme">Appearance &amp; Language</string>
-    <string name="hub_order">Stations &amp; Routines</string>
+    <string name="hub_order">Stations &amp; Order</string>
     <string name="hub_podcast">Podcasts &amp; Offline Music</string>
     <string name="hub_playback">Driving, Auto &amp; Hardware</string>
     <string name="hub_guide">Quick Guide</string>
-    <string name="hub_guide_badge">Quick</string>
+    <string name="sec_bt_backup">BLUETOOTH &amp; BACKUP</string>
+    <string name="pod_source_input_desc">Paste an RSS / Apple Podcasts link or type a show name to search.</string>
     <string name="btn_check_update">Check</string>
     <string name="btn_update_now">Update</string>
     <string name="btn_reset_defaults">Reset to Defaults</string>
 
     <!-- Language & Sub-pages headers -->
     <string name="lang_card_title">App Language</string>
-    <string name="lang_card_desc">Switch seamlessly between Vietnamese and English</string>
     <string name="lang_system">System</string>
     <string name="lang_vi">Tiếng Việt</string>
     <string name="lang_en">English</string>
 
     <!-- Smart Scenarios -->
     <string name="scenario_card_title">Context-Aware Smart Alerts</string>
-    <string name="scenario_card_desc">Uses light sensor, battery thermal, device mode &amp; signal — brief alerts only when genuinely needed</string>
+    <string name="scenario_card_desc">Brief alerts for thermal warning, signal drop or low light without distracting you.</string>
     <string name="scenario_switch_label">Smart situational notifications</string>
     <string name="scenario_view_all">Dismiss</string>
     <string name="scenario_dismiss">Dismiss</string>
@@ -80,7 +79,7 @@
     <string name="display_profile_auto">Auto</string>
     <string name="display_profile_car">Car Head-Unit</string>
     <string name="display_profile_tablet">Tablet / Fold</string>
-    <string name="display_profile_desc">Force Car Head-Unit to lock the full 18-channel Cockpit across custom stereo sizes</string>
+    <string name="display_profile_desc">Select Car Head-Unit if your stereo screen is misdetected as a Tablet.</string>
     <string name="studio_expand_full">Full Screen</string>
     <string name="flex_badge">FLEX TABLETOP</string>
     <string name="flex_presets_title">6 VIETNAM QUICK PRESETS</string>
@@ -101,7 +100,7 @@
     <string name="btn_studio_to_radio">Radio</string>
     <string name="guide_s3_body">• Say &quot;Play 91.0&quot; or &quot;Play music on FM Connect&quot; via Assistant.\n• Tap the 1-tap Music / Radio switch right on the Media Bar, Full Player, or Studio Player to jump between Radio and Offline Music, or triple-press Play/Pause on your steering wheel.\n• Tap Timer at the top of the Full Player to pick 30 / 60 / 90 minutes or Off.</string>
     <string name="guide_s4_title">4. Custom Podcast Sources &amp; Offline Music</string>
-    <string name="guide_s4_body">• Tap &quot;Sources ›&quot; on Podcast section to paste RSS / Apple Podcasts links or search by show name; limit home display (Hidden / 2 / 4 / 6 / All) cleanly.\n• Music tab auto-scans tracks ≥ 3 min with Smart Resume.</string>
+    <string name="guide_s4_body">• Open the dedicated Podcasts tab to resume episodes or tap &quot;+ Sources&quot; to paste RSS / Apple Podcasts links or search by show name.\n• Music tab auto-scans tracks ≥ 3 min with Smart Resume.</string>
     <string name="guide_s5_title">5. Safe Driving &amp; Sensor-Aware Alerts</string>
     <string name="guide_s5_body">• Tunnel rescue auto-plays offline music and announces when live radio returns.\n• Settings → Driver Utilities: Vehicle expiry book (with Test Notification), offline emergency hotlines &amp; GPS coordinates, Home/Work Maps shortcuts, and morning weather.</string>
     <string name="guide_open_scenarios">Dismiss</string>
@@ -109,7 +108,7 @@
     <!-- Live Subtitles EN -> VI (Phone-only Optional Pack, v40.0) -->
     <string name="cd_live_captions">Live Subtitles EN → VI</string>
     <string name="captions_setting_title">International Radio Live Subtitles (EN → VI)</string>
-    <string name="captions_setting_desc">Phone-only feature for International stations (BBC…). Optional ~70 MB offline download (Vosk EN + VI Translate). Zero Microphone permission.</string>
+    <string name="captions_setting_desc">Phone-only for International radio (BBC…). Optional ~70 MB offline AI pack, zero Microphone permission.</string>
     <string name="captions_translate_switch">Auto-translate subtitles to Vietnamese</string>
     <string name="captions_badge_en_vi">EN → VI · OFFLINE AI</string>
     <string name="captions_badge_en_only">ENGLISH · OFFLINE AI</string>
@@ -137,5 +136,4 @@
     <string name="car_layout_new">New · Big Icons</string>
     <string name="car_layout_classic">Classic</string>
     <string name="intl_hint_swipe">Swipe ›</string>
-    <string name="intl_hint_6ch">6 ch</string>
 </resources>

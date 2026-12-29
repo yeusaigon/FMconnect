@@ -32,20 +32,9 @@
         <View
             android:layout_width="0dp"
             android:layout_height="1dp"
-            android:layout_marginHorizontal="8dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:background="@color/fm_row_sep" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:shadowColor="@color/fm_car_header_shadow"
-            android:shadowDy="1"
-            android:shadowRadius="4"
-            android:text="6 kênh"
-            android:textColor="@color/fm_text_secondary"
-            android:textSize="11sp"
-            android:textStyle="bold" />
     </LinearLayout>
 
     <FrameLayout
@@ -90,20 +79,9 @@
                 <View
                     android:layout_width="0dp"
                     android:layout_height="1dp"
-                    android:layout_marginHorizontal="8dp"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:background="@color/fm_row_sep" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:shadowColor="@color/fm_car_header_shadow"
-                    android:shadowDy="1"
-                    android:shadowRadius="4"
-                    android:text="6 kênh"
-                    android:textColor="@color/fm_text_secondary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
             </LinearLayout>
 
             <FrameLayout

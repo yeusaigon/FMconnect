@@ -138,7 +138,7 @@ object SettingsSearchEngine {
         SettingsSearchItem(
             "foldable_flex_mode", SUB_THEME, "switchFoldableFlexMode",
             "Chế độ Gập chữ L đặt bàn (Flex Mode)", "Foldable L-Shape Flex Tabletop Mode",
-            "Nửa trên hiện bìa lớn + GPS, nửa dưới bàn bấm 6 đài nhanh", "Top half display stage with bottom flat tactile preset console",
+            "Nửa trên hiện bìa lớn & sóng âm, nửa dưới bàn bấm 6 đài nhanh", "Top half display stage with bottom flat tactile preset console",
             "gap chu l flex tabletop dat ban tap lo half opened ban le ngang"
         ),
         SettingsSearchItem(
@@ -226,7 +226,7 @@ object SettingsSearchEngine {
             "cuu song mat mang ham tunnel offline fallback tu phat nhac"
         ),
         SettingsSearchItem(
-            "smart_resume", SUB_PLAYBACK, "switchSmartResume",
+            "smart_resume", SUB_PODCAST, "switchSmartResume",
             "Nhớ giây đang nghe dở (Smart Resume)", "Smart Resume Playback Position",
             "Mở lại đúng đoạn nhạc hoặc Podcast đang nghe", "Resume tracks and podcasts from exact second left off",
             "nho giay nghe do smart resume tiep tuc vi tri"
@@ -270,8 +270,8 @@ object SettingsSearchEngine {
         SettingsSearchItem(
             "scenarios", SUB_PLAYBACK, "scenarioSettingsCard",
             "Thông báo tình huống thông minh", "Smart Situational Notifications",
-            "Cảm biến gia tốc, ánh sáng, nhiệt pin & cảnh báo khi cần", "Sensor-fused alerts for speed, thermal, signal & battery",
-            "kich ban thong bao tinh huong cam bien gia toc nhiet pin thong minh scenario alert notification"
+            "Tự nhắc khi pin nóng, mất mạng hoặc tối trời — ngắn gọn, không làm phân tâm", "Sensor-fused alerts for thermal, signal, battery & ambient light",
+            "kich ban thong bao tinh huong cam bien anh sang nhiet pin thong minh scenario alert notification"
         ),
         SettingsSearchItem(
             "backup", SUB_PLAYBACK, "btnExportBackup",
@@ -280,7 +280,7 @@ object SettingsSearchEngine {
             "sao luu khoi phuc backup restore json export import"
         ),
         SettingsSearchItem(
-            "sync_voh", SUB_PLAYBACK, "btnSyncVoh",
+            "sync_voh", SUB_ORDER, "btnSyncVoh",
             "Đồng bộ link đài VOH / VOV mới", "Sync Live Station URLs",
             "Cập nhật link luồng phát và tên chương trình mới", "Refresh station stream URLs and live program metadata",
             "dong bo cap nhat dai voh vov sync stream url"

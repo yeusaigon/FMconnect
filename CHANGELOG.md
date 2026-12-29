@@ -1,5 +1,12 @@
 # Lịch sử phiên bản / Changelog — FM Connect
 
+## `v42.4` (`Build 47` · 2026-12-29)
+- **Tinh gọn toàn diện giao diện & loại bỏ mô tả thừa / trùng lặp (`activity_main.xml`, `MainActivity.kt`, `SettingsSearchEngine.kt`, `strings.xml`):**
+  - **Trang chủ Radio:** Bỏ nhãn đếm `"6 kênh"` lặp lại ở đầu mục `Việt Nam` và `Quốc tế 24/7` (chỉ hiện `"Vuốt ngang ›"` khi danh sách Quốc tế cuộn ngang).
+  - **Player lớn & Tablet Studio:** Bỏ hiển thị lặp đồng hồ đếm ngược Hẹn giờ dưới dòng phụ tên bài/đài; thu gọn nút `Radio <tần số>` trên Player Nhạc Offline thành pill căn giữa cân đối; ẩn Avatar tròn trùng lặp ở đáy thanh Rail bên trái trên Tablet / Màn hình Gập.
+  - **Trang chính Cài đặt (`Settings Hub`):** Sửa tên mục `"Kênh & Kịch bản"` → **`Kênh & Thứ tự`**; đồng bộ kích thước icon `30dp`, màu riêng (Indigo) và bỏ chữ `"Nhanh"` thừa ở mục *Hướng dẫn sử dụng*; nâng cấp khối **Tiện ích Tài xế** sang kiểu **icon squircle 30dp + trạng thái ngắn 1 dòng bên phải** đồng bộ iOS (tiết kiệm ~90dp chiều cao).
+  - **Trang con Cài đặt, Song ngữ & Tìm kiếm:** Chuyển tiêu đề 5 trang con Cài đặt & tab Music sang `@string` song ngữ Việt/Anh đầy đủ; bỏ câu mô tả hiển nhiên ở thẻ Ngôn ngữ; tự ẩn thanh giới hạn Podcast ngoài trang chủ khi không dùng bố cục Đầu xe Cổ điển; đổi `"PHẦN CỨNG, GPS & SAO LƯU"` → **`BLUETOOTH & SAO LƯU`**; cập nhật Hướng dẫn sử dụng theo Tab Podcast mới và vá 2 lỗi nhảy sai trang khi tìm kiếm *"Đồng bộ link đài"* (`SUB_ORDER`) và *"Smart Resume"* (`SUB_PODCAST`).
+
 ## `v42.3` (`Build 46` · 2026-12-28)
 - **Gọn hóa hộp thoại cập nhật bản mới chuẩn họ `Connect` (`GitHubUpdateChecker.kt`, `MainActivity.kt`):**
   - Tự lọc bỏ tiêu đề Markdown, ký tự in đậm/code, tên biến kỹ thuật và `SHA-256`, chỉ hiển thị 2–3 ý ngắn gọn dễ đọc.

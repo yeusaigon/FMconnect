@@ -330,11 +330,6 @@ class MainActivity : AppCompatActivity() {
                 btn.iconTint = softIcon
                 btn.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_accent_cyan))
             }
-            binding.tvSheetSub.text = if (currentSheetBaseSub.isNotBlank()) {
-                "$currentSheetBaseSub · Tắt $countdown"
-            } else {
-                "Tắt sau $countdown"
-            }
         } else {
             val tonalBg = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_tonal_bg))
             val tonalText = ContextCompat.getColor(this, R.color.fm_tonal_text)
@@ -346,9 +341,6 @@ class MainActivity : AppCompatActivity() {
                 btn.setTextColor(tonalText)
                 btn.iconTint = tonalIcon
                 btn.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.fm_card_stroke))
-            }
-            if (currentSheetBaseSub.isNotBlank() || player != null) {
-                binding.tvSheetSub.text = currentSheetBaseSub
             }
         }
         styleSegPillButton(binding.btnTimerOff, presetMin == 0)
@@ -579,7 +571,7 @@ class MainActivity : AppCompatActivity() {
         LiveCaptionManager.addListener(liveCaptionListener)
 
         binding.bottomNav.selectedItemId = activeTabId
-        binding.tvSheetHeaderTag.visibility = View.GONE
+        // Full-player header stays clean: close chevron on left, sleep timer / captions / wave icon on right.
         showTab(activeTabId, animate = false)
         showSettingsSubPage(currentSettingsSub, animate = false)
 
@@ -1775,6 +1767,7 @@ class MainActivity : AppCompatActivity() {
                 binding.rvStationsIntl.setPadding(0, 0, dp(8), 0)
                 binding.rvStationsIntl.isHorizontalFadingEdgeEnabled = true
                 binding.tvIntlScrollHint.setText(R.string.intl_hint_swipe)
+                binding.tvIntlScrollHint.visibility = View.VISIBLE
                 intlStationAdapter.setGridMode(false)
                 val lmIntl = binding.rvStationsIntl.layoutManager as? LinearLayoutManager
                 if (lmIntl == null || lmIntl is GridLayoutManager || lmIntl.orientation != LinearLayoutManager.HORIZONTAL) {
@@ -1784,7 +1777,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 binding.rvStationsIntl.setPadding(0, 0, 0, 0)
                 binding.rvStationsIntl.isHorizontalFadingEdgeEnabled = false
-                binding.tvIntlScrollHint.setText(R.string.intl_hint_6ch)
+                binding.tvIntlScrollHint.visibility = View.GONE
                 intlStationAdapter.setGridMode(true)
                 val gmIntl = binding.rvStationsIntl.layoutManager as? GridLayoutManager
                 if (gmIntl == null || gmIntl.spanCount != 3) {
@@ -1874,7 +1867,6 @@ class MainActivity : AppCompatActivity() {
 
             val artLp = binding.ivSheetArt.layoutParams as LinearLayout.LayoutParams
             val rightLp = binding.sheetRightPanel.layoutParams as LinearLayout.LayoutParams
-            val visLp = binding.audioVisualizer.layoutParams
             val aiLp = binding.bottomAiGlow.layoutParams
             val headerLp = binding.sheetHeader.layoutParams
             val deckLp = binding.transportDeck.layoutParams as LinearLayout.LayoutParams
@@ -1924,7 +1916,6 @@ class MainActivity : AppCompatActivity() {
                         btn.layoutParams = btn.layoutParams.apply { height = dp(34) }
                     }
                     binding.btnSheetSleepTimer.layoutParams = binding.btnSheetSleepTimer.layoutParams.apply { height = dp(30) }
-                    visLp.height = dp(56)
                     aiLp.height = dp(38)
                 } else {
                     headerLp.height = dp(44)
@@ -1951,7 +1942,6 @@ class MainActivity : AppCompatActivity() {
                         btn.layoutParams = btn.layoutParams.apply { height = dp(44) }
                     }
                     binding.btnSheetSleepTimer.layoutParams = binding.btnSheetSleepTimer.layoutParams.apply { height = dp(34) }
-                    visLp.height = dp(82)
                     aiLp.height = dp(88)
                 }
             } else {
@@ -1982,7 +1972,6 @@ class MainActivity : AppCompatActivity() {
                     btn.layoutParams = btn.layoutParams.apply { height = dp(44) }
                 }
                 binding.btnSheetSleepTimer.layoutParams = binding.btnSheetSleepTimer.layoutParams.apply { height = dp(34) }
-                visLp.height = if (h > dp(820)) dp(76) else dp(58)
                 aiLp.height = if (h > dp(820)) dp(220) else dp(175)
             }
             binding.sheetHeader.layoutParams = headerLp
@@ -1990,7 +1979,6 @@ class MainActivity : AppCompatActivity() {
             if (actionRowLp != null) sheetActionRow?.layoutParams = actionRowLp
             binding.ivSheetArt.layoutParams = artLp
             binding.sheetRightPanel.layoutParams = rightLp
-            binding.audioVisualizer.layoutParams = visLp
             binding.bottomAiGlow.layoutParams = aiLp
         }
     }
@@ -3131,7 +3119,6 @@ class MainActivity : AppCompatActivity() {
             viz.setStyleMode(style)
             viz.visibility = View.VISIBLE
         }
-        binding.audioVisualizer.visibility = View.GONE
         syncVisualizerObservation()
         binding.btnSheetWaveMode.setImageResource(
             when (style) {
@@ -3149,7 +3136,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun syncVisualizerObservation(windowActive: Boolean = isActivityStarted) {
-        binding.audioVisualizer.setObserving(false)
         if (!windowActive) {
             binding.bottomAiGlow.setObserving(false)
             binding.foldableStage.studioAiGlow.setObserving(false)
@@ -3890,7 +3876,7 @@ class MainActivity : AppCompatActivity() {
         binding.tvHubVoiceSummary.text = if (repository.isVoiceAnnounceEnabled() || repository.isGreetOnOpenEnabled()) {
             "$vName · ${repository.getVoiceVolumePercent()}%"
         } else {
-            "Đang tắt"
+            if (isEnglishUi()) "Off" else "Đang tắt"
         }
 
         val tName = when (repository.getUiTheme()) {
@@ -3974,35 +3960,32 @@ class MainActivity : AppCompatActivity() {
         val info = driverToolsRepo.loadVehicleCare()
         val due = VehicleCareEvaluator.findDueItems(info)
         vehicleCareSummaryTv?.text = when {
-            due.isNotEmpty() -> "⚠ ${VehicleCareEvaluator.buildReminderSummary(info, due, en)}"
+            due.isNotEmpty() -> if (en) "⚠ Due soon" else "⚠ Sắp đến hạn"
             info.inspectionDate.isNotBlank() || info.insuranceDate.isNotBlank() || info.oilServiceDate.isNotBlank() ->
-                if (en) "All dates tracked (> ${info.warnDaysBefore}d left)" else "Đang theo dõi (còn > ${info.warnDaysBefore} ngày)"
-            else -> if (en) "Inspection, insurance, oil + test notification" else "Đăng kiểm, bảo hiểm, thay nhớt + Test thông báo"
+                if (en) "Tracked" else "Đang theo dõi"
+            else -> if (en) "Not set" else "Chưa đặt"
         }
         val customCount = listOf(driverToolsRepo.getCustomGaragePhone(), driverToolsRepo.getCustomInsurancePhone()).count { it.isNotBlank() }
-        rescueSummaryTv?.text = if (en) {
-            "113/114/115, Traffic Police, VETC/ePass + GPS coords" + if (customCount > 0) " ($customCount saved)" else ""
-        } else {
-            "113/114/115, Cục CSGT, VETC/ePass + Tọa độ GPS" + if (customCount > 0) " ($customCount số riêng)" else ""
-        }
+        rescueSummaryTv?.text = if (customCount > 0) "Offline · +$customCount" else "Offline"
         val hasHome = driverToolsRepo.getHomeDestination().isNotBlank()
         val hasWork = driverToolsRepo.getWorkDestination().isNotBlank()
         mapsShortcutSummaryTv?.text = when {
-            hasHome && hasWork -> if (en) "Home & Work ready on dock" else "Đã gắn sẵn nút Nhà & Công ty"
-            hasHome -> if (en) "Home ready on dock" else "Đã gắn sẵn nút Về Nhà"
-            hasWork -> if (en) "Work ready on dock" else "Đã gắn sẵn nút Đi Làm"
-            else -> if (en) "Set 1-tap Home / Work navigation" else "Gắn nút dẫn đường nhanh Về Nhà / Đi Làm"
+            hasHome && hasWork -> if (en) "Home & Work" else "Nhà & Cty"
+            hasHome -> if (en) "Home" else "Về Nhà"
+            hasWork -> if (en) "Work" else "Đi Làm"
+            else -> if (en) "Not set" else "Chưa gắn"
         }
         val city = vn.personal.vohradio.data.DriverEmergencyCatalog.findCity(driverToolsRepo.getWeatherCityKey())
         weatherSummaryTv?.text = if (driverToolsRepo.isWeatherGreetingEnabled()) {
-            if (en) "Open-Meteo · ${city.nameEn}" else "Open-Meteo · ${city.nameVi}"
+            if (en) city.nameEn.replace("Ho Chi Minh City", "HCMC")
+            else city.nameVi.replace("TP. Hồ Chí Minh", "TP.HCM")
         } else {
-            if (en) "Weather greeting: Off" else "Đọc thời tiết sáng: Tắt"
+            if (en) "Off" else "Đang tắt"
         }
     }
 
     private fun setupDriverToolsUi() {
-        // Insert sleek "Tiện ích Tài xế" card inside Settings Hub (zero new XML IDs in activity_main.xml!)
+        // Insert sleek iOS-consistent "Tiện ích Tài xế" card inside Settings Hub (zero new XML IDs in activity_main.xml!)
         val hubInner = binding.settingsHub.getChildAt(0) as? LinearLayout ?: return
         val en = isEnglishUi()
         val card = MaterialCardView(this).apply {
@@ -4018,7 +4001,7 @@ class MainActivity : AppCompatActivity() {
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(8))
+            setPadding(0, dp(10), 0, dp(2))
         }
         box.addView(TextView(this).apply {
             text = if (en) "DRIVER UTILITIES" else "TIỆN ÍCH TÀI XẾ"
@@ -4026,61 +4009,82 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             letterSpacing = 0.06f
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_accent_cyan))
-            setPadding(0, 0, 0, dp(2))
+            setPadding(dp(14), 0, dp(14), dp(4))
         })
 
         var addedRow = false
         fun addDividerIfNeeded() {
             if (addedRow) {
                 box.addView(View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                        marginStart = dp(56)
+                    }
                     setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.fm_row_sep))
                 })
             }
             addedRow = true
         }
 
-        fun addToolRow(title: String, initialSub: String, onClick: () -> Unit): TextView {
+        fun addToolRow(iconBgRes: Int, iconRes: Int, title: String, onClick: () -> Unit): TextView {
             addDividerIfNeeded()
             val row = LinearLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52))
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
                 isFocusable = true
                 setBackgroundResource(resolveSelectableRipple())
-                setPadding(0, dp(10), 0, dp(10))
+                setPadding(dp(14), 0, dp(14), 0)
                 setOnClickListener { onClick() }
             }
-            val col = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            val iconBox = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+                setBackgroundResource(iconBgRes)
             }
-            col.addView(TextView(this).apply {
+            iconBox.addView(ImageView(this).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER)
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(Color.WHITE)
+            })
+            val titleTv = TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(12)
+                    marginEnd = dp(8)
+                }
                 text = title
-                textSize = 13.5f
+                textSize = 14.5f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_primary))
-            })
-            val subTv = TextView(this).apply {
-                text = initialSub
-                textSize = 11f
+            }
+            val statusTv = TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = dp(6)
+                }
+                maxWidth = dp(116)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                textSize = 13f
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
             }
-            col.addView(subTv)
             val chev = ImageView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
                 setImageResource(R.drawable.ic_chevron_right)
                 imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.fm_text_secondary))
             }
-            row.addView(col)
+            row.addView(iconBox)
+            row.addView(titleTv)
+            row.addView(statusTv)
             row.addView(chev)
             box.addView(row)
-            return subTv
+            return statusTv
         }
 
         vehicleCareSummaryTv = addToolRow(
-            if (en) "Vehicle Expiry Book" else "Sổ Nhắc Hạn Xe",
-            ""
+            R.drawable.bg_sq_amber,
+            R.drawable.ic_util_car_book,
+            if (en) "Vehicle Expiry Book" else "Sổ Nhắc Hạn Xe"
         ) {
             DriverToolsUiHelper.showVehicleCareDialog(
                 this, driverToolsRepo, isEnglishUi(),
@@ -4089,8 +4093,9 @@ class MainActivity : AppCompatActivity() {
             )
         }
         rescueSummaryTv = addToolRow(
-            if (en) "Rescue & GPS Coordinates (Offline)" else "Cứu hộ & Tọa độ GPS (100% Offline)",
-            ""
+            R.drawable.bg_sq_red,
+            R.drawable.ic_util_sos,
+            if (en) "Rescue & GPS Coordinates" else "Cứu hộ & Tọa độ GPS"
         ) {
             val coords = DriverToolsRepository.captureLastKnownLocation(this)
             DriverToolsUiHelper.showEmergencyDialog(
@@ -4099,8 +4104,9 @@ class MainActivity : AppCompatActivity() {
             )
         }
         mapsShortcutSummaryTv = addToolRow(
-            if (en) "Google Maps Home / Work" else "Mở nhanh Maps Về Nhà / Đi Làm",
-            ""
+            R.drawable.bg_sq_emerald,
+            R.drawable.ic_util_maps,
+            if (en) "Maps Home / Work" else "Maps Về Nhà / Đi Làm"
         ) {
             val coords = DriverToolsRepository.captureLastKnownLocation(this)
             DriverToolsUiHelper.showHomeWorkMapsDialog(
@@ -4112,8 +4118,9 @@ class MainActivity : AppCompatActivity() {
             )
         }
         weatherSummaryTv = addToolRow(
-            if (en) "Morning Weather Greeting" else "Thời tiết buổi sáng",
-            ""
+            R.drawable.bg_sq_sky,
+            R.drawable.ic_util_weather,
+            if (en) "Morning Weather" else "Thời tiết buổi sáng"
         ) {
             val coords = DriverToolsRepository.captureLastKnownLocation(this)
             DriverToolsUiHelper.showWeatherSettingsDialog(
@@ -4324,6 +4331,8 @@ class MainActivity : AppCompatActivity() {
         updatePodcastCacheStatus()
 
         val podLimit = podcastRepository.getHomeDisplayLimit()
+        binding.podcastSourceSection.groupPodHomeLimit.visibility =
+            if (isCarClassicActive()) View.VISIBLE else View.GONE
         styleSegPillButton(binding.podcastSourceSection.btnPodLimit0, podLimit == 0)
         styleSegPillButton(binding.podcastSourceSection.btnPodLimit2, podLimit == 2)
         styleSegPillButton(binding.podcastSourceSection.btnPodLimit4, podLimit == 4)
@@ -4730,20 +4739,16 @@ class MainActivity : AppCompatActivity() {
                 else -> "Tạm dừng · $artist"
             }
             currentSheetBaseSub = "$artist · Nhạc máy"
-            val remMs = repository.getRemainingSleepTimerMs()
-            val sheetSub = if (remMs > 0L) {
-                "$currentSheetBaseSub · Tắt ${StationRepository.formatSleepTimerCountdown(remMs)}"
-            } else currentSheetBaseSub
 
             binding.tvMiniTitle.text = title
             binding.tvMiniStatus.text = subText
             updateCarMiniDisplay(title, subText, player)
             binding.tvSheetTitle.text = title
-            binding.tvSheetSub.text = sheetSub
+            binding.tvSheetSub.text = currentSheetBaseSub
             styleStudioBadgeDefault(stage.tvStudioLiveBadge)
             stage.tvStudioLiveBadge.text = if (isEnglishUi()) "OFFLINE MUSIC" else "NHẠC OFFLINE"
             stage.tvStudioTitle.text = title
-            stage.tvStudioSubtitle.text = sheetSub
+            stage.tvStudioSubtitle.text = currentSheetBaseSub
             stage.studioSeekRow.visibility = View.VISIBLE
             stage.btnStudioQuickRadio.text = "91.0 HCM"
             stage.tvFlexTitle.text = title
@@ -4793,7 +4798,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            binding.audioVisualizer.setAccentPalette("#A855F7", isNightActive())
             binding.bottomAiGlow.setAccentPalette("#A855F7", isNightActive())
             stage.studioAiGlow.setAccentPalette("#A855F7", isNightActive())
             stage.flexAiGlow.setAccentPalette("#A855F7", isNightActive())
@@ -4849,11 +4853,7 @@ class MainActivity : AppCompatActivity() {
                 append(chName)
                 if (!ep?.dateLabel.isNullOrBlank()) append(" · ${ep?.dateLabel}")
             }
-            val remMs = repository.getRemainingSleepTimerMs()
-            val podSheetSub = if (remMs > 0L) {
-                "$currentSheetBaseSub · Tắt ${StationRepository.formatSleepTimerCountdown(remMs)}"
-            } else currentSheetBaseSub
-            binding.tvSheetSub.text = podSheetSub
+            binding.tvSheetSub.text = currentSheetBaseSub
 
             val allLiveRadio = allStations + InternationalCatalog.stations
             val lastRadioId = repository.getLastStationId()?.takeIf { id -> allLiveRadio.any { it.id == id } }
@@ -4862,7 +4862,7 @@ class MainActivity : AppCompatActivity() {
             styleStudioBadgeDefault(stage.tvStudioLiveBadge)
             stage.tvStudioLiveBadge.text = "PODCAST · ${formatSpeedLabel(repository.getPodcastSpeed())}"
             stage.tvStudioTitle.text = title
-            stage.tvStudioSubtitle.text = podSheetSub
+            stage.tvStudioSubtitle.text = currentSheetBaseSub
             stage.studioSeekRow.visibility = View.VISIBLE
             stage.btnStudioQuickRadio.text = if (lastRadio != null) {
                 getString(R.string.sheet_back_radio, lastRadio.freq)
@@ -4901,7 +4901,6 @@ class MainActivity : AppCompatActivity() {
                 stage.ivStudioArt.setImageBitmap(bmp)
                 stage.ivFlexArt.setImageBitmap(bmp)
             }
-            binding.audioVisualizer.setAccentPalette(accentHex, isNightActive())
             binding.bottomAiGlow.setAccentPalette(accentHex, isNightActive())
             stage.studioAiGlow.setAccentPalette(accentHex, isNightActive())
             stage.flexAiGlow.setAccentPalette(accentHex, isNightActive())
@@ -4967,25 +4966,17 @@ class MainActivity : AppCompatActivity() {
             else -> getString(R.string.status_ready)
         }
         currentSheetBaseSub = if (!station?.liveProgram.isNullOrBlank()) station?.liveProgram.orEmpty() else station?.subtitle ?: ""
-        val remMs = repository.getRemainingSleepTimerMs()
-        val sheetSub = if (remMs > 0L) {
-            if (currentSheetBaseSub.isNotBlank()) {
-                "$currentSheetBaseSub · Tắt ${StationRepository.formatSleepTimerCountdown(remMs)}"
-            } else {
-                "Tắt sau ${StationRepository.formatSleepTimerCountdown(remMs)}"
-            }
-        } else currentSheetBaseSub
 
         val liveTitle = station?.title ?: getString(R.string.app_name)
         binding.tvMiniTitle.text = liveTitle
         binding.tvMiniStatus.text = subText
         updateCarMiniDisplay(liveTitle, subText, player)
         binding.tvSheetTitle.text = liveTitle
-        binding.tvSheetSub.text = sheetSub
+        binding.tvSheetSub.text = currentSheetBaseSub
         styleStudioBadgeLiveRadio(stage.tvStudioLiveBadge, player.isPlaying)
         stage.tvStudioLiveBadge.text = if (player.isPlaying) "● LIVE" else "LIVE"
         stage.tvStudioTitle.text = liveTitle
-        stage.tvStudioSubtitle.text = sheetSub
+        stage.tvStudioSubtitle.text = currentSheetBaseSub
         stage.tvFlexTitle.text = liveTitle
         stage.tvFlexSubtitle.text = subText
         syncLiveCaptionsForPlayback(station?.id, player.isPlaying)
@@ -5007,7 +4998,6 @@ class MainActivity : AppCompatActivity() {
                 stage.ivStudioArt.setImageBitmap(bmp)
                 stage.ivFlexArt.setImageBitmap(bmp)
             }
-            binding.audioVisualizer.setAccentPalette(station.color, isNightActive())
             binding.bottomAiGlow.setAccentPalette(station.color, isNightActive())
             stage.studioAiGlow.setAccentPalette(station.color, isNightActive())
             stage.flexAiGlow.setAccentPalette(station.color, isNightActive())

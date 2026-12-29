@@ -45,23 +45,22 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:id="@+id/groupPodHomeLimit"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="Chọn số lượng kênh hiện ngoài trang chủ để khỏi rối, hoặc tự thêm kênh RSS mới"
-            android:textColor="@color/fm_text_secondary"
-            android:textSize="12sp" />
+            android:orientation="vertical"
+            android:visibility="gone">
 
-        <TextView
-            android:id="@+id/tvPodLimitLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="Số kênh hiện ngoài màn hình chính: 6 kênh"
-            android:textColor="@color/fm_text_primary"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
+            <TextView
+                android:id="@+id/tvPodLimitLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Số kênh hiện ngoài màn hình chính: 6 kênh"
+                android:textColor="@color/fm_text_primary"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -146,15 +145,17 @@
                 app:cornerRadius="8dp" />
         </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginVertical="12dp"
-            android:background="@color/fm_row_sep" />
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/fm_row_sep" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:text="Tìm hoặc dán link Podcast bất kỳ"
             android:textColor="@color/fm_text_primary"
             android:textSize="13sp"
@@ -164,7 +165,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Dán link RSS, link Apple Podcasts, link web — hoặc gõ tên kênh (vd: Vietcetera, Hieu.TV). App tự kiểm tra &amp; hướng dẫn."
+            android:text="@string/pod_source_input_desc"
             android:textColor="@color/fm_text_secondary"
             android:textSize="11.5sp" />
 

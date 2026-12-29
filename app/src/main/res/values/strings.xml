@@ -20,7 +20,6 @@
     <string name="sec_vietnam">Việt Nam</string>
     <string name="sec_international">Quốc tế 24/7</string>
     <string name="sec_podcast">Podcast Tiếng Việt</string>
-    <string name="count_6_channels">6 kênh</string>
     <string name="pod_back">← Quay lại</string>
     <string name="pod_refresh_cd">Cập nhật Podcast</string>
 
@@ -45,25 +44,25 @@
     <string name="settings_search_empty">Không thấy mục phù hợp. Thử: bluetooth, hẹn giờ, podcast, ngôn ngữ…</string>
     <string name="hub_voice">Giọng nói &amp; Âm thanh</string>
     <string name="hub_theme">Giao diện &amp; Ngôn ngữ</string>
-    <string name="hub_order">Kênh &amp; Kịch bản</string>
+    <string name="hub_order">Kênh &amp; Thứ tự</string>
     <string name="hub_podcast">Podcast &amp; Nhạc Offline</string>
     <string name="hub_playback">Lái xe, Auto &amp; Thiết bị</string>
     <string name="hub_guide">Hướng dẫn sử dụng</string>
-    <string name="hub_guide_badge">Nhanh</string>
+    <string name="sec_bt_backup">BLUETOOTH &amp; SAO LƯU</string>
+    <string name="pod_source_input_desc">Dán link RSS / Apple Podcasts hoặc gõ tên kênh để tự tìm.</string>
     <string name="btn_check_update">Kiểm tra</string>
     <string name="btn_update_now">Cập nhật</string>
     <string name="btn_reset_defaults">Khôi phục mặc định</string>
 
     <!-- Language & Sub-pages headers -->
     <string name="lang_card_title">Ngôn ngữ giao diện</string>
-    <string name="lang_card_desc">Chuyển đổi tức thì giữa Tiếng Việt và Tiếng Anh</string>
     <string name="lang_system">Hệ thống</string>
     <string name="lang_vi">Tiếng Việt</string>
     <string name="lang_en">English</string>
 
     <!-- Smart Scenarios -->
     <string name="scenario_card_title">Thông báo thông minh theo ngữ cảnh</string>
-    <string name="scenario_card_desc">Phân tích ánh sáng, nhiệt pin, thiết bị &amp; mạng — chỉ báo ngắn gọn khi thực sự cần (không làm phân tâm khi lái)</string>
+    <string name="scenario_card_desc">Tự nhắc khi pin nóng, mất mạng hoặc tối trời — ngắn gọn, không làm phân tâm.</string>
     <string name="scenario_switch_label">Thông báo tình huống thông minh</string>
     <string name="scenario_view_all">Đóng</string>
     <string name="scenario_dismiss">Đóng</string>
@@ -80,7 +79,7 @@
     <string name="display_profile_auto">Tự động</string>
     <string name="display_profile_car">Đầu Android xe</string>
     <string name="display_profile_tablet">Tablet / Gập</string>
-    <string name="display_profile_desc">Chọn Đầu Android xe để luôn giữ Cockpit 18 kênh toàn màn hình trên mọi kích cỡ đầu thu</string>
+    <string name="display_profile_desc">Chọn Đầu Android xe nếu màn hình xe bị nhận nhầm sang Tablet.</string>
     <string name="studio_expand_full">Toàn màn hình</string>
     <string name="flex_badge">FLEX TABLETOP</string>
     <string name="flex_presets_title">CHỌN NHANH 6 ĐÀI VIỆT NAM</string>
@@ -101,7 +100,7 @@
     <string name="btn_studio_to_radio">Về Radio</string>
     <string name="guide_s3_body">• Ra lệnh: &quot;Mở đài / Mở 91.0 / Mở nhạc trên FM Connect&quot;.\n• Chạm nút Nhạc máy / Về Radio ngay trên thanh Media Bar hoặc trong Player lớn / Studio Player để đổi nhanh 1 chạm giữa Radio và Nhạc máy; hoặc bấm Play/Pause trên vô-lăng 3 lần.\n• Nút Hẹn giờ ở thanh trên cùng của Player lớn cho phép chọn nhanh 30 / 60 / 90 phút hoặc Tắt.</string>
     <string name="guide_s4_title">4. Quản lý Nguồn Podcast &amp; Nhạc máy</string>
-    <string name="guide_s4_body">• Chạm &quot;Nguồn ›&quot; ở mục Podcast để dán link RSS, Apple Podcasts hoặc gõ tên kênh tự tìm; chọn số lượng hiện ngoài trang chủ (Ẩn / 2 / 4 / 6 / Tất cả) để khỏi rối.\n• Tab Music tự quét nhạc ≥ 3 phút, tự trộn &amp; nhớ đúng giây nghe dở (Smart Resume).</string>
+    <string name="guide_s4_body">• Mở tab Podcast riêng để nghe tiếp tập dở hoặc chạm &quot;+ Nguồn&quot; dán link RSS, Apple Podcasts hay gõ tên kênh tự tìm.\n• Tab Music tự quét nhạc ≥ 3 phút, tự trộn &amp; nhớ đúng giây nghe dở (Smart Resume).</string>
     <string name="guide_s5_title">5. Lái xe an toàn &amp; Cảnh báo thông minh</string>
     <string name="guide_s5_body">• Cứu sóng mất mạng qua hầm tự phát Nhạc máy, báo giọng AI khi có sóng lại.\n• Trong Cài đặt → Tiện ích Tài xế: Sổ nhắc hạn xe (Đăng kiểm/Bảo hiểm/Nhớt + Test thông báo), Cứu hộ &amp; Tọa độ GPS offline, Maps Về Nhà/Đi Làm và Thời tiết buổi sáng.</string>
     <string name="guide_open_scenarios">Đóng</string>
@@ -109,7 +108,7 @@
     <!-- Live Subtitles EN -> VI (Phone-only Optional Pack, v40.0) -->
     <string name="cd_live_captions">Phụ đề trực tiếp EN → VI</string>
     <string name="captions_setting_title">Phụ đề trực tiếp Radio Quốc tế (EN → VI)</string>
-    <string name="captions_setting_desc">Chỉ hoạt động trên điện thoại với các đài Quốc tế (BBC…). Tải gói ~70 MB (Vosk EN + Dịch Việt) hoàn toàn tùy chọn, không xin quyền Micro.</string>
+    <string name="captions_setting_desc">Dành cho đài Quốc tế (BBC…) trên điện thoại. Gói AI offline ~70 MB tùy chọn, không quyền Micro.</string>
     <string name="captions_translate_switch">Tự động dịch sang Tiếng Việt</string>
     <string name="captions_badge_en_vi">EN → VI · OFFLINE AI</string>
     <string name="captions_badge_en_only">ENGLISH · OFFLINE AI</string>
@@ -137,5 +136,4 @@
     <string name="car_layout_new">Mới · Icon lớn</string>
     <string name="car_layout_classic">Cổ điển (Cũ)</string>
     <string name="intl_hint_swipe">Vuốt ngang ›</string>
-    <string name="intl_hint_6ch">6 kênh</string>
 </resources>

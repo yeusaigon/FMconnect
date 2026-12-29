@@ -38,7 +38,7 @@
                 android:background="@drawable/bg_status_badge"
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="3dp"
-                android:text="v34.0"
+                android:text=""
                 android:textColor="@color/fm_accent_cyan"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />

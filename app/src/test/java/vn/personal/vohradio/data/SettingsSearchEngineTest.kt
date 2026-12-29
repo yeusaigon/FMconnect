@@ -50,4 +50,18 @@ class SettingsSearchEngineTest {
         assertEquals("weather_greeting", SettingsSearchEngine.search("thoi tiet").firstOrNull()?.item?.id)
         assertEquals("display_profile", SettingsSearchEngine.search("dau android").firstOrNull()?.item?.id)
     }
+
+    @Test
+    fun syncVohAndSmartResumeRouteToActualSubPagesWithoutStaleGpsCopy() {
+        val syncItem = SettingsSearchEngine.dictionary.first { it.id == "sync_voh" }
+        val resumeItem = SettingsSearchEngine.dictionary.first { it.id == "smart_resume" }
+        val flexItem = SettingsSearchEngine.dictionary.first { it.id == "foldable_flex_mode" }
+        val scenarioItem = SettingsSearchEngine.dictionary.first { it.id == "scenarios" }
+
+        assertEquals(SettingsSearchEngine.SUB_ORDER, syncItem.subPage)
+        assertEquals(SettingsSearchEngine.SUB_PODCAST, resumeItem.subPage)
+        assertTrue(!flexItem.descVi.contains("GPS", ignoreCase = true))
+        assertTrue(!scenarioItem.descEn.contains("speed", ignoreCase = true))
+        assertTrue(!scenarioItem.descVi.contains("gia tốc", ignoreCase = true))
+    }
 }
